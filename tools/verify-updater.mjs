@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, reportDir, prepareParent } from "./work-paths.mjs";
 // 通过真实 Windows 进程验证更新助手：启动确认、无法启动和中断恢复三条路径。
 import {spawnSync} from 'node:child_process';
 import {mkdirSync,readFileSync,writeFileSync,copyFileSync,existsSync} from 'node:fs';
@@ -40,4 +40,4 @@ for(const kind of ['success','bad-launch','interrupted']){
  assert.equal(readFileSync(path.join(destination,'licenses/THIRD_PARTY_NOTICES.md'),'utf8'),kind==='success'?'new-license':'old-license');
  checks.push({kind,status:completed.status,exit:result.status,userDataPreserved:true});
 }
-writeFileSync(path.join(root,'verification-updater.json'),JSON.stringify({stage,checks},null,2));console.log(JSON.stringify({stage,checks}));
+writeFileSync(prepareParent(path.join(reportDir,'verification-updater.json')),JSON.stringify({stage,checks},null,2));console.log(JSON.stringify({stage,checks}));

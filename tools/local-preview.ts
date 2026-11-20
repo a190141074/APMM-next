@@ -4,9 +4,16 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import catalog from "../config/resources.json";
 export function localPreview(): Plugin {
-  const fallback =
-    "B:/APMM-next-work/validation-26b2be76-499e-48ee-83df-b9edaeff56b0/assets";
-  const data = path.resolve("dist/APMM-next/data");
+  const work = process.env.APMM_WORK_DIR || "B:/APMM-next-work";
+  // 开发预览与桌面开发版共用显式数据入口，避免依赖源码中的历史安装副本。
+  const data = path.resolve(
+    process.env.APMM_PREVIEW_DATA_DIR ||
+      process.env.ASTRAL_DEV_DATA_DIR ||
+      path.join(work, "dev-data"),
+  );
+  const fallback = process.env.APMM_ASSET_VALIDATION_DIR
+    ? path.join(process.env.APMM_ASSET_VALIDATION_DIR, "assets/outimg")
+    : undefined;
   const mods = new Map<string, string>();
   const images = new Map<string, string>();
   function snapshot() {
@@ -19,7 +26,7 @@ export function localPreview(): Plugin {
       const roots = [
         process.env.APMM_PREVIEW_ROOT,
         path.join(data, "assets/outimg"),
-        path.join(fallback, "outimg"),
+        fallback,
       ].filter(Boolean) as string[];
       const file = roots
         .map((root) =>

@@ -1,6 +1,6 @@
 # 开发、验证与交付入口
 
-所有命令以 `D:\MOD\APMM-next\apmm-desktop` 为工作目录。先读当前 CONTRIBUTING.md 和对应脚本，以下是定位用的本机配置，不是跨机器路径保证。
+所有命令以 `D:\MOD\APMM-next\APMM-next-desktop` 为工作目录。先读当前 docs/CONTRIBUTING.md 和对应脚本，以下是定位用的本机配置，不是跨机器路径保证。
 
 ## 环境与启动
 
@@ -18,7 +18,7 @@ pnpm.cmd dev
 
 预览通常在 `http://127.0.0.1:1420/`。原生开发用 `pnpm.cmd tauri:dev`，它经 `tools/cargo.mjs` 调用 Tauri CLI 并关闭默认 custom-protocol；正式构建启用该 feature。不要用正式 bundle 配置冒充开发预览。
 
-Linux 准备和 GTK/WebKitGTK 依赖按 CONTRIBUTING.md；目前已有记录不包含 Linux 桌面编译/运行证据。可准备环境，但支持状态必须由新证据确认。
+Linux 准备和 GTK/WebKitGTK 依赖按 docs/CONTRIBUTING.md；目前已有记录不包含 Linux 桌面编译/运行证据。可准备环境，但支持状态必须由新证据确认。
 
 ## 定向检查
 
@@ -50,7 +50,7 @@ Linux 准备和 GTK/WebKitGTK 依赖按 CONTRIBUTING.md；目前已有记录不�
 
 PowerShell 下 `pnpm.cmd` 经 cmd 转发时可能改变带 `|` 的正则参数。Vitest 多用例过滤可直接用 `node node_modules/vitest/vitest.mjs run <文件> --testNamePattern '用例甲|用例乙'`。
 
-资产源码测试使用现有 `plugins/asset-tool/.venv/Scripts/python.exe -X utf8 -B -m unittest ...` 和 `PYTHONPATH=plugins/asset-tool/src`；优先相关模块。分类生成用 `tools/sync-definitions.py`。不要为了普通 UI 任务重新打包整个资产运行时。
+资产源码测试先进入同级 `../APMM-plugin-asset-tool/`，使用现有 `.venv/Scripts/python.exe -X utf8 -B -m unittest ...` 和 `PYTHONPATH=src`；优先相关模块。分类生成在该项目根执行 `python tools/sync-definitions.py`。不要为了普通 UI 任务重新打包整个资产运行时。
 
 ## 浏览器证据的范围
 
@@ -64,6 +64,17 @@ PowerShell 下 `pnpm.cmd` 经 cmd 转发时可能改变带 `|` 的正则参数�
 
 `TEMP/TMP` 指向 B 盘只约束继承它们的进程，不代表 Codex 内置浏览器缓存、聊天日志或 Windows 分页文件也已迁走。用户报告 C 盘突然吃满时，先只读核对余量、近期创建/修改的大文件、进程内存、pagefile 当前/峰值和 Codex 错误日志；不能把内存耗尽产生的系统占用归因于源码文件，也不能未经授权删除缓存或改变分页设置。
 
+## 构建后空间检查
+
+每轮构建、打包或测试都必须完成空间检查，失败或取消也不能跳过。执行前记录实际输出位置、目录占用和相关磁盘可用字节；结束后再次测量目录占用与磁盘余量，将本轮增长、清理结果或保留原因写入任务报告。大日志和空间明细放在 B 盘任务目录，不在 C 盘新建缓存或重复 Cargo target。
+
+- Cargo 按本轮实际 `CARGO_TARGET_DIR` 检查，默认复用 `src-tauri/target-msvc`。分别核对 `debug/incremental`、`debug/deps`、`debug/build`、`release` 和安装器暂存；必要时按大文件、扩展名和修改时间追查增长。一次性验收可按调试需求评估使用单次环境变量 `CARGO_INCREMENTAL=0`，不默认修改全局工具链或项目调试配置。
+- 前端、插件和打包流程检查实际输出、本任务临时目录及浏览器资料，不只看最终 ZIP 大小。递归统计和删除前先检查重解析点，跳过 junction 或符号链接目标，避免把其他盘的内容计为本目录占用。`msi-resources-*` 是安装器指向 B 盘暂存的 junction；检查本轮遗留时只处理已确认的链接本身，不能递归删除目标。
+- `incremental` 是可重建的增量缓存；`deps`、`build` 与 `.fingerprint` 共同服务于后续编译，体积大不代表全部过期。PDB 用于调试和崩溃定位，按本轮需求判断是否保留。需要清空缓存时按完整缓存范围处理，不零散删除 `.pdb` 或 `.rlib` 后留下不完整编译状态。
+- 清理前列出准确绝对路径、预计释放量和下次重建代价，确认 Git 归属及活动构建、调试、验收进程，按当前对话的具体授权执行。删除前验证解析后的目标处于已批准范围，删除后核对目标状态并重新测量目录占用和磁盘余量。文件长度合计与磁盘实际释放量分开报告。
+
+保留源码、锁文件、必要资源、第三方源码及许可、固定运行库、用户数据、共用依赖缓存和仍需复现的报告或发行产物。不得用整个源码根、B 盘工作根或 `git clean -xfd` 代替清理清单。没有本轮空间检查记录，不将该轮构建或测试作为已完成交付。
+
 ## 构建、发行与继续任务
 
 读 [releases-and-preview.md](releases-and-preview.md) 和工程 `docs/RELEASING.md`：覆盖当前构建报告路径、版本目录、源码输入摘要、MSI 打包副作用、预览编码与新旧清单发布顺序。软件更新的身份、退出交接与恢复边界读 [updates-and-startup.md](updates-and-startup.md)。
@@ -72,9 +83,20 @@ PowerShell 下 `pnpm.cmd` 经 cmd 转发时可能改变带 `|` 的正则参数�
 - 普通前端编译可直接输出到 B 盘任务目录；完整包使用当前 `build:portable`。ZIP/MSI 名称、内部元数据、清单与启动快照均核对目标版本；`includes(version)` 不能证明本轮升版或包包含当前源码。
 - 所有报告入口先读脚本。当前 `verify-release.py` 默认审计本轮主包，只有显式传入 `--plugin-report` 才审计独立插件；需要时核对插件报告与其已构建版本，不为普通 UI 修改默认重打资产运行时，也不用旧应用报告为新包背书。
 
+## 本地验收交付
+
+AI 自测和用户验收分开记录，按以下顺序交付应用或插件变更：
+
+1. AI 自行完成与本次改动匹配的定向检查、构建和适用的原生测试，记录实际结果；无需让用户代跑 AI 能执行的自测。敏感操作按现有授权规则处理。
+2. 自测通过后，将本轮新版本或插件安装到用户指定的 `D:\MOD\APMM-next\APMM-next`。先核对安装类型和现有版本，按正常安装或更新流程操作，保留用户数据；覆盖旧安装须取得当前对话对具体目标和影响的授权。只改插件且宿主兼容时，仅安装插件。
+3. 回读实际安装的版本、摘要和状态，交付准确的启动入口、用户测试步骤与预期结果。报告分别记录 AI 自测结果、安装结果和“用户验收待确认”。
+4. 用户在收到完成交付后自行测试和确认。不要在完成任务前把用户测试作为继续工作的前置条件，也不要代替用户宣称验收通过；收到反馈后在原报告追加结果。
+
+纯文档或 skill 维护只校验变更内容；skill 变更还需同步安装副本并执行 `-Check`。上述应用和插件安装流程仅适用于对应产品交付，不因修改交付规则而立即执行。
+
 ## 任务报告与接续
 
-格式以当前工作区应用根 `CONTRIBUTING.md#任务报告` 为准。新会话遇到“继续”先在应用根 `reports/` 找用户指定编号或最近匹配主题，必要时对照用户链接的聊天。读最后阶段的阻塞和接续入口，再用当前 Git、版本和产物验证。独立任务使用新编号，续做在原文件追加小节。写入后用 `git check-ignore` 和 `git ls-files -- reports/` 确认隔离。
+格式以当前工作区应用根 `docs/CONTRIBUTING.md#任务报告` 为准。新会话遇到“继续”先在应用根 `reports/` 找用户指定编号或最近匹配主题，必要时对照用户链接的聊天。读最后阶段的阻塞和接续入口，再用当前 Git、版本和产物验证。独立任务使用新编号，续做在原文件追加小节。写入后用 `git check-ignore` 和 `git ls-files -- reports/` 确认隔离。
 
 ```markdown
 # 0001 · 任务标题

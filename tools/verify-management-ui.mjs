@@ -1,4 +1,5 @@
 // 浏览器展示与键盘验收使用受限内存夹具，截图和 profile 不进入源码或用户目录。
+import { reportDir, prepareParent } from "./work-paths.mjs";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -176,7 +177,7 @@ try {
     allPassed: !errors.length,
   };
   writeFileSync(
-    path.join(root, "verification-management-ui.json"),
+    prepareParent(path.join(reportDir, "verification-management-ui.json")),
     JSON.stringify(report, null, 2) + "\n",
   );
   console.log(JSON.stringify(report, null, 2));

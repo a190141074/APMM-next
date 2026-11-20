@@ -1,4 +1,4 @@
-"""审计本轮管理器 ZIP、实际 EXE、版本文件和原生报告，不借用历史插件报告。"""
+"""历史 0.3.39 专用验收：核对 ZIP、EXE、版本与原生报告，保留原版本断言。"""
 import hashlib
 import json
 from work_paths import build_report, distributions_report, report_dir
@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sha = lambda data: hashlib.sha256(data).hexdigest()
 read_json = lambda name: json.loads((ROOT / name).read_text(encoding="utf-8"))
 build = json.loads(build_report().read_text("utf-8-sig"))
-native = read_json("verification-management-native.json")
-ui = read_json("verification-management-ui.json")
+native = json.loads((report_dir() / "verification-management-native.json").read_text(encoding="utf-8-sig"))
+ui = json.loads((report_dir() / "verification-management-ui.json").read_text(encoding="utf-8-sig"))
 version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 assert version == build["version"] == native["version"] == ui["version"] == "0.3.39"
 assert read_json("package.json")["version"] == version
@@ -42,5 +42,5 @@ delivery = Path(build["stage"]) / archive.name
 shutil.copyfile(archive, delivery)
 assert sha(delivery.read_bytes()) == build["sha256"]
 report = {"version": version, "zip": str(archive), "delivery": str(delivery), "bytes": archive.stat().st_size, "sha256": build["sha256"], "executableSha256": executable_sha, "files": sorted(allowed), "frontendEmbedded": True, "nativeMatchesArchive": True, "browserChecks": len(ui["checks"]), "nativeChecks": len(native["checks"]), "allPassed": True}
-(ROOT / "verification-management-release.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+(report_dir() / "verification-management-release.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(json.dumps(report, ensure_ascii=False))

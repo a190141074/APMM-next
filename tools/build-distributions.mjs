@@ -109,7 +109,7 @@ const bridgeZip = path.join(
   `APMM-${version}-windows-x86_64-legacy-bridge.zip`,
 );
 const archive = spawnSync(
-  path.join(root, "plugins/asset-tool/.venv/Scripts/python.exe"),
+  process.env.APMM_BUILD_PYTHON || "python",
   ["-X", "utf8", "-B", "tools/archive.py", bridge, bridgeZip],
   { cwd: root, windowsHide: true, stdio: "inherit" },
 );
@@ -136,7 +136,7 @@ const compatZip = path.join(
   `APMM-${version}-windows-x86_64-compat-0.3.39.zip`,
 );
 const compatArchive = spawnSync(
-  path.join(root, "plugins/asset-tool/.venv/Scripts/python.exe"),
+  process.env.APMM_BUILD_PYTHON || "python",
   ["-X", "utf8", "-B", "tools/archive.py", compat, compatZip],
   { cwd: root, windowsHide: true, stdio: "inherit" },
 );

@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, reportDir, prepareParent } from "./work-paths.mjs";
 // 在新的便携副本中复制真实旧库；不调用任何应用 Mod 的命令。
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
@@ -57,7 +57,7 @@ try {
   assert.deepEqual(gameFiles(), beforeGame);
   assert.equal((await call("workspace_snapshot")).migrated, true);
   const report = { output, source, files: preview.files, bytes: preview.bytes, mods: preview.mods, verifiedPayloads, sourceLibraryUnchanged: true, gameFilesUnchanged: true, result: completed.result };
-  writeFileSync(path.join(root, "verification-migration-native.json"), JSON.stringify(report, null, 2));
+  writeFileSync(prepareParent(path.join(reportDir, "verification-migration-native.json")), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report));
 } finally {
   await browser?.close().catch(() => {});

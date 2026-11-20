@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import licenseText from "../../LICENSE.txt?raw";
-import notices from "../../THIRD_PARTY_NOTICES.md?raw";
+import notices from "../../docs/legal/THIRD_PARTY_NOTICES.md?raw";
 import { parseCredits, creditGroups } from "../core/domain/credits";
 import { useActions } from "../hooks/useApp";
 import { Badge, Modal } from "../shared/Ui";
@@ -112,7 +112,7 @@ export default function AboutPage({
           <div className="credit-row">
             <div>
               <strong>AstralParty.Toys</strong>
-              <small>逐文件元数据缓存与启动扫描优化参考 · AGPL-3.0</small>
+              <small>逐文件元数据缓存与插件设置表单参考 · AGPL-3.0</small>
             </div>
             {link(
               "主页",

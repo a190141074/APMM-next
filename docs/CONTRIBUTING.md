@@ -2,7 +2,7 @@
 
 ## 工作流文档与 skill 同步
 
-项目 `skill/` 集中管理工作流 Markdown、skill 入口与补充材料，索引见 [skill/INDEX.md](skill/INDEX.md)。详细工程说明继续维护在本文件和 `docs/`，由 skill 引用，避免重复正文。`skill/apmm-next-modding/` 是权威维护副本；Codex 用户级同名目录只作安装副本。
+项目 `skill/` 集中管理工作流 Markdown、skill 入口与补充材料，索引见 [skill/INDEX.md](../skill/INDEX.md)。详细工程说明继续维护在本文件和 `docs/`，由 skill 引用，避免重复正文。`skill/apmm-next-modding/` 是权威维护副本；Codex 用户级同名目录只作安装副本。
 
 新会话先读应用 `AGENTS.md`、项目维护版 `SKILL.md` 和本指南，再按任务读取对应文档及本地报告。维护工作流后，从应用根执行：
 
@@ -15,7 +15,7 @@ pwsh -File tools/sync-apmm-skill.ps1 -Check
 
 ## 路径和版本
 
-新工程位于 `D:\MOD\APMM-next\apmm-desktop`。旧工程、参考工程、demo 不作为构建输出或测试暂存目录。
+宿主工程位于 `D:\MOD\APMM-next\APMM-next-desktop`；资产工具和 UI 预览分别位于同级独立项目 `APMM-plugin-asset-tool` 与 `APMM-plugin-ui-preview`。旧工程、参考工程、demo 不作为构建输出或测试暂存目录。
 
 `VERSION` 为版本真源。每轮独立应用功能或修复交付默认递增 PATCH，同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 中主程序条目、`src-tauri/tauri.conf.json`，并更新 `CHANGELOG.md` 当前版本章节。同一轮连续修改或重复构建沿用目标版本。文档、skill 和本地发行工具整理沿用现有版本。发行状态分渠道回读。资产插件独立版本和管理器兼容范围由插件签名清单声明。
 
@@ -66,6 +66,7 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 
 | 目标          | 命令                                        |
 | ------------- | ------------------------------------------- |
+| 目录结构      | `pnpm check:layout`                         |
 | TypeScript    | `pnpm typecheck`                            |
 | 前端规则      | `pnpm test`                                 |
 | 浏览器交互    | 启动 Vite 后 `node tools/verify-ui.mjs`     |
@@ -75,14 +76,16 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 | Rust 对应测试 | `node tools/cargo.mjs test --lib <过滤词>`  |
 | Rust 格式     | `node tools/cargo.mjs fmt -- --check`       |
 | 便携 ZIP      | `pnpm build:portable`                       |
-| 资产插件      | `node tools/build-plugin.mjs`               |
+| 资产插件      | 资产插件项目根执行 `node tools/build.mjs`               |
 | 真实 IPC 集成 | 构建后 `node tools/verify-native.mjs`       |
 | 独立更新助手  | 构建后 `node tools/verify-updater.mjs`      |
-| UI 预览插件   | 见 [插件使用与定向验证](docs/UI-PREVIEW.md) |
+| UI 预览插件   | 见 [插件使用与定向验证](UI-PREVIEW.md) |
 
-资产工具安装依赖使用 `plugins/asset-tool/requirements.lock`；源码测试命令为 `plugins/asset-tool/.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s plugins/asset-tool/tests -t plugins/asset-tool`。设置 `PYTHONPATH=plugins/asset-tool/src`。分类由 `config/sections.json` 生成到插件资源目录，运行 `tools/sync-definitions.py`，不独立编辑生成副本。
+资产工具的源码测试先进入 `../APMM-plugin-asset-tool/`，使用 `.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -t .`，设置 `PYTHONPATH=src`。依赖使用该项目 `requirements.lock`；分类由宿主 `config/sections.json` 同步生成到插件资源目录，在资产插件项目根执行 `python tools/sync-definitions.py`，不独立编辑生成副本。
 
 `verify-native.mjs` 在 B 盘运行发行副本，将写入全部定向到临时 modimg，实际游戏路径仅用于只读插件检查和提取。脚本中的真实游戏/夹具路径属于本机验收配置，其他机器需要调整。测试不得把旧 data、游戏根或源码根当暂存目录。
+
+开发浏览器的只读工作区按 `APMM_PREVIEW_DATA_DIR`、`ASTRAL_DEV_DATA_DIR`、`APMM_WORK_DIR/dev-data` 的顺序定位，需要已有的 `library.json` 和 `vault/`；原图可用 `APMM_PREVIEW_ROOT` 指定。APX 原生验收从 `APMM_APX_FIXTURE_DATA_DIR` 读取已有的 `cache/apx/` 与 `plugins/`，默认使用工作盘的 `fixtures/apx/data/`。这些入口均不再依赖源码下的历史 `dist/APMM-next` 安装副本。
 
 ## 代码与 PR
 
@@ -101,7 +104,7 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 
 工坊原生验收还需显式设置 `APMM_BACKGROUND_LAUNCHER` 为已验证的独立 Windows desktop 启动器、`APMM_TEST_PYTHON` 为对应 Python。未配置时直接停止，避免弹出原生窗口。构建报告版本必须与当前 `VERSION` 一致；运行前核对发行副本的清单摘要。两项工坊卡片验收可用 `APMM_WORKSHOP_WORK` 指定 B 盘证据目录，默认目录跟随当前版本。
 
-Python 依赖声明由其固定虚拟环境执行 `workshop-service/tools/third-party-notices.py` 生成；与桌面 JS/Rust 依赖声明分开管理。
+工坊 Python 依赖声明由其固定虚拟环境执行 `workshop-service/tools/third-party-notices.py` 生成；与桌面 JS/Rust 依赖声明分开管理。
 
 前端遵循“页面 → hooks → 服务 → IPC 传输”依赖；纯资源与任务规则放入 core/domain。Rust 的命令入口只负责适配，事务、下载、提取、更新由各领域负责。跨 IPC 的新 DTO 使用 ts-rs；遗留动态协议只留在适配边界。
 
@@ -109,7 +112,7 @@ Python 依赖声明由其固定虚拟环境执行 `workshop-service/tools/third-
 
 PR 描述写清触发条件、行为变化、对应证据和未验证环境。验收分别列源码/测试、编译、实际包、运行日志、游戏行为。无真实拖放或游戏证据时不要宣称通过。
 
-“推送”将同一源码提交同步到 GitHub `a190141074/APMM-next` 与 CNB `astral-weird-egg/APMM-next` 的 `main`。发行标签、附件与清单遵循 [发行规范](docs/RELEASING.md)。远端写入、覆盖旧安装和向游戏部署按本次具体范围取得授权。签名私钥和令牌永不进入源码或 ZIP。
+“推送”将同一源码提交同步到 GitHub `a190141074/APMM-next` 与 CNB `astral-weird-egg/APMM-next` 的 `main`。发行标签、附件与清单遵循 [发行规范](RELEASING.md)。远端写入、覆盖旧安装和向游戏部署按本次具体范围取得授权。签名私钥和令牌永不进入源码或 ZIP。
 
 源码提交保留构建必需的资源、锁文件、第三方源码及许可和固定运行库；依赖安装目录、构建输出、临时报告、Tauri 生成的 schema 与 Cargo 缓存标记由 `.gitignore` 排除。发布前运行 `node tools/audit-source.mjs`，并核对待提交文件清单。新增忽略规则后，已经跟踪的文件仍需逐项取消跟踪；只移除 Git 索引记录，保留本机文件。
 
@@ -117,7 +120,7 @@ PR 描述写清触发条件、行为变化、对应证据和未验证环境。�
 
 `APMM_DIST_DIR` 是本轮版本的产物根目录；标准包写入 `windows-x86_64/`，旧版专用包写入 `compatibility/`。`APMM_REPORT_DIR` 保存构建和验收 JSON。默认目录分别为工作盘的 `releases/<版本>/` 与 `reports/<版本>/`，每次重建使用新的隔离目录。构建报告记录程序输入摘要，构建期间输入变化会停止交付。
 
-所有原生验收用 `APMM_BUILD_REPORT` 指定本轮便携构建；发行派生与 MSI 验收用 `APMM_DISTRIBUTIONS_REPORT` 指定本轮报告。详细流程见 [发行与预览资源](docs/RELEASING.md)。原图预览由 `tools/build-preview-bundles.py` 构建，真实安装协议用 Rust 的 `preview_release_artifacts` 过滤验证；发行 WebView 用 `tools/verify-preview-native.mjs` 配合独立桌面启动器验收。
+所有原生验收用 `APMM_BUILD_REPORT` 指定本轮便携构建；发行派生与 MSI 验收用 `APMM_DISTRIBUTIONS_REPORT` 指定本轮报告。详细流程见 [发行与预览资源](RELEASING.md)。原图预览由 `tools/build-preview-bundles.py` 构建，真实安装协议用 Rust 的 `preview_release_artifacts` 过滤验证；发行 WebView 用 `tools/verify-preview-native.mjs` 配合独立桌面启动器验收。
 
 公开 docs 维护稳定指南与展示截图。源码清单由 `tools/source-inventory.py` 输出到工作盘报告目录。
 
@@ -126,3 +129,9 @@ PR 描述写清触发条件、行为变化、对应证据和未验证环境。�
 每个独立任务使用本仓 `reports/<全局四位起递增编号>/YYYYMMDD-HHmmss-任务简称.md`。日期和阶段时间用北京时间（UTC+08:00）。分配编号时取现有编号的最大值加一，从空目录独占创建，遇到并发占用就重取编号。结项、部分交付或遇到明确阻塞时更新报告。续做根据用户给出的编号、任务主题或变更入口找原报告，在原文件追加阶段时间和结果。
 
 报告写明目标、状态、关键取舍、改动文件与职责、实测命令和结果、包与报告路径、提交或远端状态、未验证项和下一步的接续入口。完成时在答复中链接该报告。Git 忽略整个 `reports/`，机器构建 JSON、日志和发行包保持在 B 盘。报告只引用可脱敏的证据路径。
+
+## 独立插件维护边界
+
+插件源码、测试、锁文件、许可与专属构建工具分别由同级插件项目维护；宿主保留协议、安装、IPC 和集成验收。运行插件专属测试时先进入对应项目根，避免 unittest 相对模块路径和资源定位依赖宿主目录。资产工具与 UI 预览插件均从各自项目根执行 `node tools/build.mjs`，具体参数见对应 README。资产分类同步在资产插件根执行 `python tools/sync-definitions.py`。
+
+宿主第三方声明生成器从 `APMM_CARGO_METADATA` 或 `APMM_REPORT_DIR/verification-cargo-metadata.json` 读取 Cargo metadata，输入必须位于源码外；输出为 `docs/legal/THIRD_PARTY_NOTICES.md`。便携构建的 Python 使用 `APMM_BUILD_PYTHON`，未设置时使用 PATH 中的 `python`，不依赖独立插件虚拟环境。发行包内 `licenses/` 和旧版兼容包的许可路径保持既有协议。

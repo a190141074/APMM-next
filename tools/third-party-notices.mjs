@@ -1,9 +1,16 @@
 // 直接从已解析依赖和本地许可证生成归属说明，不推测依赖许可证内容。
 import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { reportDir, outsideSource } from "./work-paths.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const metadata = JSON.parse(
-  readFileSync(path.join(root, "verification-cargo-metadata.json"), "utf8"),
+  readFileSync(
+    outsideSource(
+      process.env.APMM_CARGO_METADATA ||
+        path.join(reportDir, "verification-cargo-metadata.json"),
+    ),
+    "utf8",
+  ),
 );
 const entries = new Map();
 function add(name, version, license, directory) {
@@ -48,7 +55,7 @@ for (const group of readdirSync(pnpm, { withFileTypes: true }).filter((e) =>
 }
 add("WiX Toolset", "3.14.1", "Microsoft Reciprocal License (MS-RL)", path.join(root, "vendor/wix"));
 writeFileSync(
-  path.join(root, "THIRD_PARTY_NOTICES.md"),
+  path.join(root, "docs/legal/THIRD_PARTY_NOTICES.md"),
   "# APMM 第三方归属说明\n\n本文件从锁定依赖及其本地许可证生成。NapCatQQ-Desktop 仅作为布局与交互参考，本工程未复制其源码。历史兼容模块、图标和吸猫动画迁自旧 APMM。WebView2Loader.dll 使用旧版已分发的 Microsoft WebView2 运行库加载器。\n\n" +
     [...entries.values()].join("\n\n---\n\n"),
 );

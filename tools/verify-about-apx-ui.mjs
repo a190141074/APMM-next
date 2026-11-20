@@ -1,4 +1,5 @@
 // 关于、主题选择器和平台目录的隔离交互验收；路径夹具不写入真实游戏或工作区。
+import { reportDir, prepareParent } from "./work-paths.mjs";
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -387,7 +388,7 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   writeFileSync(
-    "verification-about-apx-ui.json",
+    prepareParent(path.join(reportDir, "verification-about-apx-ui.json")),
     JSON.stringify({ output, checks, errors }, null, 2),
   );
   await context.close();

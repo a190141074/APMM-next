@@ -29,14 +29,14 @@ APMM Desktop 0.4.12 起，在插件市场安装可选的 `ui-preview` 插件，�
 
 ## 维护与验证
 
-查看器源代码维护在 `plugins/ui-preview/viewer/`；离线构建、无损转换和签名打包见 [构建工具说明](../tools/ui-preview-plugin/README.md)。导入目录由构建参数提供，不把其他机器路径写入应用。签名工具要求本机密钥的公钥与现有信任根匹配，私钥不进入源码或 ZIP。
+查看器源代码维护在 `../APMM-plugin-ui-preview/viewer/`；离线构建、无损转换和签名打包见 [构建工具说明](../../APMM-plugin-ui-preview/README.md)。导入目录由构建参数提供，不把其他机器路径写入应用。签名工具要求本机密钥的公钥与现有信任根匹配，私钥不进入源码或 ZIP。
 
 定向验证入口：
 
 ```powershell
 node node_modules/vitest/vitest.mjs run src-ui/core/domain/uiPreview.test.ts src-ui/modules/uiPreviewHost.test.ts
-node --test plugins/ui-preview/tests/runtime.test.mjs
-node --test tools/ui-preview-plugin/build.test.mjs tools/ui-preview-plugin/package.test.mjs
+node --test ../APMM-plugin-ui-preview/tests/runtime.test.mjs
+node --test ../APMM-plugin-ui-preview/tools/build.test.mjs ../APMM-plugin-ui-preview/tools/package.test.mjs
 node tools/cargo.mjs test --lib ui_preview_plugin
 ```
 

@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, reportDir, prepareParent } from "./work-paths.mjs";
 // 使用发行包的独立副本验证配色 WebView 与真实 IPC；不操作系统取色窗口或实际安装。
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
@@ -257,7 +257,7 @@ try {
     systemFileDialogTested: false,
   };
   writeFileSync(
-    path.join(root, "verification-appearance-native.json"),
+    prepareParent(path.join(reportDir, "verification-appearance-native.json")),
     JSON.stringify(report, null, 2),
   );
   console.log(JSON.stringify(report));

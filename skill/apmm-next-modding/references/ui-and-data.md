@@ -35,7 +35,7 @@
 - 每次实际借鉴项目设计或实现，同轮更新关于页的名称、主页和具体参考说明。已有项补充参考范围，不重复添加；只浏览而未采用的项目不冒充实现来源。文案围绕具体功能，不把对方全部功能写成已经迁移。
 - AstralParty.Toys（本机 `D:\MOD\APMM-next\AstralParty.Toys-master`，主页 `https://github.com/higashitaniyume/AstralParty.Toys`）参考 `ReplayLibraryService.ReadMeta` 的内存与磁盘元数据缓存、逐文件复用和失效重解析，用于启动扫描优化。
 - WorkshopUploaderMod（本机 `D:\MOD\APMM-next\STS2-WorkshopUploaderMod-main`，主页 `https://github.com/BAKAOLC/STS2-WorkshopUploaderMod`）参考工坊投稿资料、预览图及提交状态流程。APMM 保持当前本地导出、人工审核、静态签名目录的投稿主流程。
-- `THIRD_PARTY_NOTICES.md` 由 `tools/third-party-notices.mjs` 生成，保留实际版权与原文。新增依赖时重新生成，清单数量不写死。
+- `docs/legal/THIRD_PARTY_NOTICES.md` 由 `tools/third-party-notices.mjs` 生成，保留实际版权与原文。新增依赖时重新生成，清单数量不写死。
 - `parseCredits` 只从含“声明许可：”的生成分节边界切分；许可证正文也可能含 `##`，直接按所有二级标题拆分会产生虚假的依赖条目。
 - 关于页延迟加载，许可证原文完整保留。生产构建可能提示许可 chunk 较大，不能通过删原文消除提示，或未经测量宣称性能提升。
 

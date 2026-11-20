@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, pluginBuildReport, reportDir, prepareParent } from "./work-paths.mjs";
 // 在 B 盘新建程序副本验证真实 Tauri IPC；所有 Mod 写入均指向测试用 modimg。
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
@@ -20,7 +20,7 @@ const build = JSON.parse(
   readFileSync(portableBuildReport, "utf8"),
 );
 const plugin = JSON.parse(
-  readFileSync(path.join(root, "verification-plugin-build.json"), "utf8"),
+  readFileSync(pluginBuildReport, "utf8"),
 );
 const output = path.join(
   process.env.APMM_WORK_DIR || "B:/APMM-next-work",
@@ -388,7 +388,7 @@ try {
   await call("plugin:window|close", { label: "main" }).catch(() => {});
 } finally {
   writeFileSync(
-    path.join(root, "verification-native.json"),
+    prepareParent(path.join(reportDir, "verification-native.json")),
     JSON.stringify({ output, checks, errors, pid: child.pid }, null, 2),
   );
   if (page && !page.isClosed())

@@ -27,6 +27,7 @@ credentials/
 signing/
 
 # 本机缓存和构建生成的 schema 不进入源码仓库。
+/.idea/
 /src-tauri/gen/schemas/
 **/.cargo-ok
 **/.cargo_vcs_info.json
@@ -40,6 +41,8 @@ coverage/
 *.pyo
 
 # 安装包、调试产物和临时文件通过发行渠道交付。
+/exe
+/license
 *.exe
 *.msi
 *.zip

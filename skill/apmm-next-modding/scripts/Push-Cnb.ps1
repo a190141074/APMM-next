@@ -140,7 +140,8 @@ $null = New-Item -ItemType Directory -Path $scratch -ErrorAction Stop
 try {
     $init = Invoke-Git $scratch @('init', '--quiet', '--bare', '--object-format=sha1', '--template=') -Isolated
     if ($init.ExitCode -ne 0) { throw '无法创建隔离 Git 仓库。' }
-    [IO.File]::WriteAllText((Join-Path $scratch 'objects/info/alternates'), $objects.Output + [Environment]::NewLine)
+    # Git 将 CRLF 中的 CR 当作路径的一部分，备用对象路径必须使用 LF。
+    [IO.File]::WriteAllText((Join-Path $scratch 'objects/info/alternates'), $objects.Output + [char]10)
     if (Test-Path -LiteralPath $shallow.Output -PathType Leaf) { Copy-Item -LiteralPath $shallow.Output -Destination (Join-Path $scratch 'shallow') }
 
     $before = Get-RemoteObject $scratch $reference

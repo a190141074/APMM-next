@@ -45,7 +45,9 @@ function Get-LocalReleasePlan {
         throw "发布计划中没有 $Repository 附件计划。"
     }
     $release = $plan.github[$target.Key]
-    if ($release.repository -cne $target.Slug -or $release.tag -cnotmatch $target.TagPattern) {
+    # 发行准备工具写入完整 URL；实际 CLI 请求始终使用上面固定的仓库标识。
+    $repositoryUrl = 'https://github.com/' + $target.Slug
+    if ($release.repository -cnotin @($target.Slug, $repositoryUrl) -or $release.tag -cnotmatch $target.TagPattern) {
         throw '发布计划仓库或标签与固定目标不符。'
     }
     if (-not [IO.Path]::IsPathFullyQualified([string]$release.directory) -or
@@ -90,14 +92,16 @@ function Get-LocalReleasePlan {
         throw '发布计划指定的 RELEASE-NOTES.md 不在暂存目录中。'
     }
 
+    $releasePrefix = '{0}/{1}/' -f $target.Key, $release.tag
     $plannedFiles = @{}
     foreach ($entry in $plan.files) {
-        if ($entry.channel -ceq 'github') {
-            if ($plannedFiles.ContainsKey([string]$entry.path)) { throw '发布计划包含重复附件路径。' }
-            $plannedFiles[[string]$entry.path] = $entry
+        $relativePath = [string]$entry.path
+        # 一份计划可以同时准备应用和预览；这里只校验指定仓库和标签的文件。
+        if ($entry.channel -ceq 'github' -and $relativePath.StartsWith($releasePrefix, [StringComparison]::Ordinal)) {
+            if ($plannedFiles.ContainsKey($relativePath)) { throw '发布计划包含重复附件路径。' }
+            $plannedFiles[$relativePath] = $entry
         }
     }
-    $releasePrefix = '{0}/{1}/' -f $target.Key, $release.tag
     $assets = foreach ($name in $release.attachments) {
         $path = Join-Path $stage $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -199,10 +203,19 @@ function Invoke-GhJson {
 }
 
 function Get-Release {
-    param([string]$GhPath, [string]$Token, [string]$Slug, [string]$Tag, [string]$Directory)
-    $endpoint = 'repos/{0}/releases/tags/{1}' -f $Slug, $Tag
+    param([string]$GhPath, [string]$Token, [string]$Slug, [string]$Tag, [string]$Directory, [long]$ReleaseId)
+    if (-not $ReleaseId) {
+        # REST 按标签只能查公开发行；先由 CLI 找到草稿 ID，再按 ID 读取附件摘要。
+        $view = Invoke-GhJson $GhPath @('release', 'view', $Tag, '--repo', $Slug, '--json', 'databaseId,tagName,isDraft') $Token $Directory
+        if ($view.tagName -cne $Tag -or $view.isDraft -ne $true -or
+            ($view.databaseId -isnot [long] -and $view.databaseId -isnot [int]) -or $view.databaseId -le 0) {
+            throw '目标 GitHub Release 必须存在且保持为草稿。'
+        }
+        $ReleaseId = $view.databaseId
+    }
+    $endpoint = 'repos/{0}/releases/{1}' -f $Slug, $ReleaseId
     $release = Invoke-GhJson $GhPath @('api', $endpoint) $Token $Directory
-    if ($release.tag_name -cne $Tag) { throw 'GitHub 返回的发行标签与请求不一致。' }
+    if ($release.id -ne $ReleaseId -or $release.tag_name -cne $Tag) { throw 'GitHub 返回的发行 ID 或标签与请求不一致。' }
     if ($release.draft -ne $true) { throw '目标 GitHub Release 必须存在且保持为草稿。' }
     return $release
 }
@@ -239,6 +252,7 @@ if (-not $gh) { throw '未找到 gh.exe。安装 GitHub CLI 后重试。' }
 $token = Read-GitHubToken
 try {
     $release = Get-Release $gh.Source $token $localPlan.Slug $localPlan.Tag $localPlan.Directory
+    $releaseId = $release.id
     $remoteAssets = @{}
     foreach ($asset in @($release.assets)) {
         if ($remoteAssets.ContainsKey([string]$asset.name)) { throw '目标 Release 返回了重复附件名，停止上传。' }
@@ -267,7 +281,7 @@ try {
         $upload = Invoke-Gh $gh.Source @('release', 'upload', $localPlan.Tag, $asset.Path, '--repo', $localPlan.Slug) $token $localPlan.Directory
         if ($upload.ExitCode -ne 0) { throw "附件上传失败：$($asset.Name)，退出码 $($upload.ExitCode)。可重跑脚本继续；原始输出已隐藏。" }
 
-        $verifiedRelease = Get-Release $gh.Source $token $localPlan.Slug $localPlan.Tag $localPlan.Directory
+        $verifiedRelease = Get-Release $gh.Source $token $localPlan.Slug $localPlan.Tag $localPlan.Directory $releaseId
         $verified = @($verifiedRelease.assets | Where-Object { $_.name -ceq $asset.Name })
         if ($verified.Count -ne 1) { throw "上传后远端附件数量异常：$($asset.Name)" }
         Assert-RemoteAsset $verified[0] $asset

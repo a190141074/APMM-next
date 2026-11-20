@@ -1,49 +1,171 @@
-# APMM Desktop
+<div align="center">
 
-Astral Party 图片 Mod 工作台，使用 Rust、Tauri 2、React、TypeScript、Tailwind CSS 和 Radix UI。当前版本为 0.4.10。项目采用 GPL-3.0-only，第三方归属见 [NOTICE.md](NOTICE.md)。
+<img src="public/logo.svg" alt="APMM 图标" width="96" height="96" />
 
-[便携版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.10/windows-x86_64/APMM-0.4.10-windows-x86_64-portable.zip) · [安装版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.10/windows-x86_64/APMM-0.4.10-windows-x86_64.msi) · [GitHub 源码](https://github.com/a190141074/APMM-next) · [CNB 源码](https://cnb.cool/astral-weird-egg/APMM-next)
+# APMM Next
 
-![横向设置](docs/images/settings.png)
+**管理《吉星派对》（Astral Party）静态立绘 Mod，看清收藏了哪些、正在用哪一份。**
 
-![配色编辑器](docs/images/theme-editor.png)
+导入收藏 · 对照挑选 · 切换搭配 · 打包分享
 
-## 本地启动
+![Windows x64](https://img.shields.io/badge/Windows-x64-6477dc?style=flat-square) [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-555?style=flat-square)](LICENSE.txt)
 
-首次使用可选 MSI 安装版。双击 MSI 按提示安装，程序默认装在 Program Files/APMM，数据保存在 `%LOCALAPPDATA%/APMM`。
+**桌面与后端** ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white) ![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8d8?style=flat-square&logo=tauri&logoColor=white) ![WebView2](https://img.shields.io/badge/WebView2-0078d4?style=flat-square) ![Tokio 1](https://img.shields.io/badge/Tokio-1-333333?style=flat-square)
 
-便携版无需安装。解压新版 ZIP 后，打开 `APMM-<版本>` 文件夹，双击 `astral-mod-manager.exe`。0.4.10 及以前的平铺 ZIP 请先新建一个文件夹再解压进去。便携数据保存在程序旁的 `data`。
+**界面与交互** ![React 18](https://img.shields.io/badge/React-18-149eca?style=flat-square&logo=react&logoColor=white) ![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white) ![Radix UI](https://img.shields.io/badge/Radix%20UI-161618?style=flat-square&logo=radixui&logoColor=white) ![Lucide](https://img.shields.io/badge/Lucide-f56565?style=flat-square&logo=lucide&logoColor=white)
 
-旧版 0.3.36 的自动更新使用单独的 `legacy-bridge.zip`；新版按安装身份选择 MSI 或便携包。更新机制、恢复与验收边界见 [更新指南](docs/UPDATING.md)。
+**数据与通信** ![TanStack Query 5](https://img.shields.io/badge/TanStack%20Query-5-ff4154?style=flat-square&logo=reactquery&logoColor=white) ![TanStack Virtual 3](https://img.shields.io/badge/TanStack%20Virtual-3-d97706?style=flat-square) ![Serde 1](https://img.shields.io/badge/Serde-1-8a5a44?style=flat-square) ![ts-rs 10](https://img.shields.io/badge/ts--rs-10-3178c6?style=flat-square) ![Reqwest 0.13](https://img.shields.io/badge/Reqwest-0.13-00897b?style=flat-square)
 
-本地 0.3.39 测试版另提供 `compat-0.3.39.zip`，已通过真实旧程序升级验收。标准 ZIP 不能直接传给旧解包器。
+**构建与验证** ![Node.js 22](https://img.shields.io/badge/Node.js-22-5fa04e?style=flat-square&logo=nodedotjs&logoColor=white) ![pnpm 11](https://img.shields.io/badge/pnpm-11-f69220?style=flat-square&logo=pnpm&logoColor=white) ![Vite 6](https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white) ![Vitest 3](https://img.shields.io/badge/Vitest-3-6e9f18?style=flat-square&logo=vitest&logoColor=white) ![Playwright 1.56](https://img.shields.io/badge/Playwright-1.56-2ead33?style=flat-square)
 
-第一次启动可选择旧版 `data` 目录。迁移先复制、核对摘要，再提交；不会自动向游戏重新应用 Mod。详情见 [迁移指南](docs/MIGRATION.md)。
+**[下载 APMM](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets)** · [GitHub 备用下载](https://github.com/a190141074/APMM-next/releases) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/a190141074/APMM-next/issues)
 
-主包不包含 Python、资产插件、游戏原图或用户 Mod。在“辅助插件”中选择“安装离线插件包”，安装独立的 `APMM-AssetTool-0.1.0-windows-x86_64.zip`。远端插件版本尚未发布，本地签名包可用于验收。
+[界面预览](#界面预览) · [主要功能](#主要功能) · [下载与安装](#下载与安装) · [开始使用](#开始使用) · [常见问题](#常见问题) · [技术栈](#技术栈)
 
-## 功能
+</div>
 
-- 图片库、搜索与分类、批量选择、Mod 对照和明确的应用按钮。
-- 同编号地块和鼠标双状态的整组事务；独立文件身份与官方变体保留。
-- PNG 与历史 APMMOD01/02/03 的导入、加密导出、分卷和多包队列。
-- APX、工坊归属保护、预设、系统凭据默认密码。
-- 统一任务中心、可校验和续传的下载、独立更新助手与启动确认。
-- 横向设置分区、单行 APX 客户端标签、短淡入与方向切页、调试占位页。
-- 多套命名配色，分别编辑亮暗方案；支持 HEX、RGB、CMYK、调色盘和屏幕取色，实时试色、手动保存及方案导入导出。
-- 可折叠文字导航、减少动画和独立吸猫偏好。
-- 可选资产插件：22 类纹理，保留原尺寸、透明度、完整名称和增量状态。
+APMM 是一个面向 Astral Party 的静态立绘 Mod 管理器。把下载的 PNG 或 Mod 包导入资源库，在同一部位保留多份替换图，对照原版选出喜欢的一份；将搭配存成预设，之后切换或恢复，也能选中收藏打包分享。支持角色、卡面、怪物、筹码、地块和鼠标等资源。
 
-使用与兼容说明见 [更新指南](docs/UPDATING.md) 和 [迁移指南](docs/MIGRATION.md)。发行目录约定见 [发布指南](docs/RELEASING.md)。
+**当前支持静态立绘 Mod，后续将扩展动态贴图与动画支持。**
 
-开发准备与命令见 [CONTRIBUTING.md](CONTRIBUTING.md)，职责划分见 [架构](docs/ARCHITECTURE.md) 和 [文件清单](docs/FILE-MAP.md)。旧 APMM、NapCat 参考工程和资产工具 demo 均保留作对照。NapCat 仅提供布局与交互设计参考，新工程未复制其业务源码。
+## 界面预览
 
-## 项目目录
+以下截图来自当前源码的浏览器预览，使用现有 Mod 样本；预设为在隔离预览中创建的演示搭配。
 
-- `src-ui/`：React 前端。
-- `src-tauri/`：Rust 后端与 Tauri 应用。
-- `config/`：共享元数据与资源清单。
-- `plugins/`、`workshop-service/`：可选资产工具与本地投稿审核。
-- `tools/`、`docs/`：构建工具与维护文档。
+### 对照挑选，看清当前应用
 
-构建包和验收证据写入独立工作目录，不进入源码仓库。
+![APMM Mod 管理：原版与真实 Mod 候选并列，标明当前应用，随时选择替换或还原](docs/images/resources.png)
+
+原版和已收藏的 Mod 放在一起，高亮边框标出当前使用的图片。点击候选应用，点击原版还原；也可以搜索、筛选或批量管理。
+
+### 保存搭配，切换前查看变化
+
+![APMM 预设演示：查看搭配范围以及保存图片与当前图片的对照](docs/images/presets.png)
+
+为整套搭配或指定部位保存预设。切换前先看清哪些图片会改变，不必逐个寻找、重新选择。
+
+### 选好内容，再打包分享
+
+![APMM Mod 包导出：查看真实 Mod 缩略图和资源归属，勾选要分享的内容](docs/images/packages.png)
+
+按资源挑选要导出的 Mod，核对图片和数量后再打包；可按需附带应用状态，方便接收者选择是否沿用搭配。
+
+## 主要功能
+
+| 功能                    | 可以做什么                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| **静态立绘 Mod 资源库** | 按分类、角色和部位浏览；同一部位保留多份候选，对照原图后应用，也可随时恢复原版。               |
+| **导入与分享**          | 导入 PNG、APMod 和旧版 Mod 包；支持加密包、分卷、多包导入队列及批量导出。                      |
+| **搭配预设**            | 保存全局搭配或局部组合，应用前查看变更清单，方便在不同风格之间切换。                           |
+| **APX 补丁管理**        | 按游戏渠道检查适配版本，安装、还原或导出补丁，安装前自动备份。                                 |
+| **创意工坊与投稿**      | 浏览社区作品；开启作者模式后编辑资料和封面，导出投稿包交给维护者审核。                         |
+| **预览与原图**          | 按需下载浏览用预览图；通过独立资产工具，从本地游戏提取保留尺寸和透明度的 PNG 原图。            |
+| **自己的工作区**        | 切换亮暗主题，编辑、导入和导出配色，调整预览尺寸、侧栏与动画偏好。                             |
+| **旧库接续与更新**      | 接续旧版资源、设置和预设，补齐缺失候选；在右上角「任务进程」查看进度，并在设置中检查软件更新。 |
+
+## 下载与安装
+
+目前提供 **Windows x64** 版本，运行需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。普通使用无需安装 Node.js、Rust 或 Python。
+
+优先从 **[CNB 下载页](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets)** 获取版本与资源。当前 CNB 发布版本为 **0.4.11**：
+
+| 版本              | 下载                                                                                                                                                                          | 适合谁                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **安装版（MSI）** | [下载 0.4.11 安装版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.11/windows-x86_64/APMM-0.4.11-windows-x86_64.msi)          | 日常固定使用，希望通过系统安装和卸载。       |
+| **便携版（ZIP）** | [下载 0.4.11 便携版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.11/windows-x86_64/APMM-0.4.11-windows-x86_64-portable.zip) | 希望解压即用，将程序和数据放在同一个文件夹。 |
+
+- **安装版**：运行 MSI，按向导安装。用户数据保存在 `%LOCALAPPDATA%\APMM`。
+- **便携版**：解压 ZIP，打开 `APMM-0.4.11` 文件夹，运行 `astral-mod-manager.exe`。用户数据保存在程序旁的 `data` 文件夹。
+- **备用渠道**：[GitHub Releases](https://github.com/a190141074/APMM-next/releases)。两边的发布进度可能不同，请核对所选页面的版本号。
+
+每个 CNB 发行包旁均有同名 `.sha256` 校验文件。旧版专用兼容包的适用范围见[安装与更新指南](docs/UPDATING.md)。
+
+## 开始使用
+
+1. **连接游戏**：启动 APMM，进入「设置 → 目录与资源」，自动检测或手动选择游戏目录。
+2. **准备 APX**：进入「APX 插件」，选择自己的游戏渠道，确认补丁适配版本后安装。静态立绘 Mod 需要 APX 支持。
+3. **准备预览**：按启动提示下载预览图，或在「设置 → 目录与资源」点击「下载预览图」。需要制作 Mod 或查看无损原图时，再按需安装「辅助插件」中的资产工具。
+4. **导入并应用**：通过顶部「Mod 包」入口导入 PNG 或 APMod，核对资源归属和内容。APMod 可选择导入时应用，也可仅加入资源库，之后在资源页点击想使用的图片即可应用。
+5. **保存搭配**：在「预设」中保存当前组合；切换前先查看变更清单。想恢复时，选择原版或使用「还原所选」，无需先提取原图。
+
+APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不支持 APX；Android 仅支持导出补丁后在设备上安装**，并不表示 APMM 可在 Android 上运行。
+
+### 从旧版迁移
+
+首次启动可选择旧版 `data` 目录；进入工作区后，也可在「设置 → 目录与资源 → 接续旧资源库」检查旧库。请选择含有 `library.json` 的 **data 文件夹**。
+
+迁移先复制并校验旧库，保留旧目录；新版已有资源时补齐缺失候选。迁移不会重新向游戏应用 Mod，完成后请核对资源库与游戏目录。详细步骤见[旧版数据迁移与恢复](docs/MIGRATION.md)。
+
+## 常见问题
+
+### 预览图和原图有什么区别？
+
+下载的预览图用于浏览和选择，采用有损 WebP；需要编辑的无损 PNG 原图需通过资产工具从自己的游戏安装中提取。两者分别管理，下载预览图不等于提取原图。
+
+### 必须安装资产工具吗？
+
+不必。导入和应用静态立绘 Mod 无需资产工具；提取本地原图时才需要它。资产工具作为独立插件安装，支持离线插件包，主程序不内置其运行时。
+
+### 导入的 Mod 为什么没有生效？
+
+先检查游戏渠道、目录和 APX 安装状态，再确认目标候选是否已应用。APMod 导入时若未勾选「应用包内所选 Mod」，只会加入资源库。下载预览图、切换浏览对象或迁移旧库也不会自动应用 Mod。
+
+### 如何更新？会丢失原来的资源库吗？
+
+在「设置 → 更新」检查新版本，按提示安装并重启。安装版和便携版分别使用对应的更新包，正常更新会保留用户数据。手动更新便携版时，将新包外层文件夹内的程序文件复制到原程序目录，保留原 `data`；详细操作及失败恢复见[安装与更新指南](docs/UPDATING.md)。
+
+## 文档与开发
+
+| 想了解什么               | 从这里开始                                                  |
+| ------------------------ | ----------------------------------------------------------- |
+| 安装、自动更新与恢复     | [安装与更新](docs/UPDATING.md)                              |
+| 接续旧版资源与 Mod 包    | [迁移指南](docs/MIGRATION.md)                               |
+| 开发环境、运行和验证     | [开发指南](CONTRIBUTING.md)                                 |
+| 技术架构与源码位置       | [架构](docs/ARCHITECTURE.md) · [源码导航](docs/FILE-MAP.md) |
+| 发行包、下载源与预览资源 | [发行规范](docs/RELEASING.md)                               |
+| 参考项目与采用范围       | [参考项目表](docs/REFERENCE-PROJECTS.md)                    |
+
+### 技术栈
+
+| 层次               | 主要技术                                                                     | 在 APMM 中的用途                                                                     |
+| ------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 桌面内核           | **Rust · Tauri 2 · WebView2 · Windows API**                                  | 原生窗口、前后端 IPC、文件系统与 Windows 桌面集成。                                  |
+| 界面与交互         | **React 18 · TypeScript 5 · Tailwind CSS 4 · Radix UI · Lucide**             | 页面与组件、类型检查、样式、交互控件和图标。                                         |
+| 资源查询与列表     | **TanStack Query 5 · TanStack Virtual 3**                                    | 资源与任务查询快照、缓存失效、长列表虚拟化。                                         |
+| 后端任务与通信     | **Tokio · Serde / serde_json · ts-rs · Reqwest**                             | 后台任务、JSON 序列化、Rust 到 TypeScript 的 DTO 类型生成与网络请求。                |
+| 图像与压缩包       | **image · zip**                                                              | PNG / JPEG / WebP 图像处理，以及 Mod 包与发行资源的压缩、解压。                      |
+| 包加密与校验       | **AES-GCM · Argon2 · SHA-256 · Ed25519 · Windows 凭据管理器**                | 加密 Mod 包、密码派生、文件摘要、签名验证与默认密码凭据存储。                        |
+| 构建与验证         | **Node.js 22 · pnpm 11 · Cargo · Vite 6 · Vitest 3 · Playwright · Prettier** | 依赖管理、开发服务、构建、规则测试、界面验收与格式检查。                             |
+| 可选资产工具       | **Python 3.12+ · UnityPy · Pillow · PyInstaller**                            | 读取本地 Unity 资产、提取原图、处理预览与打包独立工具。                              |
+| 工坊维护与可选服务 | **Python · cryptography · FastAPI · Pydantic · Uvicorn**                     | 本地投稿审核与目录签名；FastAPI / Uvicorn 提供可选 HTTP 服务，普通投稿流程无需部署。 |
+
+**可选资产工具** ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?style=flat-square&logo=python&logoColor=white) ![UnityPy](https://img.shields.io/badge/UnityPy-1.25-555?style=flat-square) ![Pillow](https://img.shields.io/badge/Pillow-12-3776ab?style=flat-square) ![PyInstaller](https://img.shields.io/badge/PyInstaller-6-3776ab?style=flat-square)
+
+**可选工坊服务** ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Pydantic 2](https://img.shields.io/badge/Pydantic-2-e92063?style=flat-square&logo=pydantic&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-4051b5?style=flat-square)
+
+具体版本以 `package.json`、`src-tauri/Cargo.toml` 和各工具的锁文件为准。前端位于 `src-ui/`，桌面后端位于 `src-tauri/`；资产工具与工坊维护工具分别位于 `plugins/`、`workshop-service/`。
+
+准备好[开发指南](CONTRIBUTING.md)所列环境后，在仓库根目录运行：
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm tauri:dev
+```
+
+欢迎通过 [GitHub Issues](https://github.com/a190141074/APMM-next/issues) 反馈问题或提出建议。报告问题时，请附上 **APMM 版本、安装方式、游戏渠道、复现步骤和相关日志或截图**，并移除密码、令牌等私人信息。源码同步维护于 [GitHub](https://github.com/a190141074/APMM-next) 与 [CNB](https://cnb.cool/astral-weird-egg/APMM-next)。
+
+## 致谢与许可
+
+感谢 Tauri、React、Radix UI、Tailwind CSS、TanStack、Lucide 等开源项目及其贡献者。
+
+APMM 的开发也参考了以下项目：
+
+- [旧版 APMM](https://github.com/a190141074/AstralPartyModManager)：历史兼容能力、应用图标与吸猫动画。
+- [NapCatQQ-Desktop](https://github.com/NapNeko/NapCatQQ-Desktop)：设置布局、页面切换及更新交互参考。
+- [JASM](https://github.com/Jorixon/JASM)：模组管理体验参考。
+- [AstralParty.Toys](https://github.com/higashitaniyume/AstralParty.Toys)：元数据缓存与启动扫描思路参考。
+- [WorkshopUploaderMod](https://github.com/BAKAOLC/STS2-WorkshopUploaderMod)：投稿资料、预览图与提交流程参考。
+
+具体采用范围与来源见[参考项目表](docs/REFERENCE-PROJECTS.md)。
+
+本项目以 **[GPL-3.0-only](LICENSE.txt)** 分发。第三方组件与运行库保留各自许可，详见 [NOTICE](NOTICE.md) 和 [第三方声明](THIRD_PARTY_NOTICES.md)。游戏资源及玩家作品的权利归各自权利人所有。

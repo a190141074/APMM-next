@@ -72,7 +72,7 @@ if (process.env.APMM_UPDATE_BASE_ZIP) {
     "    destination.write_bytes(archive.read(name))",
   ].join("\n");
   const unzip = spawnSync(
-    path.join(root, "plugins/asset-tool/.venv/Scripts/python.exe"),
+    process.env.APMM_BUILD_PYTHON || "python",
     ["-X", "utf8", "-c", extractPackage, process.env.APMM_UPDATE_BASE_ZIP, appDir],
     { windowsHide: true, encoding: "utf8" },
   );

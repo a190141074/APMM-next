@@ -1,4 +1,5 @@
 // 使用系统 Edge 在隔离浏览器目录复验前端交互，截图不包含用户数据。
+import { reportDir, prepareParent } from "./work-paths.mjs";
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -153,7 +154,7 @@ try {
 } finally {
   await page.screenshot({ path: path.join(output, "last-state.png") });
   writeFileSync(
-    "verification-ui.json",
+    prepareParent(path.join(reportDir, "verification-ui.json")),
     JSON.stringify({ output, checks, errors }, null, 2),
   );
   await context.close();

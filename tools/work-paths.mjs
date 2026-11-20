@@ -1,5 +1,5 @@
 // 发行产物和验收报告使用独立工作盘，版本目录不混放不同轮次。
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 
 export const root = path.resolve(import.meta.dirname, "..");
@@ -26,6 +26,15 @@ export const portableBuildReport =
 export const distributionsReport =
   process.env.APMM_DISTRIBUTIONS_REPORT ||
   path.join(reportDir, "distributions.json");
+// 独立插件按自身版本保存证据；没有源码副本时仍兼容当前的 0.1.0 报告契约。
+const pluginVersionFile = path.resolve(root, "../APMM-plugin-asset-tool/VERSION");
+const pluginVersion = existsSync(pluginVersionFile)
+  ? readFileSync(pluginVersionFile, "utf8").trim()
+  : "0.1.0";
+export const pluginBuildReport = outsideSource(
+  process.env.APMM_PLUGIN_BUILD_REPORT ||
+    path.join(work, "reports/asset-tool", pluginVersion, "plugin-build.json"),
+);
 export function prepareParent(file) {
   const resolved = outsideSource(file);
   mkdirSync(path.dirname(resolved), { recursive: true });

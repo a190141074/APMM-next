@@ -10,8 +10,8 @@ src-ui/core/domain         资源分组、筛选、任务修订号、分卷去�
 src-ui/core/services        新服务和旧命令适配
 src-ui/core/ipc             原生传输、演示数据、命令常量、Rust 生成 DTO
 src-tauri/src              Rust 命令、领域状态与兼容实现
-plugins/asset-tool          独立资产工具源码、测试和依赖
-plugins/ui-preview          可选 UI 预览查看器和生命周期测试
+../APMM-plugin-asset-tool          独立资产工具源码、测试和依赖
+../APMM-plugin-ui-preview          可选 UI 预览查看器和生命周期测试
 config                     分类、渠道、公钥、名称元数据
 tools                      构建、生成、隔离验收与产物审计
 ```

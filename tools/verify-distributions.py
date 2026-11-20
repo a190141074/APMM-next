@@ -39,7 +39,7 @@ for artifact in report["artifacts"]:
             assert not any(n.split("/")[0].lower() in {"data", "vault", "previews", "credentials"} for n in relative_names)
             if artifact["kind"] in {"legacy-bridge", "compat-0.3.39"}:
                 assert set(names) == (legacy_allowed if artifact["kind"] == "legacy-bridge" else legacy_allowed - {"astral-updater-next.exe"})
-                assert (ROOT / "NOTICE.md").read_bytes() in archive.read("THIRD_PARTY_NOTICES.md")
+                assert (ROOT / "docs/legal/NOTICE.md").read_bytes() in archive.read("THIRD_PARTY_NOTICES.md")
             else:
                 assert json.loads(archive.read(prefix + "installation.json"))["kind"] == "portable"
             checks.append({**artifact, "filesVerified": len(manifest["files"])})

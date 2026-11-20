@@ -80,8 +80,8 @@ const inputFiles = [
     "src-tauri/tauri.conf.json",
     "src-tauri/build.rs",
     "LICENSE.txt",
-    "THIRD_PARTY_NOTICES.md",
-    "NOTICE.md",
+    "docs/legal/THIRD_PARTY_NOTICES.md",
+    "docs/legal/NOTICE.md",
   ].map((file) => path.join(root, file)),
 ];
 const inputHash = (file) =>
@@ -90,6 +90,7 @@ const sourceInputs = inputFiles.sort().map((file) => ({
   path: path.relative(root, file).replaceAll("\\", "/"),
   sha256: inputHash(file),
 }));
+run(["tools/check-layout.mjs"]);
 run(["node_modules/typescript/bin/tsc", "--noEmit"]);
 run(["node_modules/vite/bin/vite.js", "build", "--outDir", frontend]);
 const files = (dir) =>
@@ -135,7 +136,12 @@ for (const name of names) {
       ? path.join(root, "vendor/runtime", name)
       : name.endsWith(".manifest")
         ? path.join(root, "src-tauri", name)
-        : path.join(root, path.basename(name));
+        : path.join(
+            root,
+            name === "licenses/LICENSE.txt"
+              ? "LICENSE.txt"
+              : "docs/legal/" + path.basename(name),
+          );
   mkdirSync(path.dirname(path.join(payload, name)), { recursive: true });
   copyFileSync(source, path.join(payload, name));
 }
@@ -171,7 +177,7 @@ if (
 )
   throw Error("构建期间程序输入发生变化，请重新构建，不生成混合版本发行包");
 
-const python = path.join(root, "plugins/asset-tool/.venv/Scripts/python.exe");
+const python = process.env.APMM_BUILD_PYTHON || "python";
 const archive = spawnSync(
   python,
   ["-X", "utf8", "-B", "tools/archive.py", payload, zip, "APMM-" + version],

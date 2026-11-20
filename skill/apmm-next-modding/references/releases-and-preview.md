@@ -16,7 +16,7 @@
 ## 公开源码与产物目录
 
 - 公开源码保存可复现构建必需的源码、config、锁文件、资源和许可。稳定文档如 ARCHITECTURE、MIGRATION、UPDATING、RELEASING、FILE-MAP 与展示 images 可以保留；不能把所有 Markdown 一律视为 AI 日志删除。
-- 机器验收结果、环境指纹和临时截图写入源码之外的 `APMM_REPORT_DIR`。人工任务报告写入被 Git 忽略的 `apmm-desktop/reports/`。FILE-MAP 保持稳定导航；分类与元数据统一读取当前 config。
+- 机器验收结果、环境指纹和临时截图写入源码之外的 `APMM_REPORT_DIR`。人工任务报告写入被 Git 忽略的 `APMM-next-desktop/reports/`。FILE-MAP 保持稳定导航；分类与元数据统一读取当前 config。
 - 新增 `.gitignore` 不会自动取消已经跟踪的文件；发布整理需核对索引与引用，只移除已确认不公开的索引记录并保留本地资料。用户数据、凭据、私钥和缓存不进入源码或包。
 - 当前共享路径入口为 `tools/work-paths.mjs`、`tools/work_paths.py`。默认报告为工作盘 `reports/<版本>/`，产物为 `releases/<版本>/`；每轮重建显式使用新的独立目录，不能覆盖旧包或报告。
 
@@ -76,7 +76,7 @@ GitHub 发行使用 `tools/Upload-GitHubReleaseAssets.ps1`，复用 Windows 已�
 
 ## 任务报告与接续
 
-具体位置和正文字段见当前工作区应用根的 `CONTRIBUTING.md#任务报告`。新会话遇到“继续”，先按用户提供的编号、任务名称或变更路径，从应用根 `reports/` 找到报告，读取最后一个阶段的未完成项，再对照当前 Git、VERSION、机器报告和产物。新任务使用新编号；同一任务在原文件增加北京时间阶段小节。报告目录应通过 `git check-ignore` 确认为忽略状态，并由 `git ls-files -- reports/` 确认无已跟踪报告。
+具体位置和正文字段见当前工作区应用根的 `docs/CONTRIBUTING.md#任务报告`。新会话遇到“继续”，先按用户提供的编号、任务名称或变更路径，从应用根 `reports/` 找到报告，读取最后一个阶段的未完成项，再对照当前 Git、VERSION、机器报告和产物。新任务使用新编号；同一任务在原文件增加北京时间阶段小节。报告目录应通过 `git check-ignore` 确认为忽略状态，并由 `git ls-files -- reports/` 确认无已跟踪报告。
 
 机器测试、构建和资产报告继续放在工作盘的 `APMM_REPORT_DIR` 下，不把高体积日志和发行产物放进源码目录。报告保存结论、改动职责、实测命令、确切证据路径、分渠道远端状态、剩余验证与下一接续入口。
 

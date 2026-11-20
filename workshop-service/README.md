@@ -17,7 +17,7 @@
 
 仅维护者工具需要 Python 3.12。建立位于 B 盘的独立虚拟环境，从 `requirements.lock` 安装固定依赖。所有待审包、审核依据、密钥和输出放在源码目录之外，不放进公开资源仓库。
 
-以下命令在 `apmm-desktop` 根目录执行；把示例路径换成自己的独立路径。
+以下命令在 `APMM-next-desktop` 根目录执行；把示例路径换成自己的独立路径。
 
 ```powershell
 py -3.12 -m venv B:\APMM-next-work\review-venv

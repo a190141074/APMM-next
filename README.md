@@ -120,7 +120,8 @@ APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不�
 | ------------------------ | ----------------------------------------------------------- |
 | 安装、自动更新与恢复     | [安装与更新](docs/UPDATING.md)                              |
 | 接续旧版资源与 Mod 包    | [迁移指南](docs/MIGRATION.md)                               |
-| 开发环境、运行和验证     | [开发指南](CONTRIBUTING.md)                                 |
+| 完整文档索引            | [文档导航](docs/README.md) |
+| 开发环境、运行和验证     | [开发指南](docs/CONTRIBUTING.md)                                 |
 | 技术架构与源码位置       | [架构](docs/ARCHITECTURE.md) · [源码导航](docs/FILE-MAP.md) |
 | 发行包、下载源与预览资源 | [发行规范](docs/RELEASING.md)                               |
 | 参考项目与采用范围       | [参考项目表](docs/REFERENCE-PROJECTS.md)                    |
@@ -143,9 +144,9 @@ APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不�
 
 **可选工坊服务** ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Pydantic 2](https://img.shields.io/badge/Pydantic-2-e92063?style=flat-square&logo=pydantic&logoColor=white) ![Uvicorn](https://img.shields.io/badge/Uvicorn-4051b5?style=flat-square)
 
-具体版本以 `package.json`、`src-tauri/Cargo.toml` 和各工具的锁文件为准。前端位于 `src-ui/`，桌面后端位于 `src-tauri/`；资产工具与工坊维护工具分别位于 `plugins/`、`workshop-service/`。
+具体版本以 `package.json`、`src-tauri/Cargo.toml` 和各工具的锁文件为准。前端位于 `src-ui/`，桌面后端位于 `src-tauri/`；资产工具位于同级独立项目 `../APMM-plugin-asset-tool/`，UI 预览插件位于 `../APMM-plugin-ui-preview/`，工坊维护工具位于 `workshop-service/`。
 
-准备好[开发指南](CONTRIBUTING.md)所列环境后，在仓库根目录运行：
+准备好[开发指南](docs/CONTRIBUTING.md)所列环境后，在仓库根目录运行：
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -168,4 +169,4 @@ APMM 的开发也参考了以下项目：
 
 具体采用范围与来源见[参考项目表](docs/REFERENCE-PROJECTS.md)。
 
-本项目以 **[GPL-3.0-only](LICENSE.txt)** 分发。第三方组件与运行库保留各自许可，详见 [NOTICE](NOTICE.md) 和 [第三方声明](THIRD_PARTY_NOTICES.md)。游戏资源及玩家作品的权利归各自权利人所有。
+本项目以 **[GPL-3.0-only](LICENSE.txt)** 分发。第三方组件与运行库保留各自许可，详见 [NOTICE](docs/legal/NOTICE.md) 和 [第三方声明](docs/legal/THIRD_PARTY_NOTICES.md)。游戏资源及玩家作品的权利归各自权利人所有。

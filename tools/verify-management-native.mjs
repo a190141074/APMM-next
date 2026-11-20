@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, reportDir, prepareParent } from "./work-paths.mjs";
 import { createServer } from "node:net";
 // 发行 EXE 的管理功能验收；游戏、库、浏览器资料和失败夹具全部使用 B 盘独立副本。
 import { spawn } from "node:child_process";
@@ -652,7 +652,7 @@ try {
     allPassed: !errors.length,
   };
   writeFileSync(
-    path.join(root, "verification-management-native.json"),
+    prepareParent(path.join(reportDir, "verification-management-native.json")),
     JSON.stringify(report, null, 2) + "\n",
   );
   console.log(JSON.stringify(report, null, 2));

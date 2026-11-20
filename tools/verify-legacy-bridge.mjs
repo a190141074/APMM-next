@@ -1,4 +1,4 @@
-import { portableBuildReport, distributionsReport } from "./work-paths.mjs";
+import { portableBuildReport, distributionsReport, reportDir, prepareParent } from "./work-paths.mjs";
 // 使用真实旧版助手和旧程序文件，在独立目录验证首次桥接与助手交接；不调用旧安装。
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -101,7 +101,7 @@ const report = {
   oldUpdateUiTested: false,
 };
 writeFileSync(
-  path.join(root, "verification-legacy-bridge.json"),
+  prepareParent(path.join(reportDir, "verification-legacy-bridge.json")),
   JSON.stringify(report, null, 2),
 );
 console.log(JSON.stringify(report));

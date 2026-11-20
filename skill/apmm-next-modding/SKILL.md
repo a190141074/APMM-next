@@ -9,10 +9,11 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 
 ## 每次会话
 
-1. 先读当前 `AGENTS.md`、`CONTRIBUTING.md` 和本 skill，再核对 Git 状态、`VERSION`、已有改动和用户提供的文件/页面/错误。
+1. 先读当前 `AGENTS.md`、`docs/CONTRIBUTING.md` 和本 skill，再核对 Git 状态、`VERSION`、已有改动和用户提供的文件/页面/错误。
 2. 按 `skill/INDEX.md` 和任务表读取现有详细 Markdown；先找同类实现、验证入口和真实副作用，再动手。以当前源码、脚本和依赖为准，不照搬旧机器或旧版规则。
 3. 用户说“继续”时，按编号或主题打开 `reports/` 中原报告，读取最后阶段的接续入口并核对当前源码、版本、机器证据和产物。独立任务分配新编号；同一任务追加阶段。
 4. 每项完成、部分交付或明确阻塞的任务都写入 Git 忽略的编号报告。使用北京时间（UTC+08:00）与递增编号；大日志、构建产物放在 B 盘 `APMM_REPORT_DIR`。最终回复链接报告，区分验证证据层级。
+5. 每轮构建、打包或测试结束后，必须执行 `references/workflows.md` 的“构建后空间检查”；成功、失败或取消都要核对磁盘余量、实际输出和缓存增长，记录占用与清理结果后再交付。清理仍按当前对话确认的具体范围执行。
 
 ## 规范路由
 
@@ -20,7 +21,7 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 | --- | --- |
 | 技术框架、文件职责、运行时资产结构 | `docs/ARCHITECTURE.md`、`docs/FILE-MAP.md` |
 | 外部参考项目、GitHub 链接、本地地址与采用范围 | `docs/REFERENCE-PROJECTS.md` |
-| 环境、预览、测试与报告 | `CONTRIBUTING.md`、`references/workflows.md` |
+| 环境、预览、AI 自测、用户验收与报告 | `docs/CONTRIBUTING.md`、`references/workflows.md` |
 | 更新器、升级与启动 | `docs/UPDATING.md`、`references/updates-and-startup.md` |
 | 版本目录、包、清单、压缩预览、CNB/GitHub 发布 | `docs/RELEASING.md`、`references/releases-and-preview.md` |
 | 资源页、APX 与已知行为边界 | `references/ui-and-data.md` |
@@ -52,3 +53,13 @@ CNB 源码和资产使用 `Push-Cnb.ps1`；GitHub 源码使用 HTTPS Git，Relea
 只运行与本次改动匹配的定向验证。源码/测试、编译、资源导出、实际包、浏览器、原生 WebView/IPC、游戏实机和公网回读是不同证据层级；未做的验证明确写出，不用前一层结果代替后一层结论。
 
 旧 `astral-tauri-modding` 只适用于 `D:\MOD\APMM\astral-tauri`。参考项目按 `docs/REFERENCE-PROJECTS.md` 记录；它们不是当前工程的构建输出或临时目录。复制代码、资产和文档需核实许可。
+
+## AI 自测与用户验收
+
+测试分为 AI 自测和用户验收。AI 自测由 Agent 自行执行与本次改动匹配的检查，无需逐项询问用户是否运行；遇到敏感操作仍按授权规则处理。用户验收在任务完成并交付后，由用户亲自操作和确认，交付前记录为“用户验收待确认”。
+
+交付应用或插件变更时，AI 自测完成后，将本轮新版本或插件安装到 `D:\MOD\APMM-next\APMM-next`，核对实际安装结果，再交给用户测试。仅修改文档或 skill 时，只更新与校验对应内容，不因此构建、安装或启动应用和插件。具体交付步骤见 [本地验收交付](references/workflows.md#本地验收交付)。
+
+## 独立插件与文档归档
+
+宿主目录为 `APMM-next-desktop`，完整文档入口为 `docs/README.md`，开发指南为 `docs/CONTRIBUTING.md`，许可正文为 `docs/legal/`。同级 `../APMM-plugin-asset-tool/` 和 `../APMM-plugin-ui-preview/` 各自维护插件源码、测试、依赖和专属构建工具；宿主只维护协议、安装、IPC 与集成验收。插件构建从对应项目根执行 `node tools/build.mjs`，资产分类同步在资产插件根执行 `python tools/sync-definitions.py`，参数以该项目 README 为准。机器报告和临时产物保存在源码外的 B 盘，人工报告使用本项目 Git 忽略的编号 `reports/`。纯文档、skill 与目录整理不升版。

@@ -1,4 +1,4 @@
-import { portableBuildReport } from "./work-paths.mjs";
+import { portableBuildReport, reportDir, prepareParent, work, outsideSource } from "./work-paths.mjs";
 // APX 状态和缓存导出使用真实桌面 IPC，全部落点限于新建的隔离目录。
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
@@ -8,12 +8,14 @@ import path from "node:path";
 import assert from "node:assert/strict";
 const root=path.resolve(import.meta.dirname,"..");
 const build=JSON.parse(readFileSync(portableBuildReport,"utf8"));
-const output=path.join("B:/APMM-next-work/apx-validation",randomUUID());
+const fixtureData=outsideSource(process.env.APMM_APX_FIXTURE_DATA_DIR || path.join(work,"fixtures/apx/data"));
+for(const relative of ["cache/apx","plugins"]) assert.ok(existsSync(path.join(fixtureData,relative)),`缺少 APX 只读夹具：${relative}，请设置 APMM_APX_FIXTURE_DATA_DIR。`);
+const output=path.join(work,"apx-validation",randomUUID());
 assert.ok(!path.resolve(output).startsWith(root+path.sep));
 const app=path.join(output,"app");cpSync(build.payload,app,{recursive:true});
 const cache=path.join(app,"data/cache/apx");
-cpSync(path.join(root,"dist/APMM-next/data/cache/apx"),cache,{recursive:true});
-cpSync(path.join(root,"dist/APMM-next/data/plugins"),path.join(app,"data/plugins"),{recursive:true});
+cpSync(path.join(fixtureData,"cache/apx"),cache,{recursive:true});
+cpSync(path.join(fixtureData,"plugins"),path.join(app,"data/plugins"),{recursive:true});
 const roots={pluginRootDir:path.join(output,"game"),pluginDataDir:path.join(output,"game/Data"),pluginLocallowDir:path.join(output,"locallow")};
 for(const dir of Object.values(roots))mkdirSync(dir,{recursive:true});
 writeFileSync(path.join(app,"data/library.json"),JSON.stringify({version:1,settings:{...roots,modimgPath:path.join(output,"game/modimg"),pluginPlatform:"CN_STEAM",updateAutoCheck:false},heroes:{},monsters:{}}));
@@ -42,6 +44,6 @@ try {
  renameSync(cacheFile(first),cacheFile(first)+".missing");try{state=await status();assert.equal(state.cacheComplete,false);}finally{renameSync(cacheFile(first)+".missing",cacheFile(first));}checks.push("缺缓存文件会使完整性检查失败");
  const welcome=page.getByRole("button",{name:"先进入工作区",exact:true});if(await welcome.count())await welcome.click();
  await page.locator(".nav-item").filter({hasText:"APX 插件"}).click();await page.locator(".apx-stats").waitFor();await page.waitForFunction(() => document.querySelectorAll(".apx-stats .stat strong")[3]?.textContent?.startsWith("1 /"));await page.screenshot({path:path.join(output,"apx-real-partial.png")});
- writeFileSync(path.join(root,"verification-apx-runtime.json"),JSON.stringify({output,checks,initial,state,export:task.result},null,2));
+ writeFileSync(prepareParent(path.join(reportDir,"verification-apx-runtime.json")),JSON.stringify({output,checks,initial,state,export:task.result},null,2));
  console.log(JSON.stringify({output,checks}));
 } finally {await browser?.close().catch(()=>{});if(child.exitCode===null)child.kill();}

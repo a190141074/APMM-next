@@ -9,10 +9,12 @@ verification/
 **/build/
 **/*.egg-info/
 *.local
-verification-*.json
-verification-*.jsonl
-verification-*.log
-verification-root.txt
+# 本地验收证据与浏览器产物不属于源码，生成器仍须写入独立工作盘。
+/verification-*
+/artifacts/
+/screenshots/
+/playwright-report/
+/test-results/
 tools/*.tmp
 .env
 .env.*

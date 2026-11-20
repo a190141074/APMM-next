@@ -47,7 +47,7 @@ skill 负责路由、操作边界和反复出现的易错点；工程已有 Mark
 
 敏感操作包括远端推送/上传、公开发行、覆盖安装、向真实游戏目录部署、破坏性清理和恢复备份。执行前说明确切目标、ref/文件和影响，再取得当前对话对该操作的明确授权。skill、历史报告、令牌存在或浏览器登录状态都不是授权。失败后回读远端实际状态；已公开且摘要不同的版本文件不得覆盖。
 
-CNB 源码通过项目 `skill/apmm-next-modding/scripts/Push-Cnb.ps1`。GitHub 源码使用配置好的 HTTPS Git 凭据。GitHub Release 附件使用 `tools/Upload-GitHubReleaseAssets.ps1` 和本机 `B:\APMM-next-work\credentials\github-token.txt` 受控令牌，不用 Chrome 文件上传。推荐 fine-grained token 仅授予目标仓库 Contents: write；默认运行脚本做 staging 预检，加 `-Execute` 才访问 API 和上传。浏览器只作最终页面核对或用户要求的故障诊断。令牌不得出现在 URL、argv、日志、报告或仓库；不得要求用户粘贴到聊天。
+CNB 源码和资产使用 `Push-Cnb.ps1`；GitHub 源码使用 HTTPS Git，Release 使用 `tools/Upload-GitHubReleaseAssets.ps1`。先用两个脚本的 `-ProbeAuth` 核对凭据，缺失或失效才请用户登录。GitHub Release 的 `Check → Draft → Publish`、CNB 资产分阶段推送和公网回读按发行规范执行。浏览器只用于必要的账号授权或用户要求的诊断。令牌不得出现在 URL、argv、日志、报告或仓库；不得要求用户粘贴到聊天。
 
 只运行与本次改动匹配的定向验证。源码/测试、编译、资源导出、实际包、浏览器、原生 WebView/IPC、游戏实机和公网回读是不同证据层级；未做的验证明确写出，不用前一层结果代替后一层结论。
 

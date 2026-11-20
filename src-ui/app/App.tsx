@@ -42,7 +42,7 @@ import { ApxPage } from "../modules/ApxPage";
 import { ResourcePage } from "../modules/ResourcePage";
 import { PresetsPage } from "../modules/PresetsPage";
 import { SettingsPage } from "../modules/SettingsPage";
-import { PluginsPage } from "../modules/PluginsPage";
+import { PluginMarketPage } from "../modules/PluginMarketPage";
 import { WorkshopPage } from "../modules/WorkshopPage";
 import { AuthorPage } from "../modules/AuthorPage";
 import { PackageDialog } from "../modules/PackageDialog";
@@ -407,7 +407,7 @@ export function App() {
                     onPresets={() => navigate("presets")}
                   />
                 ) : route === "debug" ? (
-                  <DebugPage />
+                  <DebugPage onOpenMarket={() => navigate("auxiliary")} />
                 ) : route === "apx" ? (
                   <ApxPage />
                 ) : route === "workshop" ? (
@@ -421,7 +421,7 @@ export function App() {
                 ) : route === "author" ? (
                   <AuthorPage />
                 ) : route === "auxiliary" ? (
-                  <PluginsPage route={route} />
+                  <PluginMarketPage onOpenPreview={() => navigate("debug")} />
                 ) : (
                   <ResourcePage
                     key={route}

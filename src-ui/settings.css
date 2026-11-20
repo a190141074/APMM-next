@@ -16,45 +16,11 @@
   gap: 28px;
 }
 .settings-nav {
-  display: flex;
   width: 100%;
   position: sticky;
   top: -1px;
   z-index: 2;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  scrollbar-width: thin;
-}
-.settings-nav button {
-  flex: none;
-  position: relative;
-  padding: 10px 13px 12px;
-  border: 0;
-  border-radius: 5px 5px 0 0;
-  font-size: 13px;
-  font-weight: 500;
-  background: transparent;
-  color: var(--muted);
-}
-.settings-nav button:hover {
-  background: var(--surface-alt);
-}
-.settings-nav button.active {
-  color: var(--text);
-  background: transparent;
-}
-.settings-nav button.active::after {
-  position: absolute;
-  content: "";
-  bottom: 0;
-  left: 10px;
-  right: 10px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent);
+  margin-bottom: 0;
 }
 .settings-content {
   width: 100%;
@@ -173,10 +139,6 @@
   }
   .settings-nav {
     position: static;
-    gap: 2px;
-  }
-  .settings-nav button {
-    padding-inline: 10px;
   }
   .settings-content .settings-card {
     padding: 0 0 0 15px;

@@ -1,6 +1,6 @@
 [package]
 name = "astral-mod-manager"
-version = "0.4.11"
+version = "0.4.12"
 license = "GPL-3.0-only"
 description = "Astral Party 贴图管理与切换工具"
 edition = "2021"
@@ -64,3 +64,5 @@ strip = true
 # remains runnable even when an embedded SxS manifest is unavailable.
 rfd = { path = "../vendor/rfd" }
 tauri-winres = { path = "../vendor/tauri-winres" }
+# WebView2 初始化脚本必须遵守 Tauri 的主框架限制，避免向预览子框架注入 IPC 密钥。
+wry = { path = "../vendor/wry" }

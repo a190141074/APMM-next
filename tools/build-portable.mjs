@@ -58,9 +58,11 @@ if (pkg.version !== version || config.version !== version)
 if (!readFileSync("CHANGELOG.md", "utf8").includes(version))
   throw Error("缺少当前版本更新说明");
 run(["tools/sync-ipc.mjs"]);
-const programPaths = ["src-ui", "src-tauri/src", "config", "public"];
+const programPaths = ["src-ui", "src-tauri/src", "config", "public", "vendor/wry"];
 const collectInputs = (directory) =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+  readdirSync(directory, { withFileTypes: true }).filter((entry) =>
+    ![".cargo_vcs_info.json", ".cargo-ok"].includes(entry.name),
+  ).flatMap((entry) =>
     entry.isDirectory()
       ? collectInputs(path.join(directory, entry.name))
       : [path.join(directory, entry.name)],
@@ -77,6 +79,9 @@ const inputFiles = [
     "src-tauri/Cargo.lock",
     "src-tauri/tauri.conf.json",
     "src-tauri/build.rs",
+    "LICENSE.txt",
+    "THIRD_PARTY_NOTICES.md",
+    "NOTICE.md",
   ].map((file) => path.join(root, file)),
 ];
 const inputHash = (file) =>

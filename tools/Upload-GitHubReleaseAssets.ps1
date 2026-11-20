@@ -1,23 +1,32 @@
 #requires -Version 7.2
 <#
 .SYNOPSIS
-按本轮发布计划安全续传 GitHub Release 草稿附件。
+按本轮计划准备、续传、公开和核验 GitHub Release。
 .DESCRIPTION
-默认只在本机核对计划和附件的文件名、大小与 SHA-256。只有 -Execute 会读取令牌、访问 GitHub 并上传。
-仓库、标签和附件清单来自 publication-plan.json，远端只允许 APMM 应用和原图预览两个仓库。
+默认只在本机核对计划与附件摘要。Draft 创建草稿或续传，Publish 公开已核验的草稿。
+Verify 下载公开附件复核。-Execute 保留为向现有草稿续传的入口。
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Release')]
 param(
     [Parameter(Mandatory)]
     [ValidateSet('App', 'Previews')]
     [string]$Repository,
 
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Release')]
     [string]$PlanPath,
 
+    [Parameter(ParameterSetName = 'Release')]
+    [ValidateSet('Check', 'Status', 'Draft', 'Publish', 'Verify')]
+    [string]$Action = 'Check',
+    [Parameter(ParameterSetName = 'Release')]
+    [ValidatePattern('\A[0-9a-fA-F]{40}\z')]
+    [string]$ExpectedCommit,
+    [Parameter(ParameterSetName = 'Release')]
     [switch]$Check,
-
-    [switch]$Execute
+    [Parameter(ParameterSetName = 'Release')]
+    [switch]$Execute,
+    [Parameter(Mandatory, ParameterSetName = 'Auth')]
+    [switch]$ProbeAuth
 )
 
 Set-StrictMode -Version Latest
@@ -27,7 +36,7 @@ $script:RepositoryTargets = @{
     App = @{ Key = 'application'; Slug = 'a190141074/APMM-next'; TagPattern = '\Av[0-9]+\.[0-9]+\.[0-9]+\z' }
     Previews = @{ Key = 'previews'; Slug = 'a190141074/AstralPartyModManager-Previews'; TagPattern = '\Apreview-v[0-9]+\z' }
 }
-$script:CredentialPath = 'B:\APMM-next-work\credentials\github-token.txt'
+. (Join-Path $PSScriptRoot 'GitHub-ReleaseApi.ps1')
 
 function Get-LocalReleasePlan {
     if (-not [IO.Path]::IsPathFullyQualified($PlanPath) -or -not (Test-Path -LiteralPath $PlanPath -PathType Leaf)) {
@@ -45,7 +54,7 @@ function Get-LocalReleasePlan {
         throw "发布计划中没有 $Repository 附件计划。"
     }
     $release = $plan.github[$target.Key]
-    # 发行准备工具写入完整 URL；实际 CLI 请求始终使用上面固定的仓库标识。
+    # 发行准备工具写入完整 URL，请求始终使用上面固定的仓库标识。
     $repositoryUrl = 'https://github.com/' + $target.Slug
     if ($release.repository -cnotin @($target.Slug, $repositoryUrl) -or $release.tag -cnotmatch $target.TagPattern) {
         throw '发布计划仓库或标签与固定目标不符。'
@@ -68,7 +77,7 @@ function Get-LocalReleasePlan {
         }
     }
 
-    $notesFile = [string]$release.notesFile
+    $notesFile = [string]$release['notesFile']
     if ($notesFile -and ($notesFile -notmatch '\A[A-Za-z0-9][A-Za-z0-9._-]*\z' -or $expectedNames.Contains($notesFile))) {
         throw '发布说明文件名无效或被重复列为附件。'
     }
@@ -125,172 +134,222 @@ function Get-LocalReleasePlan {
         throw '发布计划的 GitHub 文件清单与目标 Release 附件数量不一致。'
     }
 
+    $notes = ''
+    if ($notesFile) {
+        $notesPath = Join-Path $stage $notesFile
+        $content = [IO.File]::ReadAllBytes($notesPath)
+        $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($content)).ToLowerInvariant()
+        $record = $plannedFiles[$releasePrefix + $notesFile]
+        if (-not $record -or $record.bytes -ne $content.Length -or $record.sha256 -ine $digest) {
+            throw '本地发布说明与本轮计划摘要不符。'
+        }
+        try { $notes = [Text.UTF8Encoding]::new($false, $true).GetString($content).TrimStart([char]0xfeff) }
+        catch { throw '发布说明不是有效的 UTF-8。' }
+    }
+
     [pscustomobject]@{
         Repository = $Repository
         Slug = $target.Slug
         Tag = [string]$release.tag
         Directory = $stage
+        Title = [string]$release['title']
+        Notes = $notes
         Assets = @($assets)
     }
 }
 
-function Read-GitHubToken {
-    try { $content = [IO.File]::ReadAllText($script:CredentialPath) }
-    catch { throw '无法读取工作盘 GitHub 凭据文件。请检查路径和文件权限。' }
-
-    $records = [regex]::Matches($content, '(?im)^\s*Token:[ \t]*([^\r\n]+)\s*$')
-    if ($records.Count -eq 1) {
-        $token = $records[0].Groups[1].Value.Trim()
-    } elseif ($records.Count -gt 1) {
-        throw 'GitHub 凭据文件包含多条 Token 记录，拒绝使用。'
-    } else {
-        $lines = @($content -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        if ($lines.Count -ne 1) { throw 'GitHub 凭据文件必须是单行令牌或包含唯一 Token: 记录。' }
-        $token = $lines[0]
+function Assert-GitHubAccess {
+    param([string]$Token, [string]$Slug)
+    $account = (Invoke-GitHubRequest -Method GET -Path 'user' -Token $Token).Data
+    $repo = (Invoke-GitHubRequest -Method GET -Path "repos/$Slug" -Token $Token).Data
+    if ($account.login -ine 'a190141074' -or $repo.full_name -ine $Slug -or $repo.permissions.push -ne $true) {
+        throw "当前 GitHub 登录不是指定账号，或没有 $Slug 的推送权限。"
     }
-    if ($token -notmatch '\A[!-~]+\z') { throw 'GitHub 令牌格式无效，拒绝使用。' }
-    return $token
+    return $account.login
 }
 
-function Invoke-Gh {
-    param([string]$GhPath, [string[]]$Arguments, [string]$Token, [string]$WorkingDirectory)
+# 应用标签必须是已推送的注释标签，且指向已审查的发行提交。
+function Get-GitHubTagCommit {
+    param($Plan, [string]$Token, [string]$Commit)
+    $base = "repos/$($Plan.Slug)/git"
+    $result = Invoke-GitHubRequest -Method GET -Path "$base/ref/tags/$($Plan.Tag)" -Token $Token -AllowNotFound
+    if ($result.Status -eq 404) { throw "GitHub 尚无标签 $($Plan.Tag)，请先同步并核对标签。" }
+    $reference = $result.Data
+    if ($reference.ref -cne "refs/tags/$($Plan.Tag)" -or $reference.object.sha -cnotmatch '\A[0-9a-f]{40}\z') {
+        throw 'GitHub 返回的 Git 标签与计划不符。'
+    }
+    $object = $reference.object
+    if ($object.type -ceq 'tag') {
+        $tag = (Invoke-GitHubRequest -Method GET -Path "$base/tags/$($object.sha)" -Token $Token).Data
+        if ($tag.tag -cne $Plan.Tag) { throw 'GitHub 注释标签的名称与计划不符。' }
+        $object = $tag.object
+    } elseif ($Plan.Repository -eq 'App') {
+        throw 'GitHub 应用发行需要已核对的注释标签。'
+    }
+    if ($object.type -cne 'commit' -or $object.sha -cnotmatch '\A[0-9a-f]{40}\z' -or ($Commit -and $object.sha -ine $Commit)) {
+        throw 'GitHub 标签未指向预期的发行提交。'
+    }
+    return $object.sha
+}
 
-    $start = [Diagnostics.ProcessStartInfo]::new($GhPath)
-    $start.UseShellExecute = $false
-    $start.RedirectStandardOutput = $true
-    $start.RedirectStandardError = $true
-    $start.CreateNoWindow = $true
-    $start.WorkingDirectory = $WorkingDirectory
-    $start.StandardOutputEncoding = [Text.Encoding]::UTF8
-    $start.StandardErrorEncoding = [Text.Encoding]::UTF8
-    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+function Find-GitHubRelease {
+    param($Plan, [string]$Token)
+    $matched = $null
+    $page = 1
+    do {
+        # 按标签读取的 API 返回公开发行，登录后的列表也会列出草稿。
+        $result = Invoke-GitHubRequest -Method GET -Path "repos/$($Plan.Slug)/releases?per_page=100&page=$page" -Token $Token
+        if ($result.Data -isnot [array]) { throw 'GitHub 返回的发行列表格式不符。' }
+        foreach ($item in $result.Data) {
+            if ($item.tag_name -cne $Plan.Tag) { continue }
+            if ($matched) { throw 'GitHub 存在多个同名标签的发行，请先核对远端。' }
+            $matched = $item
+        }
+        $page++
+    } while ($result.HasNext)
+    return $matched
+}
 
-    foreach ($name in @($start.Environment.Keys)) {
-        if ($name -in @('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN',
-                        'GH_DEBUG', 'DEBUG', 'GH_HOST', 'GH_REPO', 'GH_PAGER', 'PAGER')) {
-            $null = $start.Environment.Remove($name)
+function Assert-ReleaseMatchesPlan {
+    param($Release, $Plan, [long]$Id)
+    if ($Release.tag_name -cne $Plan.Tag -or $Release.id -le 0 -or ($Id -and $Release.id -ne $Id)) {
+        throw 'GitHub 返回的发行 ID 或标签与计划不符。'
+    }
+    if ($Plan.Title -and $Release.name -cne $Plan.Title) { throw 'GitHub 发行标题与发布计划不同。' }
+    # 网页复制说明时可能改变 CRLF 或末尾换行，正文仍需与已审查文件一致。
+    $newline = [string][char]10
+    $remoteNotes = (([string]$Release.body) -replace '\r\n', $newline).TrimEnd([char]10)
+    $plannedNotes = ($Plan.Notes -replace '\r\n', $newline).TrimEnd([char]10)
+    if ($Plan.Notes -and $remoteNotes -cne $plannedNotes) { throw 'GitHub 发行说明与发布计划不同。' }
+}
+
+function Get-PendingAssets {
+    param($Release, $Plan)
+    $remote = @{}
+    foreach ($asset in $Release.assets) {
+        if ($remote.ContainsKey([string]$asset.name) -or $asset.name -cnotin $Plan.Assets.Name) {
+            throw "远端含重复或计划之外的附件：$($asset.name)"
+        }
+        $remote[[string]$asset.name] = $asset
+    }
+    foreach ($asset in $Plan.Assets) {
+        if (-not $remote.ContainsKey($asset.Name)) { $asset; continue }
+        $record = $remote[$asset.Name]
+        if ($record.state -cne 'uploaded' -or $record.digest -inotmatch ('\Asha256:' + $asset.Sha256 + '\z') -or
+            ($record.size -isnot [long] -and $record.size -isnot [int]) -or $record.size -ne $asset.Bytes) {
+            throw "远端附件未完成或与本地大小和 SHA-256 不同：$($asset.Name)"
         }
     }
-    $start.Environment['GH_TOKEN'] = $Token
-    $start.Environment['GH_PROMPT_DISABLED'] = '1'
-    $start.Environment['GH_NO_UPDATE_NOTIFIER'] = '1'
+}
 
-    $process = [Diagnostics.Process]::new()
+function Send-GitHubAsset {
+    param($Asset, [string]$Endpoint, [string]$Token)
+    # 在同一文件读锁内重查摘要并上传，避免预检后的并发写入。
+    $stream = [IO.File]::Open($Asset.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
-        $process.StartInfo = $start
-        if (-not $process.Start()) { throw '无法启动 GitHub CLI。' }
-        $stdout = $process.StandardOutput.ReadToEndAsync()
-        $stderr = $process.StandardError.ReadToEndAsync()
-        $process.WaitForExit()
-        return @{
-            ExitCode = $process.ExitCode
-            Stdout = $stdout.GetAwaiter().GetResult()
-            Stderr = $stderr.GetAwaiter().GetResult()
+        $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($stream.Length -ne $Asset.Bytes -or $hash -cne $Asset.Sha256) {
+            throw "本地附件在预检后发生变化：$($Asset.Name)"
         }
-    } catch {
-        throw 'GitHub CLI 启动或执行失败。详细进程输出已隐藏，避免泄漏凭据或请求信息。'
-    } finally {
-        $process.Dispose()
-    }
+        $name = [Uri]::EscapeDataString($Asset.Name)
+        $null = Invoke-GitHubRequest -Method POST -Path "$Endpoint/assets?name=$name" -Token $Token -UploadFile $Asset.Path
+    } finally { $stream.Dispose() }
 }
 
-function Invoke-GhJson {
-    param([string]$GhPath, [string[]]$Arguments, [string]$Token, [string]$WorkingDirectory)
-    $result = Invoke-Gh $GhPath $Arguments $Token $WorkingDirectory
-    if ($result.ExitCode -ne 0) { throw "GitHub CLI 请求失败，退出码 $($result.ExitCode)。原始输出已隐藏。" }
-    try { return $result.Stdout | ConvertFrom-Json -AsHashtable }
-    catch { throw 'GitHub CLI 返回了无法解析的 JSON。原始输出已隐藏。' }
+function Confirm-PublicDownloads {
+    param($Plan)
+    # 直接回读匿名下载地址，避免公网 API 额度用尽时无法校验真实文件。
+    foreach ($asset in $Plan.Assets) { Assert-GitHubPublicDownload -Slug $Plan.Slug -Tag $Plan.Tag -Asset $asset }
 }
 
-function Get-Release {
-    param([string]$GhPath, [string]$Token, [string]$Slug, [string]$Tag, [string]$Directory, [long]$ReleaseId)
-    if (-not $ReleaseId) {
-        # REST 按标签只能查公开发行；先由 CLI 找到草稿 ID，再按 ID 读取附件摘要。
-        $view = Invoke-GhJson $GhPath @('release', 'view', $Tag, '--repo', $Slug, '--json', 'databaseId,tagName,isDraft') $Token $Directory
-        if ($view.tagName -cne $Tag -or $view.isDraft -ne $true -or
-            ($view.databaseId -isnot [long] -and $view.databaseId -isnot [int]) -or $view.databaseId -le 0) {
-            throw '目标 GitHub Release 必须存在且保持为草稿。'
-        }
-        $ReleaseId = $view.databaseId
-    }
-    $endpoint = 'repos/{0}/releases/{1}' -f $Slug, $ReleaseId
-    $release = Invoke-GhJson $GhPath @('api', $endpoint) $Token $Directory
-    if ($release.id -ne $ReleaseId -or $release.tag_name -cne $Tag) { throw 'GitHub 返回的发行 ID 或标签与请求不一致。' }
-    if ($release.draft -ne $true) { throw '目标 GitHub Release 必须存在且保持为草稿。' }
-    return $release
+if ($ProbeAuth) {
+    $credential = Get-GitHubCredential
+    try {
+        $slug = $script:RepositoryTargets[$Repository].Slug
+        $account = Assert-GitHubAccess $credential.Token $slug
+        [pscustomobject]@{ Repository = $slug; Account = $account; CredentialSource = $credential.Source; State = 'AuthenticationVerified' }
+    } finally { Remove-Variable credential -ErrorAction SilentlyContinue }
+    return
 }
-
-function Assert-RemoteAsset {
-    param($RemoteAsset, $LocalAsset)
-    if ($null -eq $RemoteAsset) { throw "上传后未找到远端附件：$($LocalAsset.Name)" }
-    if ($RemoteAsset.state -cne 'uploaded' -or $RemoteAsset.digest -notmatch '\Asha256:[0-9a-fA-F]{64}\z' -or
-        $RemoteAsset.size -isnot [long] -and $RemoteAsset.size -isnot [int]) {
-        throw "远端附件缺少已完成状态、SHA-256 digest 或 size：$($LocalAsset.Name)"
-    }
-    $remoteHash = ([string]$RemoteAsset.digest).Substring(7).ToLowerInvariant()
-    if ($remoteHash -cne $LocalAsset.Sha256 -or [long]$RemoteAsset.size -ne $LocalAsset.Bytes) {
-        throw "远端附件与本地摘要不符：$($LocalAsset.Name)"
-    }
+if (($Check -or $Execute) -and ($Check -and $Execute -or $PSBoundParameters.ContainsKey('Action'))) {
+    throw '请只使用 -Action、-Check 和 -Execute 中的一个。'
 }
-
-if ($Check -and $Execute) { throw '不能同时指定 -Check 与 -Execute。' }
+$operation = if ($Execute) { 'Upload' } else { $Action }
 $localPlan = Get-LocalReleasePlan
+$base = "repos/$($localPlan.Slug)/releases"
 $summary = [ordered]@{
-    Repository = $localPlan.Repository
-    Slug = $localPlan.Slug
-    Tag = $localPlan.Tag
-    Stage = $localPlan.Directory
+    Repository = $localPlan.Repository; Slug = $localPlan.Slug; Tag = $localPlan.Tag; Stage = $localPlan.Directory
+    Title = $localPlan.Title
     Assets = @($localPlan.Assets | ForEach-Object { [ordered]@{ Name = $_.Name; Bytes = $_.Bytes; Sha256 = $_.Sha256 } })
 }
-if (-not $Execute) {
+if ($operation -eq 'Check') { [pscustomobject]$summary; return }
+if ($operation -eq 'Verify') {
+    Confirm-PublicDownloads $localPlan
+    $summary.State = 'PublicVerified'
     [pscustomobject]$summary
     return
 }
-
-$gh = Get-Command gh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $gh) { throw '未找到 gh.exe。安装 GitHub CLI 后重试。' }
-$token = Read-GitHubToken
-try {
-    $release = Get-Release $gh.Source $token $localPlan.Slug $localPlan.Tag $localPlan.Directory
-    $releaseId = $release.id
-    $remoteAssets = @{}
-    foreach ($asset in @($release.assets)) {
-        if ($remoteAssets.ContainsKey([string]$asset.name)) { throw '目标 Release 返回了重复附件名，停止上传。' }
-        $remoteAssets[[string]$asset.name] = $asset
+if ($operation -in @('Draft', 'Publish')) {
+    if ([string]::IsNullOrWhiteSpace($localPlan.Title) -or [string]::IsNullOrWhiteSpace($localPlan.Notes)) {
+        throw '创建草稿或公开发布需要计划中的非空标题和已核验的发行说明。'
     }
+    if ($Repository -eq 'App' -and -not $ExpectedCommit) { throw '应用发行需要 -ExpectedCommit 指定已同步到两端的提交。' }
+}
 
-    $pending = [Collections.Generic.List[object]]::new()
-    $completed = [Collections.Generic.List[object]]::new()
-    foreach ($asset in $localPlan.Assets) {
-        if ($remoteAssets.ContainsKey($asset.Name)) {
-            $existing = $remoteAssets[$asset.Name]
-            Assert-RemoteAsset $existing $asset
-            $completed.Add([pscustomobject]@{ Name = $asset.Name; State = 'AlreadyVerified'; Bytes = $asset.Bytes; Sha256 = $asset.Sha256 })
-        } else {
-            $pending.Add($asset)
+$credential = Get-GitHubCredential
+try {
+    $null = Assert-GitHubAccess $credential.Token $localPlan.Slug
+    if ($operation -ne 'Status' -or $ExpectedCommit) { $summary.TagCommit = Get-GitHubTagCommit $localPlan $credential.Token $ExpectedCommit }
+    $release = Find-GitHubRelease $localPlan $credential.Token
+    if (-not $release) {
+        if ($operation -eq 'Status') { $summary.State = 'Absent'; [pscustomobject]$summary; return }
+        if ($operation -ne 'Draft') { throw '目标草稿不存在。先使用 -Action Draft 创建并上传附件。' }
+        $payload = @{ tag_name = $localPlan.Tag; target_commitish = $summary.TagCommit; name = $localPlan.Title; body = $localPlan.Notes; draft = $true }
+        $release = (Invoke-GitHubRequest -Method POST -Path $base -Token $credential.Token -Payload $payload).Data
+        if ($release.draft -ne $true) { throw 'GitHub 没有返回草稿状态，请回读发行状态。' }
+    }
+    Assert-ReleaseMatchesPlan $release $localPlan
+    $releaseId = $release.id
+    $endpoint = "$base/$releaseId"
+    $summary.ReleaseId = $releaseId
+    $pending = @(Get-PendingAssets $release $localPlan)
+    if ($operation -eq 'Status') {
+        $summary.State = if ($release.draft) { 'Draft' } else { 'Public' }
+        $summary.Pending = @($pending | ForEach-Object Name)
+        [pscustomobject]$summary
+        return
+    }
+    if (-not $release.draft) {
+        if ($operation -eq 'Upload') { throw '目标 GitHub Release 必须保持为草稿。' }
+        if ($pending.Count) { throw '已公开的发行缺少计划附件，请核对远端。' }
+        Confirm-PublicDownloads $localPlan
+        $summary.State = 'AlreadyPublished'
+        [pscustomobject]$summary
+        return
+    }
+    if ($operation -eq 'Publish') {
+        if ($pending.Count) { throw '草稿仍缺附件。先用 -Action Draft 上传并核对完整附件。' }
+        $null = Invoke-GitHubRequest -Method PATCH -Path $endpoint -Token $credential.Token -Payload @{ draft = $false }
+        $public = (Invoke-GitHubRequest -Method GET -Path $endpoint -Token $credential.Token).Data
+        Assert-ReleaseMatchesPlan $public $localPlan $releaseId
+        if ($public.draft -ne $false -or @(Get-PendingAssets $public $localPlan).Count) {
+            throw 'GitHub 尚未返回已公开且附件完整的发行，请先回读远端状态。'
         }
+        Confirm-PublicDownloads $localPlan
+        $summary.State = 'PublicVerified'
+        [pscustomobject]$summary
+        return
     }
 
     foreach ($asset in $pending) {
-        $currentHash = (Get-FileHash -LiteralPath $asset.Path -Algorithm SHA256).Hash.ToLowerInvariant()
-        $currentBytes = (Get-Item -LiteralPath $asset.Path).Length
-        if ($currentHash -cne $asset.Sha256 -or [long]$currentBytes -ne $asset.Bytes) {
-            throw "本地附件在预检后发生变化：$($asset.Name)"
+        Send-GitHubAsset $asset $endpoint $credential.Token
+        $release = (Invoke-GitHubRequest -Method GET -Path $endpoint -Token $credential.Token).Data
+        Assert-ReleaseMatchesPlan $release $localPlan $releaseId
+        if ($release.draft -ne $true -or ($asset.Name -cin @(Get-PendingAssets $release $localPlan | ForEach-Object Name))) {
+            throw "上传后无法核验草稿附件：$($asset.Name)"
         }
-
-        $upload = Invoke-Gh $gh.Source @('release', 'upload', $localPlan.Tag, $asset.Path, '--repo', $localPlan.Slug) $token $localPlan.Directory
-        if ($upload.ExitCode -ne 0) { throw "附件上传失败：$($asset.Name)，退出码 $($upload.ExitCode)。可重跑脚本继续；原始输出已隐藏。" }
-
-        $verifiedRelease = Get-Release $gh.Source $token $localPlan.Slug $localPlan.Tag $localPlan.Directory $releaseId
-        $verified = @($verifiedRelease.assets | Where-Object { $_.name -ceq $asset.Name })
-        if ($verified.Count -ne 1) { throw "上传后远端附件数量异常：$($asset.Name)" }
-        Assert-RemoteAsset $verified[0] $asset
-        $completed.Add([pscustomobject]@{ Name = $asset.Name; State = 'UploadedAndVerified'; Bytes = $asset.Bytes; Sha256 = $asset.Sha256 })
     }
-
-    $summary.Assets = @($completed)
+    if (@(Get-PendingAssets $release $localPlan).Count) { throw '草稿附件集合未完成。' }
     $summary.State = 'AllAssetsVerified'
     [pscustomobject]$summary
-} finally {
-    Remove-Variable -Name token -ErrorAction SilentlyContinue
-}
+} finally { Remove-Variable credential -ErrorAction SilentlyContinue }

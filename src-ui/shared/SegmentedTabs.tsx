@@ -1,4 +1,4 @@
-// 横向分段选择器使用手动激活：方向键移动焦点，Enter 或空格才改变平台。
+// 共享横向标签使用手动激活：方向键只移动焦点，Enter 或空格才切换内容。
 import { useId, useRef } from "react";
 
 export function SegmentedTabs({
@@ -6,19 +6,33 @@ export function SegmentedTabs({
   value,
   options,
   disabled = false,
+  variant = "segmented",
+  idPrefix,
+  controls,
+  className = "",
   onChange,
 }: {
   label: string;
   value: string;
   options: { value: string; label: string; detail?: string }[];
   disabled?: boolean;
+  variant?: "underline" | "segmented";
+  idPrefix?: string;
+  controls?: string;
+  className?: string;
   onChange: (value: string) => void;
 }) {
-  const id = useId();
+  const generatedId = useId();
+  const id = idPrefix ?? generatedId;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div className="segmented-scroll">
-      <div className="segmented-tabs" role="tablist" aria-label={label}>
+    <div className={`segmented-scroll tabs-${variant} ${className}`.trim()}>
+      <div
+        className="segmented-tabs"
+        role="tablist"
+        aria-label={label}
+        aria-orientation="horizontal"
+      >
         {options.map((option, index) => (
           <button
             key={option.value}
@@ -28,6 +42,7 @@ export function SegmentedTabs({
             id={`${id}-${option.value}`}
             type="button"
             role="tab"
+            aria-controls={controls}
             aria-selected={value === option.value}
             tabIndex={value === option.value ? 0 : -1}
             disabled={disabled}

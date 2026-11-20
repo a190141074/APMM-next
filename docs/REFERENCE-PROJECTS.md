@@ -13,3 +13,5 @@
 | JiXingModHelper | [GitHub](https://github.com/kldsjfas/JiXingModHelper) | 源码 `D:\MOD\APMM-next\JiXingModHelper-main` | 候选对照。实际采用范围待确认。 | MIT。上游及许可见本地 README、LICENSE。 |
 
 实际采用新项目的设计、行为或实现时，同轮在这里补上主页、本地路径、具体参考点和证据，并更新设置中的[关于页](../src-ui/modules/AboutPage.tsx)。同一项目的源码、发行副本等位置合并记录。浏览过但尚未采用的项目可以标为候选，等到确认采用后再加入关于页。迁入代码或资产前单独核对所用文件的来源和许可，随分发保留要求的版权及许可文本。
+
+插件市场补充参考 NapCatQQ-Desktop 的 `src-ui/modules/components/ComponentsPage.next.tsx`、`ComponentEntityCard.tsx`、`MachineComponentRow.tsx` 与 `componentCardGrid.module.css`：采用分类资源、状态徽章、版本元信息和卡片底部操作的排列关系，正文区域根据宽度变为多列。实现沿用 APMM 现有组件、图标和语义配色，不复制其依赖或运行代码。

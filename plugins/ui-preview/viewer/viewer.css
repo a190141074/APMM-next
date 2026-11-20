@@ -1,0 +1,36 @@
+/* 用途：独立静态预览的局部样式。作者：待填写。修改记录：2026-11-16，新增画布及调试面板布局。 */
+.ui-scene-viewer{display:flex;flex-direction:column;height:100%;min-height:450px;color:#dce4ef;background:#101723;font:13px/1.5 system-ui,"Microsoft YaHei",sans-serif;border:1px solid #364154;border-radius:8px;overflow:hidden}
+.ui-scene-viewer *{box-sizing:border-box}
+.ui-scene-viewer button,.ui-scene-viewer input{font:inherit}
+.ui-scene-viewer button{cursor:pointer;color:inherit;background:#202c3f;border:1px solid #40506a;border-radius:4px;padding:5px 9px}
+.ui-scene-viewer h3{font-size:13px;color:#97afcf;margin:10px 8px}
+.ui-scene-toolbar{display:flex;align-items:center;gap:10px;padding:9px;flex-wrap:wrap;border-bottom:1px solid #364154;flex-shrink:0}
+.ui-scene-toolbar label{display:flex;align-items:center;gap:4px}.ui-scene-caption{margin-left:auto;color:#9eb2ce}
+.ui-scene-grid{display:grid;grid-template-columns:210px minmax(200px,1fr) 260px;flex:1;min-height:300px;overflow:hidden}
+.ui-scene-tree,.ui-scene-inspector{overflow:auto;min-width:0;overscroll-behavior:contain}
+.ui-scene-tree{border-right:1px solid #364154}.ui-scene-inspector{border-left:1px solid #364154}
+.ui-scene-viewer .ui-scene-tree-row{display:block;width:100%;border:0;border-radius:0;text-align:left;white-space:nowrap;background:transparent;padding-top:3px;padding-bottom:3px;font-size:12px}
+.ui-scene-viewer .ui-scene-tree-row:hover{background:#25354c}.ui-scene-viewer .ui-scene-tree-row.active{background:#31537f;color:white}
+.ui-scene-stage{min-height:300px;min-width:0;overflow:hidden;position:relative;background-color:#171d28;background-image:linear-gradient(45deg,#242d3b 25%,transparent 25%),linear-gradient(-45deg,#242d3b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#242d3b 75%),linear-gradient(-45deg,transparent 75%,#242d3b 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.ui-scene-viewport{width:100%;height:100%;overflow:auto;padding:12px;position:absolute;inset:0;overscroll-behavior:contain}
+.ui-scene-space{position:relative;margin:auto;outline:1px solid #50617a}.ui-scene-canvas{position:absolute;top:0;left:0;transform-origin:top left;overflow:hidden;background:transparent}
+.ui-scene-node{position:absolute;box-sizing:border-box;isolation:isolate}.ui-scene-node.ui-scene-selected{outline:3px solid #68c8ff;outline-offset:-2px}
+.ui-preview-scroll{scrollbar-width:none;touch-action:none;user-select:none;cursor:grab}.ui-preview-scroll::-webkit-scrollbar{display:none;width:0;height:0}.ui-preview-dragging,.ui-preview-dragging *{cursor:grabbing!important}
+.ui-scene-image{position:absolute;width:100%;height:100%;left:0;top:0;object-fit:fill;pointer-events:none;max-width:none}
+.ui-scene-text{position:absolute;inset:0;display:flex;flex-direction:column;font-family:system-ui,"Microsoft YaHei",sans-serif;overflow:hidden;pointer-events:none;margin:0;padding:2px}
+.ui-scene-missing{outline:1px dashed #ed9a6a;outline-offset:-1px}
+.ui-scene-properties{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,monospace;color:#c4d2e7;padding:8px;margin:0}
+.ui-scene-diagnostics{border-top:1px solid #364154;max-height:180px;overflow:auto;flex-shrink:0}.ui-scene-diagnostics summary{padding:8px;cursor:pointer;color:#f2bb81}.ui-scene-diagnostic-list{padding:0 8px 8px}
+.ui-scene-viewer .ui-scene-diagnostic{display:block;width:100%;text-align:left;font-size:12px;margin:4px 0;background:#241f25;border-color:#594547}
+@media(max-width:1000px){.ui-scene-grid{grid-template-columns:160px minmax(180px,1fr)}.ui-scene-inspector{grid-column:1/-1;max-height:170px;border-top:1px solid #364154}.ui-scene-properties{max-height:100px}.ui-scene-caption{width:100%;margin:0}}
+
+.ui-scene-focused .ui-scene-grid{grid-template-columns:minmax(200px,1fr)}.ui-scene-focused .ui-scene-tree,.ui-scene-focused .ui-scene-inspector{display:none}
+
+/* 用途：突出替换位置并保持玩家预览默认简洁。作者：待填写。修改记录：2026-11-16，新增覆盖层提示样式。 */
+.ui-scene-node.ui-mod-applied{outline:3px solid #57dc8e;outline-offset:-3px}.ui-mod-notice{margin:0;padding:7px 12px;font-size:12px;color:#f1ca8b;background:#1d2739}.ui-mod-viewer select{color:inherit;background:#202c3f;border:1px solid #40506a;border-radius:4px;padding:5px}.ui-mod-viewer .ui-scene-toolbar label{white-space:nowrap}
+
+/* 查看状态控件独立于官方画布，避免遮挡官方按钮。 */
+.ui-preview-controls{display:flex;gap:12px;padding:6px 12px;flex-wrap:wrap;background:#172236;color:#dce9fa}.ui-preview-controls select,.ui-preview-controls input{background:#101723;color:#eef6ff;border:1px solid #52617a;padding:4px 8px}.ui-preview-selected{outline:3px solid #6fffe3;outline-offset:-3px}.ui-preview-unavailable{display:block;background:#132136dd;color:#fff;padding:12px;font-size:20px}.ui-scene-missing:after{content:"资源缺失，查看诊断";background:#5e253acc;color:white;font-size:18px}
+
+/* 官方当前未发布内容使用中性提示，不与损坏资源共用错误状态。 */
+.ui-scene-unreleased{outline:1px dashed #8296aa;outline-offset:-1px}.ui-scene-unreleased-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4px;background:#1b2b3bd9;color:#d4e1ed;font:18px/1.4 "Microsoft YaHei",sans-serif;text-align:center;overflow:hidden;pointer-events:none}.ui-preview-unreleased-notice{color:#aec6dc}

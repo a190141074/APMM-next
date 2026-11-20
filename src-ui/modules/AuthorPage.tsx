@@ -1,5 +1,6 @@
 // 作者工作区以离线交稿为主；导出记录不代表维护者已接收或发布。
 import { useState } from "react";
+import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { useQuery } from "@tanstack/react-query";
 import { authorService } from "../core/services/author";
 import { useActions } from "../hooks/useApp";
@@ -43,22 +44,17 @@ export function AuthorPage() {
         />
       ) : (
         <>
-          <div className="author-tabs" role="tablist">
-            {[
-              ["works", "我的作品"],
-              ["drafts", "草稿"],
-              ["receipts", "导出与投稿记录"],
-            ].map(([id, label]) => (
-              <button
-                role="tab"
-                aria-selected={tab === id}
-                key={id}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            label="投稿分类"
+            variant="underline"
+            value={tab}
+            options={[
+              { value: "works", label: "我的作品" },
+              { value: "drafts", label: "草稿" },
+              { value: "receipts", label: "导出与投稿记录" },
+            ]}
+            onChange={setTab}
+          />
           <div className="author-toolbar">
             <button
               className="button primary"

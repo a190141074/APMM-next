@@ -78,6 +78,7 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 | 资产插件      | `node tools/build-plugin.mjs`               |
 | 真实 IPC 集成 | 构建后 `node tools/verify-native.mjs`       |
 | 独立更新助手  | 构建后 `node tools/verify-updater.mjs`      |
+| UI 预览插件   | 见 [插件使用与定向验证](docs/UI-PREVIEW.md) |
 
 资产工具安装依赖使用 `plugins/asset-tool/requirements.lock`；源码测试命令为 `plugins/asset-tool/.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s plugins/asset-tool/tests -t plugins/asset-tool`。设置 `PYTHONPATH=plugins/asset-tool/src`。分类由 `config/sections.json` 生成到插件资源目录，运行 `tools/sync-definitions.py`，不独立编辑生成副本。
 

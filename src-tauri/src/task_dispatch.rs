@@ -28,6 +28,9 @@ pub fn task_execute(
             | "update-download"
             | "aux-install"
             | "aux-run"
+            | "ui-preview-install"
+            | "mod-preview"
+            | "mod-preview-export"
     ) {
         return Err("未知任务类型".into());
     }
@@ -168,6 +171,9 @@ pub fn task_execute(
                 }
                 "aux-install" => crate::auxiliary::install(&app, &id, args.clone(), &cancel).await,
                 "aux-run" => crate::auxiliary::run(&app, &id, args.clone(), &cancel).await,
+                "ui-preview-install" => crate::ui_preview_plugin::install(&app, &id, args.clone(), &cancel).await,
+                "mod-preview" => crate::mod_preview::prepare(&app, args.clone(), &cancel).await,
+                "mod-preview-export" => crate::mod_preview::export_snapshots(&app, args.clone(), &cancel).await,
                 _ => Err("未识别任务".into()),
             }
         }

@@ -85,6 +85,9 @@ where
                 Err(_) => not_found(),
             }
         })
+        .register_uri_scheme_protocol("apmm-preview", |_ctx, request| {
+            crate::ui_preview_plugin::serve(&request)
+        })
         .register_asynchronous_uri_scheme_protocol("thumb", |_ctx, request, responder| {
             let uri = request.uri().to_string();
             let after = uri.split("://").nth(1).unwrap_or("");

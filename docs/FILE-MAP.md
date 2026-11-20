@@ -10,6 +10,7 @@
 | `public/`             | 随界面构建的静态资源，例如 `logo.svg`          |
 | `src-ui/assets/`、`src-tauri/icons/` | 界面所用资源与原生程序图标 |
 | `plugins/asset-tool/` | 可选的本地游戏资产提取工具                      |
+| `plugins/ui-preview/` | 可选 UI 预览插件的查看器与生命周期测试          |
 | `workshop-service/`   | 本地投稿审核和静态目录生成，HTTP 服务为可选能力 |
 | `tools/`              | 类型生成、构建、打包和隔离验收入口              |
 | `vendor/`             | 固定的第三方源码、运行库及许可                  |
@@ -26,6 +27,10 @@
 总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 展开候选，`ResourceCandidateRow.tsx` 展示原版、候选及 outimg 定位，`ResourceGroupCard.tsx` 展示完整实体的大卡片与角色横向紧凑卡，`core/domain/resourcePresentation.ts` 统一六档尺寸与偏好读取，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
 
 软件更新由 `UpdateSettings.tsx` 展示检查、安装入口和进度，`hooks/useStartup.ts` 管理默认开启的定时检查与持续提醒，`core/services/softwareUpdate.ts` 串联后台下载终态、收据版本复核与既有安装命令。`modules/PreviewDownloadPrompt.tsx` 读取本地缓存状态并提供缺少预览图时的启动提示，开关由工作区设置持久化。`tools/verify-preview-prompt-ui.mjs` 使用隔离浏览器资料验收下载提醒与 outimg 定位，不执行真实下载。`tools/verify-six-comments-ui.mjs` 验收六项界面批注，不执行真实安装。
+
+调试入口 `DebugPage.tsx` 转入 `UiPreviewPage.tsx`，后者管理可选插件和来源选择；`UiPreviewFrame.tsx` 维护隔离消息桥，`uiPreviewHost.ts` 准备单页只读快照，`core/domain/uiPreview.ts` 校验入口、消息与素材地址。查看器运行代码位于 `plugins/ui-preview/viewer/`，随独立插件分发。使用与数据位置见 [游戏界面预览](UI-PREVIEW.md)。
+
+`PluginMarketPage.tsx` 和 `modules/plugin-market/` 集中管理资产工具与 UI 预览包，安装由 `core/services/pluginMarket.ts` 进入全局队列。`shared/SegmentedTabs.tsx` 统一设置、投稿和市场的分类标签；`ThemedSelect.tsx` 统一主程序选择框。`vendor/wry` 固定版本补丁落实 Windows 初始化脚本的主框架限制，其源码纳入便携构建输入摘要。
 
 ## 后端
 
@@ -47,6 +52,10 @@
 | `packages.rs`、`presets.rs`、`apx.rs`                                   | 包、预设和 APX 的独立兼容行为         |
 | `author/`、`workshop/`                                                  | 离线草稿投稿、签名目录、预检与安装    |
 | `preview_engine.rs`、`preview_install.rs`                               | 预览清单、来源选择、安全解包与安装    |
+| `ui_preview_plugin/`、`ui_scene.rs`                                    | UI 插件签名安装、静态协议和场景目录   |
+| `mod_preview.rs`、`mod_preview_*.rs`                                   | 只读来源、精确槽位、派生图和快照导出  |
 | `updates.rs`、`update_channel.rs`、`portable_update.rs`                 | 更新选择、收据、白名单和恢复          |
 
 已有较大的 `packages.rs`、`resource_mutation.rs`、`preview_engine.rs` 保留历史协议边界；修改时只接入所需适配入口。新的文件校验、目录观察和工坊流程各自独立，避免继续扩充兼容模块。逐文件行数可运行 `tools/source-inventory.py` 输出到本地报告目录。
+
+`app/App.tsx` 是现有超过 500 行的应用编排入口。本轮插件市场只替换页面引用并传递两个导航回调，未增加领域流程，行数保持不变；插件管理与预览行为分别位于独立页面和领域模块。`vendor/wry` 中超过阈值的文件是保持上游结构的第三方源码，Windows 局部补丁及其测试独立记录于 `APMM-PATCH.md`。

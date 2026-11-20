@@ -2,6 +2,7 @@ import { IPC } from "../core/ipc/commands";
 import { useEffect, useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { appService } from "../core/services/app";
+import { PLUGIN_STATUS_KEYS } from "../core/services/pluginMarket";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { errorText } from "../core/domain/resources";
 import { mergeTasks, activeTask } from "../core/domain/tasks";
@@ -85,7 +86,7 @@ export function useTasks() {
         if (!activeTask(t)) {
           void client.invalidateQueries({ queryKey: ["workspace"] });
           for (const key of [
-            IPC.auxiliary_status,
+            ...PLUGIN_STATUS_KEYS,
             IPC.plugin_status,
             IPC.workshop_list,
             IPC.update_download_status,

@@ -271,14 +271,6 @@
     grid-template-columns: 1fr;
     gap: 14px;
   }
-  .settings-nav {
-    display: flex;
-    overflow-x: auto;
-    position: static;
-  }
-  .settings-nav button {
-    flex: none;
-  }
   .settings-content .settings-card {
     padding: 16px;
   }

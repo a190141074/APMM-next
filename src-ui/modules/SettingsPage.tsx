@@ -1,4 +1,5 @@
 import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
+import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { ThemesPanel } from "./ThemesPanel";
 import { UpdateSettings } from "./UpdateSettings";
 const categories = [
@@ -51,49 +52,16 @@ export function SettingsPage({
         <Badge>v{snapshot.version}</Badge>
       </div>
       <div className="settings-layout">
-        <nav
+        <SegmentedTabs
+          label="设置分类"
+          variant="underline"
           className="settings-nav"
-          role="tablist"
-          aria-label="设置分类"
-          aria-orientation="horizontal"
-        >
-          {categories.map(([key, label]) => (
-            <button
-              key={key}
-              className={category === key ? "active" : ""}
-              role="tab"
-              id={`settings-tab-${key}`}
-              aria-controls="settings-panel"
-              aria-selected={category === key}
-              tabIndex={category === key ? 0 : -1}
-              onKeyDown={(event) => {
-                const buttons = [
-                  ...event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
-                    "button",
-                  ),
-                ];
-                const index = buttons.indexOf(event.currentTarget);
-                const next =
-                  event.key === "ArrowRight"
-                    ? (index + 1) % buttons.length
-                    : event.key === "ArrowLeft"
-                      ? (index + buttons.length - 1) % buttons.length
-                      : event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? buttons.length - 1
-                          : -1;
-                if (next >= 0) {
-                  event.preventDefault();
-                  buttons[next].focus();
-                }
-              }}
-              onClick={() => setCategory(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+          idPrefix="settings-tab"
+          controls="settings-panel"
+          value={category}
+          options={categories.map(([value, label]) => ({ value, label }))}
+          onChange={setCategory}
+        />
         <div
           className="settings-content"
           id="settings-panel"

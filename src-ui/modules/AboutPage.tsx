@@ -83,7 +83,7 @@ export default function AboutPage({
               <strong>NapCatQQ-Desktop</strong>
               <small>
                 页面交互、紧凑字段与 APX
-                状态卡布局、检查后直接安装的更新流程参考 · GPL-3.0
+                状态卡、插件市场多资源安装布局及更新流程参考 · GPL-3.0
               </small>
             </div>
             {link("主页", "https://github.com/NapNeko/NapCatQQ-Desktop")}

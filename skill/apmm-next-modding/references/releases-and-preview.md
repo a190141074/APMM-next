@@ -58,11 +58,11 @@ bundles/*-compat.zip  旧客户端固定集合的兼容入口
 
 CNB 源码 `cnb` 指向 `astral-weird-egg/APMM-next`；独立的资产仓 checkout 以 `origin` 指向 `astral-weird-egg/astral-party-mod-manager-assets`。CNB 通过 HTTPS Git 使用用户名 `cnb`，密码从受控凭据文件读取。当前本机入口为 `B:\APMM-next-work\credentials\cnb-token.txt`。参照 [CNB Git 访问文档](https://docs.cnb.cool/zh/guide/git-access.html)。
 
-按 [Push-Cnb.ps1](../scripts/Push-Cnb.ps1) 的参数使用 CNB 推送辅助脚本。`-Repository Source|Assets` 和 `-Checkout <仓库绝对路径>` 必填。`-Commit <40位 SHA>` 用于分支，`-Tag v<版本>` 用于版本标签，两者互斥。先不加 `-Execute` 进行只读预检；得到本次授权后才加 `-Execute`。脚本必须核对远端 URL、快进关系，且只将 Basic 认证头放进 Git 子进程环境，关闭终端/GCM 交互，不在参数、URL、日志和报告中暴露令牌。失败时只报告仓库、ref 与认证/网络状态，不回显异常环境或响应头。
+按 [Push-Cnb.ps1](../scripts/Push-Cnb.ps1) 的参数使用 CNB 推送辅助脚本。`-Repository Source|Assets` 和 `-Checkout <仓库绝对路径>` 必填。`-Commit <40位 SHA>` 用于分支，`-Tag v<版本>` 用于版本标签，两者互斥。默认只读引用与快进预检；`-ProbeAuth` 另外使用凭据进行 Git dry-run；得到本次授权后才加 `-Execute`。认证头只在 Git 子进程传递，关闭终端/GCM 交互。公网能读到引用不代表有推送权限，dry-run 也不执行真正推送时的服务端写入规则。
 
 GitHub 源码用 `origin` 的 HTTPS Git，预期仓库 `a190141074/APMM-next`，依赖已配置的本机 Git Credential Manager。通过 `git ls-remote origin refs/heads/main` 读取真实远端，确认快进后使用明确 SHA/refspec。不要把 CNB PAT 传给 GitHub。
 
-GitHub Release 附件通过应用根下的 `tools/Upload-GitHubReleaseAssets.ps1` 使用 GitHub CLI 完成，不依赖 Chrome 文件选择器。推荐 fine-grained token 只开目标仓库的 Contents: write，保存于 `B:\APMM-next-work\credentials\github-token.txt`；文件为单行 token 或唯一的 `Token: <token>` 记录。先以 `-Repository App|Previews -PlanPath <publication-plan.json> -Check` 只读校验 staging，再在当前对话得到明确上传授权后加 `-Execute`。令牌仅以子进程 `GH_TOKEN` 环境传给 `gh`，不放入命令行、远端 URL 或日志。脚本固定目标仓库，要求 Release 是 draft；已存在附件只有在 uploaded 状态、SHA-256 digest 和 size 均匹配时才跳过，不同或无法验证时停止，禁止 `--clobber`。上传后回读服务端 digest 与大小。Chrome 只用于查看仓库、标签、草稿与附件列表状态。上传中断后重新运行脚本，先核对远端，跳过已验证附件后续传。
+GitHub 发行使用 `tools/Upload-GitHubReleaseAssets.ps1`，复用 Windows 已有登录或指定仓的令牌文件。参数及登录方式见 `docs/RELEASING.md`。先检查本地计划，按授权分别执行 `Draft` 与 `Publish`；公开后用公网下载校验文件。请求失败时先读 `Status` 确认远端已经完成的阶段，避免重复写入；附件只在摘要一致时复用，不覆盖已上传的内容。
 
 目标由工程 `docs/RELEASING.md` 的当前契约确定：应用源码 GitHub、应用 Release `a190141074/APMM-next`、预览 Release `a190141074/AstralPartyModManager-Previews`、CNB 资产 Git 仓彼此独立。
 

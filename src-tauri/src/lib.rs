@@ -95,6 +95,22 @@ pub(crate) use workshop::{
 
 mod preview_engine;
 mod preview_install;
+mod ui_preview_plugin;
+mod ui_scene;
+mod mod_preview;
+mod mod_preview_atlas;
+mod mod_preview_bundle;
+mod mod_preview_cache;
+mod mod_preview_fingerprint;
+mod mod_preview_inventory;
+mod mod_preview_library;
+mod mod_preview_matching;
+mod mod_preview_resources;
+mod mod_preview_session;
+mod mod_preview_snapshot;
+mod mod_preview_source;
+#[cfg(test)]
+mod mod_preview_tests;
 pub(crate) use preview_engine::*;
 
 mod apx;
@@ -130,6 +146,13 @@ pub fn run() {
         auxiliary::auxiliary_status,
         auxiliary::auxiliary_uninstall,
         auxiliary::auxiliary_check_update,
+        ui_preview_plugin::ui_preview_status,
+        ui_preview_plugin::ui_preview_check_update,
+        ui_preview_plugin::ui_preview_uninstall,
+        ui_scene::ui_scene_list,
+        ui_scene::ui_scene_read,
+        mod_preview::mod_preview_catalog,
+        mod_preview::mod_preview_read,
         image_import::images_inspect,
         image_drop::images_match_drop,
         updates::update_startup_status,

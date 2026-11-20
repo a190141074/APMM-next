@@ -28,7 +28,7 @@ export const labels: Record<Route, string> = {
   apx: "APX 插件",
   workshop: "创意工坊",
   author: "投稿",
-  auxiliary: "辅助插件",
+  auxiliary: "插件市场",
   debug: "调试",
   settings: "设置",
 };

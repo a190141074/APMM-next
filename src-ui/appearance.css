@@ -51,7 +51,6 @@ textarea,
   }
 }
 .nav-item,
-.settings-nav button,
 .segmented-tabs button {
   transition:
     background 120ms,
@@ -67,7 +66,11 @@ textarea,
 :root[data-hidden="true"] *::after {
   animation-play-state: paused !important;
 }
+/* 所有共享标签仅在这里定义交互状态；变体只决定排列与选中标记。 */
 .segmented-scroll {
+  --tab-background: var(--surface-alt);
+  --tab-selected-background: var(--accent-light);
+  --tab-hover-background: color-mix(in srgb, var(--accent) 6%, var(--surface-alt));
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 3px 0 7px;
@@ -81,7 +84,7 @@ textarea,
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface-alt);
+  background: var(--tab-background);
 }
 .segmented-tabs button {
   position: relative;
@@ -93,7 +96,7 @@ textarea,
   border: 1px solid transparent;
   border-radius: 7px;
   padding: 8px 14px;
-  background: transparent;
+  background: var(--tab-background);
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
@@ -102,46 +105,50 @@ textarea,
   font-size: 9px;
   letter-spacing: 0.07em;
 }
-.segmented-tabs button:hover {
+.segmented-tabs button:hover:not(:disabled) {
+  background: var(--tab-hover-background);
   color: var(--text);
 }
 .segmented-tabs button[aria-selected="true"] {
-  background: var(--surface);
+  background: var(--tab-selected-background);
   color: var(--accent);
-  border-color: var(--border);
-  box-shadow: 0 2px 5px var(--shadow-color);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-.settings-layout {
-  display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+.segmented-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-.settings-nav {
-  position: sticky;
-  top: 0;
-  display: grid;
-  gap: 4px;
+.tabs-underline {
+  padding: 0;
+  border-bottom: 1px solid var(--border);
 }
-.settings-nav button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
-  padding: 11px 12px;
+.tabs-underline .segmented-tabs {
+  min-width: 100%;
+  gap: 8px;
+  padding: 0;
   border: 0;
-  border-radius: 7px;
-  font-size: 13px;
-  background: transparent;
-  color: var(--muted);
+  border-radius: 0;
 }
-.settings-nav button:hover {
-  background: var(--surface-alt);
-  color: var(--text);
+.tabs-underline .segmented-tabs button {
+  flex: none;
+  padding: 10px 13px 12px;
+  border-radius: 5px 5px 0 0;
+  font-weight: 500;
 }
-.settings-nav button.active {
-  background: var(--accent-light);
-  color: var(--accent);
+.tabs-underline .segmented-tabs button[aria-selected="true"] {
+  border-color: transparent;
+  box-shadow: none;
+}
+.tabs-underline .segmented-tabs button[aria-selected="true"]::after {
+  position: absolute;
+  content: "";
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 .settings-content {
   display: grid;

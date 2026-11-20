@@ -11,6 +11,7 @@ src-ui/core/services        新服务和旧命令适配
 src-ui/core/ipc             原生传输、演示数据、命令常量、Rust 生成 DTO
 src-tauri/src              Rust 命令、领域状态与兼容实现
 plugins/asset-tool          独立资产工具源码、测试和依赖
+plugins/ui-preview          可选 UI 预览查看器和生命周期测试
 config                     分类、渠道、公钥、名称元数据
 tools                      构建、生成、隔离验收与产物审计
 ```
@@ -51,6 +52,7 @@ tools                      构建、生成、隔离验收与产物审计
 | `previews/`、`cache/thumbnails/` | 已安装的预览包与界面缩略图缓存，分别保存。 |
 | `plugins/<平台>/`、`cache/apx/` | APX 按平台保存的状态与下载缓存。实际补丁安装位置从该渠道的游戏根解析。 |
 | `auxiliary/asset-tool/` | 可选资产提取插件的运行版本与安装状态。 |
+| `auxiliary/ui-preview/`、`assets/mod-previews/` | 独立 UI 插件与仅含元数据、Mod 派生图的有界快照。 |
 
 分享包由 `packages.rs` 处理 `.apmod` 加密格式及分卷，预设由 `presets.rs` 维护，兼容边界见[迁移指南](MIGRATION.md)。公开预览包的生成和验收见[发行指南](RELEASING.md)。
 
@@ -63,6 +65,8 @@ JSON 单结果接口保留；JSONL 使用 `protocol: 1` 的进度/结果事件�
 ## 发行边界
 
 主 ZIP 仅有程序、助手、必要 DLL、发行清单和许可文本。插件 ZIP 单独携带 EXE/Python 运行依赖，不含现成游戏数据。参考图片仅供本机浏览器 QA，经 Vite 开发中间件读取，不进入前端构建。
+
+上述 EXE/Python 规则适用于资产提取工具。可选 `ui-preview` 插件独立携带静态查看器、签名场景和内容寻址素材，安装一份后即可离线浏览；主 ZIP 不含这些资产。UI 插件使用逐像素验证的无损编码，区别于列表预览包的有损编码。宿主在调试页创建隔离 iframe，并控制文件和来源访问；离开页面即卸载。具体边界见 [游戏界面预览插件](UI-PREVIEW.md)。
 
 ## 工坊与离线作者流程
 

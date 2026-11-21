@@ -9,6 +9,7 @@
 | `src-ui/`             | React 界面、主题、交互和查询快照                |
 | `src-tauri/`          | Rust 后端、Tauri 配置和独立更新助手             |
 | `config/`             | 资源目录、完整名称、分类、下载来源和公钥        |
+| `../APMM-plugin-example-notes/` | 第三方插件清单与侧栏、设置页接入示例 |
 | `public/`             | 随界面构建的静态资源，例如 `logo.svg`          |
 | `src-ui/assets/`、`src-tauri/icons/` | 界面所用资源与原生程序图标 |
 | `../APMM-plugin-asset-tool/` | 可选的本地游戏资产提取工具                      |
@@ -24,17 +25,25 @@
 
 ## 界面
 
+`app/SidebarNavigation.tsx` 组织固定导航、装扮快捷项和插件入口。`modules/cosmetics/` 维护装扮大类、投放提示与浮层，`useCosmeticShortcutDrag` 处理内部长按手势，独立于原生文件拖入。`core/domain/cosmeticBoards.ts` 保存展示分区和快捷偏好规则；资源页的 `stateKey` 隔离各板块状态。完整约定见[资源分类与装扮](RESOURCE-CATALOG.md)。
+
 `src-ui/app/App.tsx` 编排导航和页面生命周期；`modules/` 放置页面与直接子组件；`hooks/` 处理查询和订阅；`core/services/` 封装 IPC；`core/domain/` 保存纯业务规则；`core/ipc/generated/` 由 Rust 生成。
 
 总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 展开候选，`ResourceCandidateRow.tsx` 展示原版、候选及 outimg 定位，`ResourceGroupCard.tsx` 展示完整实体的大卡片与角色横向紧凑卡，`core/domain/resourcePresentation.ts` 统一六档尺寸与偏好读取，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
 
 软件更新由 `UpdateSettings.tsx` 展示检查、安装入口和进度，`hooks/useStartup.ts` 管理默认开启的定时检查与持续提醒，`core/services/softwareUpdate.ts` 串联后台下载终态、收据版本复核与既有安装命令。`modules/PreviewDownloadPrompt.tsx` 读取本地缓存状态并提供缺少预览图时的启动提示，开关由工作区设置持久化。`tools/verify-preview-prompt-ui.mjs` 使用隔离浏览器资料验收下载提醒与 outimg 定位，不执行真实下载。`tools/verify-six-comments-ui.mjs` 验收六项界面批注，不执行真实安装。
 
-调试入口 `DebugPage.tsx` 转入 `UiPreviewPage.tsx`，后者管理可选插件和来源选择；`UiPreviewFrame.tsx` 维护隔离消息桥，`uiPreviewHost.ts` 准备单页只读快照，`core/domain/uiPreview.ts` 校验入口、消息与素材地址。查看器运行代码位于 `../APMM-plugin-ui-preview/viewer/`，随独立插件分发。使用与数据位置见 [游戏界面预览](UI-PREVIEW.md)。
+`UiPreviewPage.tsx` 处理预览和来源选择，安装后通过侧栏进入，也保留 `DebugPage.tsx` 的调试入口。`UiPreviewFrame.tsx` 维护隔离消息桥，`uiPreviewHost.ts` 准备单页只读快照，`core/domain/uiPreview.ts` 校验入口、消息与素材地址。查看器运行代码位于 `../APMM-plugin-ui-preview/viewer/`，随独立插件分发。使用与数据位置见 [游戏界面预览](UI-PREVIEW.md)。
 
-`PluginMarketPage.tsx` 和 `modules/plugin-market/` 集中管理资产工具与 UI 预览包，安装由 `core/services/pluginMarket.ts` 进入全局队列。`shared/SegmentedTabs.tsx` 统一设置、投稿和市场的分类标签；`ThemedSelect.tsx` 统一主程序选择框。`vendor/wry` 固定版本补丁落实 Windows 初始化脚本的主框架限制，其源码纳入便携构建输入摘要。
+`PluginMarketPage.tsx` 和 `modules/plugin-market/` 展示插件目录、安装状态和管理操作。受信 ZIP 安装由 `core/services/pluginMarket.ts` 进入全局队列。`core/domain/extensionSurfaces.ts` 整理已安装插件的入口，清单协议见 [插件页面接口](PLUGIN-EXTENSIONS.md)。`shared/SegmentedTabs.tsx` 统一设置、投稿和市场的分类标签。`ThemedSelect.tsx` 统一主程序选择框。`vendor/wry` 固定版本补丁落实 Windows 初始化脚本的主框架限制，其源码纳入便携构建输入摘要。
 
 ## 后端
+
+预设创建任务由 `task_dispatch.rs` 转发至 `presets.rs` 的后台观察与保存流程；`preset_domain.rs` 复用已校验观察，`preset_capture_tests.rs` 覆盖同槽候选、实际冲突及取消。`tasks.rs` 在同一任务锁内处理取消和进入提交，避免取消已接受后仍写入。
+
+浏览器模拟集中于 `core/ipc/mockAuthor.ts`、`mockPackages.ts`、`mockTasks.ts`；`previewDialogs.ts` 提供当前库图片和示例包选择，不写入用户文件。`tools/verify-browser-comments-ui.mjs` 验证可批注交互，`verify-browser-comments-native.mjs` 与独立夹具模块验证 B 盘发行副本的真实协议。
+
+`config/catalog-evidence/` 保存脱敏来源表、具名纹理目录和证据状态；`tools/id-name-catalog/` 提供只读预演、明确写入和回归。`resource_rules.rs` 以目录身份为先，提取映射只补未知槽位。前端 `core/domain/resourceMatching.ts` 与 `dropImport.ts` 共用分级唯一匹配，只有后端未识别的 PNG 才接入。
 
 旧库完整复制由 `migration.rs` 编排；非空库候选补齐由 `migration_merge.rs` 处理，逐槽位保留同名多候选和当前应用；两者共用 `migration_journal.rs` 的提交与恢复。`migration_candidate_tests.rs` 验证候选保留、取消、失败恢复，以及真实旧库在隔离目录中的迁移与重新扫描。
 
@@ -55,6 +64,7 @@
 | `author/`、`workshop/`                                                  | 离线草稿投稿、签名目录、预检与安装    |
 | `preview_engine.rs`、`preview_install.rs`                               | 预览清单、来源选择、安全解包与安装    |
 | `ui_preview_plugin/`、`ui_scene.rs`                                    | UI 插件签名安装、静态协议和场景目录   |
+| `extensions/`                                                          | 第三方插件清单验证、安装与设置持久化 |
 | `mod_preview.rs`、`mod_preview_*.rs`                                   | 只读来源、精确槽位、派生图和快照导出  |
 | `updates.rs`、`update_channel.rs`、`portable_update.rs`                 | 更新选择、收据、白名单和恢复          |
 

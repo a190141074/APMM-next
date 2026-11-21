@@ -34,5 +34,7 @@
   "303": { "cn": "吉尔", "en": "Jill", "titleCn": "吉尔", "titleEn": "Jill Stingray" },
   "304": { "cn": "多萝西", "en": "Dorothy", "titleCn": "多萝西", "titleEn": "Dorothy Haze" },
   "305": { "cn": "汉娜", "en": "Hanna", "titleCn": "汉娜", "titleEn": "Hanna Tono" },
-  "306": { "cn": "雪莉", "en": "Sherry", "titleCn": "雪莉", "titleEn": "Sherry Tachibana" }
+  "306": { "cn": "雪莉", "en": "Sherry", "titleCn": "雪莉", "titleEn": "Sherry Tachibana" },
+  "307": { "cn": "", "en": "", "titleCn": "", "titleEn": "", "source": "Character.Infos→STRCharacter" },
+  "308": { "cn": "", "en": "", "titleCn": "", "titleEn": "", "source": "Character.Infos→STRCharacter" }
 }

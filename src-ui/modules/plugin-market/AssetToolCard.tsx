@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Download, Play, Puzzle, Trash2 } from "lucide-react";
+import { Download, Puzzle, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IPC } from "../../core/ipc/commands";
 import { appService } from "../../core/services/app";
 import { queuePluginInstall } from "../../core/services/pluginMarket";
 import { bytes, errorText } from "../../core/domain/resources";
 import { activeTask } from "../../core/domain/tasks";
+import { pluginHasUpdate } from "../../core/domain/pluginMarket";
 import type { TaskSnapshot } from "../../core/ipc/generated/TaskSnapshot";
-import { useActions, useBackend, useWorkspace } from "../../hooks/useApp";
+import { useActions, useBackend } from "../../hooks/useApp";
 import { Modal } from "../../shared/Ui";
-import { ThemedSelect } from "../../shared/ThemedSelect";
 import { PluginMarketCard } from "./PluginMarketCard";
 
 type ToolStatus = {
@@ -20,13 +20,11 @@ type ToolStatus = {
   message?: string;
 };
 
-/** 保留资产工具的安装、资源提取和检查入口，安装由全局队列持续执行。 */
+/** 管理资产工具的版本安装与卸载。 */
 export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const query = useBackend<ToolStatus>(IPC.auxiliary_status);
-  const workspace = useWorkspace();
   const client = useQueryClient();
   const { act, busy, notice, setNotice } = useActions();
-  const [scope, setScope] = useState("all");
   const [release, setRelease] = useState<{
     availableVersion?: string;
     bytes?: number;
@@ -37,6 +35,9 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
   );
   const disabled = busy || !!running || !appService.native;
   const data = query.data;
+  const availableVersion = release?.availableVersion || data?.availableVersion;
+  const updateAvailable =
+    data?.installed && pluginHasUpdate(data.version, availableVersion);
   const installLocal = async () => {
     try {
       const files = await appService.chooseFiles("plugins");
@@ -61,14 +62,19 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
           : query.isPending
             ? "检查中"
             : data?.installed
-              ? "已安装"
+              ? updateAvailable
+                ? "有更新"
+                : "已安装"
               : "未安装"
       }
-      tone={data?.installed ? "success" : ""}
+      tone={updateAvailable ? "warning" : data?.installed ? "success" : ""}
       description="从本地游戏提取原图、建立对应表并诊断缺失资源，保留原尺寸、透明度与完整名称。"
       meta={
         <>
           <strong>{data?.version ? "v" + data.version : "可选工具"}</strong>
+          <span>
+            可用版本 {availableVersion ? `v${availableVersion}` : "待检查"}
+          </span>
           <span>{data?.bytes ? bytes(data.bytes) : "大小由清单提供"}</span>
         </>
       }
@@ -94,106 +100,38 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
           >
             本地 ZIP
           </button>
-        </>
-      }
-    >
-      <details className="plugin-market-details">
-        <summary>工具操作与管理</summary>
-        <div>
-          <p className="muted">{data?.message || "辅助工具独立安装与更新。"}</p>
-          <div className="action-row">
-            <button
-              className="button"
-              disabled={disabled}
-              onClick={() =>
-                void act(
-                  async () =>
-                    setRelease(
-                      await appService.command(IPC.auxiliary_check_update),
-                    ),
-                  "更新检查完成",
-                )
-              }
-            >
-              检查更新
-            </button>
+          <button
+            className="button subtle"
+            disabled={disabled}
+            onClick={() =>
+              void act(async () => {
+                setRelease(
+                  await appService.command(IPC.auxiliary_check_update),
+                );
+              }, "更新检查完成")
+            }
+          >
+            检查更新
+          </button>
+          {data?.installed && (
             <button
               className="button danger"
-              disabled={disabled || !data?.installed}
+              disabled={disabled}
               onClick={() => setConfirm(true)}
             >
               <Trash2 size={15} />
               卸载工具
             </button>
-          </div>
-          {release && (
-            <p>
-              可用版本 {release.availableVersion || "未知"} ·{" "}
-              {release.bytes ? bytes(release.bytes) : "大小未提供"}
-            </p>
           )}
-          <label className="field">
-            提取范围
-            <ThemedSelect
-              label="提取范围"
-              value={scope}
-              onValueChange={setScope}
-              disabled={disabled}
-              options={[
-                ["all", "全部资源"],
-                ["hero", "角色"],
-                ["cards", "全部卡面"],
-                ["monster", "怪物"],
-                ["relic", "筹码"],
-                ["lands", "角色地块"],
-                ["cursor", "鼠标样式"],
-              ].map(([value, label]) => ({ value, label }))}
-            />
-          </label>
-          <div className="action-row">
-            <button
-              className="button primary"
-              disabled={
-                disabled || !data?.installed || !workspace.data?.gameDir
-              }
-              onClick={() =>
-                void act(
-                  () =>
-                    appService.task("aux-run", "提取游戏原图", {
-                      command: "sync",
-                      category: scope,
-                      gameDir: workspace.data?.gameDir,
-                    }),
-                  "提取任务已加入后台队列",
-                )
-              }
-            >
-              <Play size={15} />
-              开始提取
-            </button>
-            <button
-              className="button"
-              disabled={disabled || !data?.installed}
-              onClick={() =>
-                void act(
-                  () =>
-                    appService.task("aux-run", "检查游戏资源", {
-                      command: "check",
-                      gameDir: workspace.data?.gameDir,
-                    }),
-                  "检查任务已加入后台队列",
-                )
-              }
-            >
-              检查资源
-            </button>
-          </div>
-          {!workspace.data?.gameDir && (
-            <p className="muted">先在设置中连接游戏目录。</p>
-          )}
-          <p className="muted">卸载保留已提取的原图和索引。</p>
-        </div>
-      </details>
+        </>
+      }
+    >
+      {release && (
+        <p className="plugin-market-notice">
+          可用版本 {release.availableVersion || "未知"} ·{" "}
+          {release.bytes ? bytes(release.bytes) : "大小未提供"}
+        </p>
+      )}
       {(notice || query.error || running) && (
         <p className="plugin-market-notice" role="status">
           {notice ||

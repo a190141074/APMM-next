@@ -12,6 +12,7 @@ pub fn task_execute(
     if !matches!(
         kind.as_str(),
         "scan"
+            | "preset-create"
             | "images-import"
             | "preview"
             | "apx-install"
@@ -60,6 +61,21 @@ pub fn task_execute(
         let platform = args["platform"].as_str().map(String::from);
         let result: Result<Value, String> = async {
             match kind.as_str() {
+                "preset-create" => {
+                    let handle = app.clone();
+                    let task = id.clone();
+                    let name = value("name");
+                    let scope = value("scope");
+                    let selected: Vec<crate::management_types::ResourceSlot> =
+                        serde_json::from_value(args["selected"].clone())
+                            .map_err(|_| "预设槽位参数无效")?;
+                    tauri::async_runtime::spawn_blocking(move || {
+                        crate::presets::create_task(name, scope, selected, &handle, &task)
+                            .map(|preset| json!(preset))
+                    })
+                    .await
+                    .map_err(|error| format!("创建预设任务失败：{error}"))?
+                }
                 "author-upload" => crate::author::upload(value("id"), app.clone()).await,
                 "scan" => {
                     let handle = app.clone();
@@ -171,9 +187,13 @@ pub fn task_execute(
                 }
                 "aux-install" => crate::auxiliary::install(&app, &id, args.clone(), &cancel).await,
                 "aux-run" => crate::auxiliary::run(&app, &id, args.clone(), &cancel).await,
-                "ui-preview-install" => crate::ui_preview_plugin::install(&app, &id, args.clone(), &cancel).await,
+                "ui-preview-install" => {
+                    crate::ui_preview_plugin::install(&app, &id, args.clone(), &cancel).await
+                }
                 "mod-preview" => crate::mod_preview::prepare(&app, args.clone(), &cancel).await,
-                "mod-preview-export" => crate::mod_preview::export_snapshots(&app, args.clone(), &cancel).await,
+                "mod-preview-export" => {
+                    crate::mod_preview::export_snapshots(&app, args.clone(), &cancel).await
+                }
                 _ => Err("未识别任务".into()),
             }
         }

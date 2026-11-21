@@ -93,6 +93,8 @@ python -X utf8 -B tools/prepare-release-assets.py --assets-repo <CNB资产仓> -
 
 ## 原图预览
 
+本节适用于资源列表的下载预览包。游戏 UI 预览插件 `ui-preview` 独立打包，按 [插件发布流程](../../APMM-plugin-ui-preview/README.md#发布素材去重后编码-webp)制作。
+
 预览与软件包独立更新，不能用界面截图或本机测试副本替代远端预览包。`tools/build-preview-bundles.py` 接受官方资产工具的 `maps/`、`outimg/`、`state.json`，逐张验证 PNG 来源摘要，沿用旧项目的有损 WebP 质量 `quality=50`，保留完整名称和原尺寸。编码搜索参数使用 `method=4`，平衡构建耗时和下载体积；旧转换器使用 `method=6`。Pillow 的 `alpha_quality` 参数未显式设置，采用默认值 100，构建器解码输出并校验 alpha 通道逐像素一致；这表示颜色有损而透明度无损。输出逐张校验格式、尺寸和透明通道，并在发布前抽样检查画质、统计实际下载体积。新输出必须使用空目录；PNG 原图保留在本地，不进入预览包。
 
 当前游戏已移除但旧资源目录仍保留的项目，只能沿用已核对的历史预览，不能标记为本轮重新提取。其名单和来源摘要写入本地构建报告。

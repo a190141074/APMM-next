@@ -1,0 +1,25 @@
+.cosmetics-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.cosmetics-page > .resource-page {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.cosmetics-return {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.cosmetics-return .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

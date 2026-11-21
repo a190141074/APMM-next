@@ -1,4 +1,7 @@
 import { mockManagement } from "./mockManagement";
+import { mockAuthor } from "./mockAuthor";
+import { mockPackages } from "./mockPackages";
+import { mockTasks } from "./mockTasks";
 import { IPC } from "./commands";
 import { version as appVersion } from "../../../package.json";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
@@ -46,7 +49,13 @@ export async function mockCall<T>(
   }
   const management = mockManagement(command, args, demo);
   if (management.handled) return management.value as T;
-  if (command === IPC.tasks_list) return [] as T;
+  for (const handler of [mockAuthor, mockPackages, mockTasks]) {
+    const result = handler(command, args, demo);
+    if (result.handled) return result.value as T;
+  }
+  if (command === IPC.extension_list) return [] as T;
+  if (command === IPC.ui_preview_status)
+    return { installed: false, valid: false } as T;
   if (command === IPC.resources_apply) {
     for (const x of args.items) {
       const r = demo.resources.find((r) => r.canonical === x.canonical);
@@ -92,6 +101,14 @@ export async function mockCall<T>(
     return {
       platform: args.platform || "CN_STEAM",
       platformName: "Steam 国服",
+      platformLabel: "Steam 国服",
+      remoteVersion: "1.0.0",
+      remoteGeneratedAt: "2026-11-21 21:00:00 +08:00",
+      remoteGameVersion: "预览示例",
+      localPluginVersion: "1.0.0",
+      totalFiles: 2,
+      installedFiles: 2,
+      warning: "浏览器预览：补丁版本与安装状态为示例，桌面版检查实际文件。",
       files: [],
       installed: false,
       updateAvailable: false,

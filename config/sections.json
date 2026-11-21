@@ -57,6 +57,14 @@
     "regex": "^UT_Hero_LevelUp_(\\d+)"
   },
   {
+    "key": "monster_profile",
+    "label": "小头像",
+    "group": "monster_profile",
+    "category": "monsters",
+    "assetDir": "monsters/ProfilePhoto",
+    "regex": "^UT_(?:Monster_ProfilePhoto_|Hero_ProfilePhoto_)([1-9]\\d{3,})(?:_[A-Za-z0-9_]+)?$"
+  },
+  {
     "key": "profile_photos",
     "label": "小头像",
     "group": "profile_photos",
@@ -84,7 +92,7 @@
     "key": "land",
     "label": "大地块",
     "group": "land",
-    "category": "heroes",
+    "category": "lands",
     "assetDir": "environment/board_and_map",
     "regex": "^UT_Land_(\\d+)"
   },
@@ -92,7 +100,7 @@
     "key": "platform",
     "label": "小地块",
     "group": "platform",
-    "category": "heroes",
+    "category": "lands",
     "assetDir": "environment/board_and_map",
     "regex": "^UT_Platform_(\\d+)"
   },
@@ -100,7 +108,7 @@
     "key": "account_background",
     "label": "名片",
     "group": "account_background",
-    "category": "heroes",
+    "category": "cosmetics",
     "assetDir": "ui/ut_misc",
     "regex": "^UT_AccountBackground_(\\d+)_\\d+"
   },
@@ -145,14 +153,6 @@
     "regex": "^UT_Monster_Bust_(\\d+)"
   },
   {
-    "key": "monster_profile",
-    "label": "小头像",
-    "group": "monster_profile",
-    "category": "monsters",
-    "assetDir": "monsters/ProfilePhoto",
-    "regex": "^UT_Monster_ProfilePhoto_(\\d+)"
-  },
-  {
     "key": "relic",
     "label": "筹码",
     "group": "relic",
@@ -175,5 +175,141 @@
     "category": "cursors",
     "assetDir": "cursors",
     "regex": "^(cursor_(?:up|down))$"
+  },
+  {
+    "key": "hand_card_alt_art",
+    "label": "手牌异画",
+    "group": "hand_card_alt_art",
+    "category": "cards",
+    "assetDir": "cards/alt_art",
+    "regex": "^UT_IAltArt_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "hand_card_alt_art_icon",
+    "label": "异画图标",
+    "group": "hand_card_alt_art_icon",
+    "category": "cards",
+    "assetDir": "cards/alt_art/icons",
+    "regex": "^UT_Item_AltArt_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "hand_card_alt_art_front",
+    "label": "异画边框",
+    "group": "hand_card_alt_art_front",
+    "category": "cards",
+    "assetDir": "cards/alt_art/fronts",
+    "regex": "^UT_AltArt_CardFront_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "map_platform",
+    "label": "地图功能地块",
+    "group": "map_platform",
+    "category": "lands",
+    "assetDir": "environment/board_and_map",
+    "regex": "^UT_Platform_([A-Za-z][A-Za-z0-9]*)(?:_sfw)?$"
+  },
+  {
+    "key": "dice",
+    "label": "骰子图标",
+    "group": "dice",
+    "category": "dice",
+    "assetDir": "fashion/dice",
+    "regex": "^UT_Item_Dice_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "account_headshot",
+    "label": "账号头像",
+    "group": "account_headshot",
+    "category": "cosmetics",
+    "assetDir": "fashion/headshots",
+    "regex": "^UT_AccountHeadShot_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "account_headshot_icon",
+    "label": "头像图标",
+    "group": "account_headshot_icon",
+    "category": "cosmetics",
+    "assetDir": "fashion/headshots/icons",
+    "regex": "^UT_Item_PlayerPhoto_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "fashion_background",
+    "label": "账号背景",
+    "group": "fashion_background",
+    "category": "cosmetics",
+    "assetDir": "fashion/backgrounds",
+    "regex": "^UT_AccountBackground_([A-Za-z0-9]+)(?:_Max)?(?:_sfw)?$"
+  },
+  {
+    "key": "fashion_background_icon",
+    "label": "背景图标",
+    "group": "fashion_background_icon",
+    "category": "cosmetics",
+    "assetDir": "fashion/backgrounds/icons",
+    "regex": "^UT_Item_AccountBackground_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw|-sfw)?$"
+  },
+  {
+    "key": "card_back",
+    "label": "卡背",
+    "group": "card_back",
+    "category": "cosmetics",
+    "assetDir": "fashion/cardbacks",
+    "regex": "^UT_CardBack_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "card_back_icon",
+    "label": "卡背图标",
+    "group": "card_back_icon",
+    "category": "cosmetics",
+    "assetDir": "fashion/cardbacks/icons",
+    "regex": "^UT_Item_CardBack_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "card_front",
+    "label": "通用卡框",
+    "group": "card_front",
+    "category": "cosmetics",
+    "assetDir": "fashion/cardfronts",
+    "regex": "^UT_CardFront_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "main_background_icon",
+    "label": "主页背景图标",
+    "group": "main_background_icon",
+    "category": "cosmetics",
+    "assetDir": "fashion/main_backgrounds",
+    "regex": "^UT_Item_KV_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "kill_effect_icon",
+    "label": "终结特效图标",
+    "group": "kill_effect_icon",
+    "category": "cosmetics",
+    "assetDir": "fashion/effects",
+    "regex": "^UT_KillVfx_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "map_preview",
+    "label": "地图预览",
+    "group": "map_preview",
+    "category": "maps",
+    "assetDir": "maps/previews",
+    "regex": "^UT_MapPreview_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "map_scene",
+    "label": "地图场景图",
+    "group": "map_scene",
+    "category": "maps",
+    "assetDir": "maps/scenes",
+    "regex": "^UT_MapScene_(\\d+)(?:_sfw)?$"
+  },
+  {
+    "key": "other_item_icons",
+    "label": "其他道具图标",
+    "group": "other_item_icons",
+    "category": "items",
+    "assetDir": "items/icons",
+    "regex": "^UT_(?:Item|Exchange|Recharge)_(.+)$"
   }
 ]

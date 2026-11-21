@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "../../shared/Ui";
 
-/** 插件卡片统一图标、状态与版本操作区域，详细工具操作由领域组件提供。 */
+/** 插件市场卡片统一展示元数据、安装状态与版本管理操作。 */
 export function PluginMarketCard({
   title,
   icon,

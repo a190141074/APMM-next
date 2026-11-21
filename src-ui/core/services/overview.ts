@@ -5,6 +5,7 @@ export type ApxOverview = {
   platformLabel: string;
   localPluginVersion: string | null;
   remoteVersion: string | null;
+  remoteGeneratedAt: string | null;
   installedFiles: number;
   totalFiles: number;
   directoryError: string | null;

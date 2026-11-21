@@ -20,6 +20,9 @@ pub(crate) fn card_display_name(section: &str, canonical: &str) -> Option<String
         "hand_card" => canonical.strip_prefix("UT_HandCard_"),
         "event_card" => canonical.strip_prefix("UT_Event_"),
         "map_event" => canonical.strip_prefix("UT_MapEvent_"),
+        "hand_card_alt_art" => canonical.strip_prefix("UT_IAltArt_"),
+        "hand_card_alt_art_icon" => canonical.strip_prefix("UT_Item_AltArt_"),
+        "hand_card_alt_art_front" => canonical.strip_prefix("UT_AltArt_CardFront_"),
         _ => None,
     }?;
     static CACHE: std::sync::OnceLock<HashMap<String, HashMap<String, String>>> =
@@ -76,7 +79,7 @@ pub(crate) fn hero_title_of(id: &str) -> Option<String> {
         .map(|m| m.title_cn)
 }
 
-/* ============ 怪物名对照表（ID -> 中/英名 + 称号，名称暂缺，留待补充） ============ */
+/* ============ 怪物名对照表（ID -> 中/英名 + 称号） ============ */
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub(crate) struct MonsterMeta {
@@ -110,7 +113,7 @@ pub(crate) fn monster_display_name(lib: &Library, id: &str) -> String {
         .unwrap_or_else(|| id.to_string())
 }
 
-/// 怪物称号（名称/称号对照暂缺，待 monsters.json 补充后启用）
+/// 从内置怪物名称配置读取非空称号。
 #[allow(dead_code)]
 fn monster_title_of(id: &str) -> Option<String> {
     monster_meta(id)
@@ -118,7 +121,7 @@ fn monster_title_of(id: &str) -> Option<String> {
         .map(|m| m.title_cn)
 }
 
-/// 内置怪物 ID：来自 config/monsters.json（全部 64 个，名称延后补充）
+/// 从 config/monsters.json 读取全部内置怪物 ID，并稳定排序。
 pub(crate) fn builtin_monster_ids() -> Vec<String> {
     static CACHE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     CACHE

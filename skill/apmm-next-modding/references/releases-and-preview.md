@@ -52,6 +52,10 @@ bundles/*-compat.zip  旧客户端固定集合的兼容入口
 - CNB 与 GitHub 兜底分别读取完整/兼容清单；相同版本号不能掩盖不同集合。保留版本目录完整 URL，不能截为 basename；旧来源不能覆盖较新缓存。
 - 定向验证：Rust `preview_release_artifacts` 和同文件相关测试；`tools/verify-preview-native.mjs` 使用本轮 `APMM_BUILD_REPORT` 与独立 desktop，在新空缓存目录验证实际包安装、覆盖数、缺图和视口解码。先读脚本核对夹具与环境变量，不向正式后端塞假安装状态。
 
+## 游戏 UI 预览插件独立发布
+
+从同级 `APMM-plugin-ui-preview` 项目按其 `README.md` 的「发布素材：去重后编码 WebP」制备发布载荷。`ui-preview` 的发布编码是 `cwebp -q 75 -m 4`，资源列表下载预览的 q50 与 `--previews-only` 流程不适用于它。签名前核对本轮编码记录、原始和编码对象的 SHA-256、逐图尺寸/alpha 和索引引用；打包后回读最终 ZIP 的大小和 SHA-256。未签名试验包和既有无损包不能充当新版本的发行成品。真实签名和远端发布仍需授权。
+
 ## 源码推送与渠道认证
 
 “推送”只同步同一 SHA 到 CNB 与 GitHub 源码 `main`。从远端读取分支和标签，因为本地 tracking ref 可能过期。先核对待提交文件、源码审计和提交范围，向用户列出 SHA、目标与影响。敏感操作只在当前对话明确授权对应目标后执行；skill、历史报告不构成授权。使用快进和明确 refspec；遇到分叉、冲突、既有标签指向不同提交时保留已完成结果并停在冲突目标。

@@ -1,0 +1,292 @@
+/* 装扮分类沿用资源卡层级，快捷拖动及投放反馈与原生文件导入分开。 */
+.cosmetic-overview {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cosmetic-overview-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cosmetic-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+  padding: 2px 2px 16px;
+}
+.cosmetic-board-card {
+  position: relative;
+  min-width: 0;
+  height: 270px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  transition:
+    border-color 140ms,
+    box-shadow 140ms;
+}
+.cosmetic-board-card:hover {
+  border-color: var(--accent);
+}
+.cosmetic-board-open {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  user-select: none;
+  touch-action: none;
+}
+.cosmetic-board-preview {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  background: var(--image-bg);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.cosmetic-board-preview .asset-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+}
+.cosmetic-board-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.cosmetic-board-placeholder {
+  color: var(--accent);
+  opacity: 0.55;
+}
+.cosmetic-board-symbol {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 2px 8px var(--shadow-color);
+}
+.cosmetic-board-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px 3px;
+  width: 100%;
+}
+.cosmetic-board-name strong {
+  font-size: 15px;
+}
+.cosmetic-board-name > svg {
+  color: var(--muted);
+}
+.cosmetic-board-count {
+  padding: 0 13px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cosmetic-board-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 13px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.cosmetic-pin-button:disabled {
+  opacity: 0.8;
+  color: var(--accent);
+}
+.cosmetic-sidebar {
+  min-width: 0;
+}
+.cosmetic-shortcut {
+  position: relative;
+  gap: 10px;
+  user-select: none;
+  touch-action: none;
+}
+.cosmetic-shortcut-icon {
+  flex: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+.cosmetic-shortcut-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  border-radius: 3px;
+  background: var(--sidebar);
+  color: var(--accent);
+  stroke-width: 2.5;
+}
+.cosmetic-shortcut > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cosmetic-insert-before::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.cosmetic-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 76px;
+  margin: 7px 0 5px;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #292a2d;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+.cosmetic-drop-zone::before {
+  content: "";
+  width: 29px;
+  height: 29px;
+  border: 2px dashed #989aa1;
+  border-radius: 7px;
+}
+.cosmetic-drop-zone.over {
+  background: #747a89;
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent-light);
+}
+.collapsed .cosmetic-drop-zone {
+  font-size: 10px;
+  padding: 2px;
+}
+.cosmetic-shortcut-menu {
+  z-index: 100;
+  min-width: 160px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--popover);
+  color: var(--text);
+  box-shadow: 0 8px 24px var(--shadow-color);
+}
+.cosmetic-shortcut-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 5px;
+  padding: 9px 10px;
+  color: var(--danger);
+  outline: none;
+  cursor: pointer;
+}
+.cosmetic-shortcut-menu-item[data-highlighted] {
+  background: var(--surface-alt);
+}
+.cosmetic-drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+.cosmetic-hold-ring {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  filter: drop-shadow(0 1px 4px var(--shadow-color));
+}
+.cosmetic-hold-ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+.cosmetic-ring-track {
+  stroke: var(--surface);
+  opacity: 0.9;
+}
+.cosmetic-ring-progress {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.cosmetic-drag-ghost {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 15px;
+  transform: translate(17px, -50%) rotate(2deg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px var(--shadow-color);
+  animation: cosmetic-pick-up 140ms ease-out;
+}
+.cosmetic-drag-ghost > svg {
+  color: var(--accent);
+  flex: none;
+}
+.cosmetic-drag-ghost.accepted {
+  border-color: var(--accent);
+  background: var(--popover);
+}
+[data-cosmetic-drag-source="true"] {
+  opacity: 0.45;
+}
+@keyframes cosmetic-pick-up {
+  from {
+    opacity: 0.5;
+    transform: translate(17px, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(17px, -50%) rotate(2deg);
+  }
+}
+:root[data-reduce-motion="true"] .cosmetic-drag-ghost {
+  animation: none;
+  transform: translate(17px, -50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmetic-drag-ghost {
+    animation: none;
+    transform: translate(17px, -50%);
+  }
+  .cosmetic-board-card,
+  .cosmetic-drop-zone {
+    transition: none;
+  }
+}

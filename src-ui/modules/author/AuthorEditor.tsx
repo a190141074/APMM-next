@@ -13,6 +13,9 @@ import { bytes } from "../../core/domain/resources";
 import { AuthorMetadataFields } from "./AuthorMetadataFields";
 import { AuthorCoverEditor } from "./AuthorCoverEditor";
 import { AuthorCardPreview } from "./AuthorCardPreview";
+import { HierarchicalSelection } from "../../shared/HierarchicalSelection";
+import { ZoomableAssetImage } from "../../shared/ZoomableAssetImage";
+import { authorLibraryItems } from "./authorLibrary";
 export function AuthorEditor({
   initial,
   onBack,
@@ -38,6 +41,7 @@ export function AuthorEditor({
   const [path, setPath] = useState("");
   const [imageSource, setImageSource] = useState(false);
   const password = useRef<HTMLInputElement>(null);
+  const libraryItems = authorLibraryItems(workspace.data?.resources || []);
   const addSource = (previewImage: boolean) =>
     void act(async () => {
       await session.flush();
@@ -262,29 +266,20 @@ export function AuthorEditor({
           onClose={() => setLibrary(false)}
         >
           <div className="wizard-body">
-            {(workspace.data?.resources || []).flatMap((r) =>
-              r.files.map((f) => (
-                <label className="author-file" key={f.path}>
-                  <input
-                    type="checkbox"
-                    checked={chosen.includes(f.path)}
-                    onChange={(e) =>
-                      setChosen((old) =>
-                        e.target.checked
-                          ? [...old, f.path]
-                          : old.filter((p) => p !== f.path),
-                      )
-                    }
-                  />
-                  <div>
-                    {f.sourceName}
-                    <small>
-                      {r.entityName} · {r.resourceLabel} · {f.hash.slice(0, 12)}
-                    </small>
-                  </div>
-                </label>
-              )),
-            )}
+            <HierarchicalSelection
+              label="本地库资源选择"
+              items={libraryItems}
+              selected={new Set(chosen)}
+              onSelect={(next) => setChosen([...next])}
+              className="author-library-tree"
+              renderPreview={(item) => (
+                <ZoomableAssetImage
+                  path={item.value.path}
+                  label={item.value.sourceName}
+                  className="author-library-thumbnail"
+                />
+              )}
+            />
             <p>{notice}</p>
           </div>
           <footer className="wizard-footer">
@@ -294,7 +289,19 @@ export function AuthorEditor({
               onClick={() =>
                 void act(async () => {
                   await session.flush();
-                  session.accept(await authorService.library(draft.id, chosen));
+                  const selected = libraryItems
+                    .filter((item) => chosen.includes(item.id))
+                    .map((item) => ({
+                      path: item.value.path,
+                      canonical: item.value.canonical,
+                    }));
+                  session.accept(
+                    await authorService.library(
+                      draft.id,
+                      selected.map((item) => item.path),
+                      selected,
+                    ),
+                  );
                   setLibrary(false);
                 }, "库资源已添加")
               }

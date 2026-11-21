@@ -14,9 +14,9 @@
     "source": "https://wiki.biligame.com/starengine/%E6%B5%B7%E7%9B%97%E9%B2%A8%E9%B1%BC"
   },
   "1003": {
-    "cn": "",
+    "cn": "嘎呜",
     "en": "",
-    "titleCn": "",
+    "titleCn": "天王寺雅央",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E6%98%9F%E8%B6%B4%E6%80%AA%E7%89%A9%E5%9B%BE%E9%89%B4"
   },
@@ -33,6 +33,13 @@
     "titleCn": "海盗精锐",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E6%B5%B7%E7%9B%97%E7%B2%BE%E9%94%90"
+  },
+  "1006": {
+    "cn": "海盗精锐",
+    "en": "",
+    "titleCn": "海盗精锐",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
   },
   "1007": {
     "cn": "冰冷蓝灵",
@@ -68,6 +75,13 @@
     "titleCn": "天王寺雅央",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E5%A4%A9%E7%8E%8B%E5%AF%BA%E9%9B%85%E5%A4%AE"
+  },
+  "1012": {
+    "cn": "天王寺雅央",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
   },
   "1013": {
     "cn": "舞狮嘎呜",
@@ -321,12 +335,33 @@
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E5%A7%AC%E6%A2%A6%E6%9E%AB%EF%BC%88%E5%AD%94%E9%9B%80%E6%84%8F%E8%AF%86%EF%BC%89"
   },
-  "1050": {
-    "cn": "",
+  "1049": {
+    "cn": "姬梦枫（孔雀意识）",
     "en": "",
-    "titleCn": "",
+    "titleCn": "姬梦枫（孔雀意识）",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1050": {
+    "cn": "姬梦枫（友方）",
+    "en": "",
+    "titleCn": "姬梦枫（友方）",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E6%98%9F%E8%B6%B4%E6%80%AA%E7%89%A9%E5%9B%BE%E9%89%B4"
+  },
+  "1051": {
+    "cn": "海盗王嘎呜",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1052": {
+    "cn": "海盗鲨鱼",
+    "en": "",
+    "titleCn": "海盗鲨鱼",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
   },
   "1053": {
     "cn": "失控凤凰",
@@ -376,6 +411,13 @@
     "titleCn": "宝藏桶",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E5%AE%9D%E8%97%8F%E6%A1%B6"
+  },
+  "1060": {
+    "cn": "海盗王嘎呜",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
   },
   "1061": {
     "cn": "裁判艾米",
@@ -446,5 +488,110 @@
     "titleCn": "大盗",
     "titleEn": "",
     "source": "https://wiki.biligame.com/starengine/%E5%A4%A7%E7%9B%97"
+  },
+  "1071": {
+    "cn": "孩子王嘎呜",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1072": {
+    "cn": "玩具恐龙",
+    "en": "",
+    "titleCn": "玩具恐龙",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1073": {
+    "cn": "采集小熊",
+    "en": "",
+    "titleCn": "采集小熊",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1074": {
+    "cn": "闹钟猫头鹰",
+    "en": "",
+    "titleCn": "闹钟猫头鹰",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "1075": {
+    "cn": "急救兔兔",
+    "en": "",
+    "titleCn": "急救兔兔",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "2026": {
+    "cn": "天川真梦梓（友方）",
+    "en": "",
+    "titleCn": "天川真梦梓",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "2027": {
+    "cn": "天川苍鲤（友方）",
+    "en": "",
+    "titleCn": "天川苍鲤",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3001": {
+    "cn": "学院安全官",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3002": {
+    "cn": "代理院长",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3003": {
+    "cn": "天川真梦梓",
+    "en": "",
+    "titleCn": "天川真梦梓",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3004": {
+    "cn": "天川苍鲤",
+    "en": "",
+    "titleCn": "天川苍鲤",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3005": {
+    "cn": "学院安全官",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3006": {
+    "cn": "天川苍鲤",
+    "en": "",
+    "titleCn": "天川苍鲤",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "3051": {
+    "cn": "金小鱼",
+    "en": "",
+    "titleCn": "金小鱼",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
+  },
+  "100401": {
+    "cn": "海盗王嘎呜",
+    "en": "",
+    "titleCn": "天王寺雅央",
+    "titleEn": "",
+    "source": "Monster.Infos→STRMonster"
   }
 }

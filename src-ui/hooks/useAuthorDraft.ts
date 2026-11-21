@@ -73,8 +73,25 @@ class DraftSession {
   };
 }
 const sessions = new Map<string, DraftSession>();
+
+/** 删除前等待已有保存结束；保存冲突不阻止用户丢弃草稿，删除成功后释放会话。 */
+export async function deleteAuthorDraft(id: string) {
+  const session = sessions.get(id);
+  await session?.flush().catch(() => {});
+  await authorService.deleteDraft(id);
+  if (session) clearTimeout(session.timer);
+  sessions.delete(id);
+}
+
 export function useAuthorDraft(initial: AuthorDraft) {
-  if (!sessions.has(initial.id))
+  const cached = sessions.get(initial.id);
+  // 已保存会话重进时采纳较新的后端修订，未保存输入和在途写入仍由原会话保留。
+  if (
+    !cached ||
+    (!cached.value.dirty &&
+      !cached.value.saving &&
+      initial.revision > cached.value.draft.revision)
+  )
     sessions.set(initial.id, new DraftSession(initial));
   const session = sessions.get(initial.id)!;
   const state = useSyncExternalStore(session.subscribe, session.get);

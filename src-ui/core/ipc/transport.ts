@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { DropEvent } from "../domain/dropImport";
+import { pickPreviewFiles, savePreviewFile } from "./previewDialogs";
 export const native = "__TAURI_INTERNALS__" in window;
 export { invoke, listen };
 export function imageUrl(
@@ -26,40 +27,29 @@ export function imageUrl(
 export async function pickDirectory() {
   return native ? await open({ directory: true, multiple: false }) : null;
 }
-export async function pickFiles(
-  kind:
-    | "images"
-    | "packages"
-    | "plugins"
-    | "author"
-    | "credentials"
-    | "all" = "all",
-) {
-  return native
-    ? await open({
-        multiple: true,
-        filters: [
-          {
-            name: "资源文件",
-            extensions:
-              kind === "credentials"
-                ? ["apmmkey"]
-                : kind === "author"
-                  ? ["png", "zip", "apmod"]
-                  : kind === "plugins"
-                    ? ["zip"]
-                    : kind === "images"
-                      ? ["png"]
-                      : kind === "packages"
-                        ? ["apmod"]
-                        : ["png", "apmod"],
-          },
-        ],
-      })
-    : null;
+const pickerExtensions = {
+  images: ["png"],
+  packages: ["apmod"],
+  plugins: ["zip"],
+  extension: ["json"],
+  author: ["png", "zip", "apmod"],
+  credentials: ["apmmkey"],
+  all: ["png", "apmod"],
+};
+export async function pickFiles(kind: keyof typeof pickerExtensions = "all") {
+  if (!native) return pickPreviewFiles(kind);
+  return open({
+    multiple: kind !== "extension",
+    filters: [
+      {
+        name: kind === "extension" ? "APMM 插件清单" : "资源文件",
+        extensions: pickerExtensions[kind],
+      },
+    ],
+  });
 }
 export async function saveFile(name: string) {
-  return native ? await save({ defaultPath: name }) : null;
+  return native ? await save({ defaultPath: name }) : savePreviewFile(name);
 }
 export async function windowAction(
   action: "minimize" | "toggleMaximize" | "close" | "startDragging",

@@ -1,6 +1,7 @@
 import { IPC, EVENTS } from "../ipc/commands";
 import * as transport from "../ipc/transport";
 import { mockCall } from "../ipc/mock";
+import { listenMockTasks } from "../ipc/mockTasks";
 import type { WorkspaceSnapshot } from "../ipc/generated/WorkspaceSnapshot";
 import type { ResourceAction } from "../ipc/generated/ResourceAction";
 import type { TaskSnapshot } from "../ipc/generated/TaskSnapshot";
@@ -53,7 +54,7 @@ export const appService = {
       ? transport.listen<TaskSnapshot>(EVENTS.taskProgress, (e) =>
           handler(e.payload),
         )
-      : () => {},
+      : listenMockTasks(handler),
   listenWorkspace: async (handler: (status: DirectorySyncStatus) => void) =>
     transport.native
       ? transport.listen<DirectorySyncStatus>(

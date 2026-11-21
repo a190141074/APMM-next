@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
 import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { ThemesPanel } from "./ThemesPanel";
@@ -13,7 +14,7 @@ const categories = [
 ];
 import { MaintenancePanel } from "./MaintenancePanel";
 import { IPC } from "../core/ipc/commands";
-import { useState, lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { FolderOpen, Download, Archive, ShieldCheck, Copy } from "lucide-react";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import { useActions } from "../hooks/useApp";
@@ -21,23 +22,38 @@ import { Modal, Badge, Loading } from "../shared/Ui";
 const AboutPage = lazy(() => import("./AboutPage"));
 import { bytes } from "../core/domain/resources";
 import { useMigrationStatus } from "./LegacyMigrationNotice";
+import type { ExtensionSurface } from "../core/domain/extensionSurfaces";
+import { ExtensionContributionPage } from "./extensions/ExtensionContributionPage";
+import { AssetToolSettingsPanel } from "./extensions/AssetToolSettingsPanel";
 export function SettingsPage({
   snapshot,
   onPresets,
   initialCategory,
+  extensionSettings = [],
 }: {
   snapshot: WorkspaceSnapshot;
   onPresets?: () => void;
   initialCategory?: string;
+  extensionSettings?: ExtensionSurface[];
 }) {
   const { api, act, busy, notice } = useActions();
   const [migration, setMigration] = useState<any>(null);
   const migrationStatus = useMigrationStatus(snapshot.revision);
-  const [category, setCategory] = useState(() =>
+  const [requestedCategory, setCategory] = useState(() =>
     categories.some(([key]) => key === initialCategory)
       ? initialCategory!
-      : "directories",
+      : extensionSettings.some((page) => page.key === initialCategory)
+        ? initialCategory!
+        : "directories",
   );
+  const category =
+    categories.some(([key]) => key === requestedCategory) ||
+    extensionSettings.some((page) => page.key === requestedCategory)
+      ? requestedCategory
+      : "directories";
+  useEffect(() => {
+    if (category !== requestedCategory) setCategory(category);
+  }, [category, requestedCategory]);
 
   const [password, setPassword] = useState("");
 
@@ -59,7 +75,13 @@ export function SettingsPage({
           idPrefix="settings-tab"
           controls="settings-panel"
           value={category}
-          options={categories.map(([value, label]) => ({ value, label }))}
+          options={[
+            ...categories.map(([value, label]) => ({ value, label })),
+            ...extensionSettings.map((page) => ({
+              value: page.key,
+              label: page.title,
+            })),
+          ]}
           onChange={setCategory}
         />
         <div
@@ -70,6 +92,20 @@ export function SettingsPage({
           key={category}
         >
           {category === "colors" && <ThemesPanel />}
+          {category === "plugin:asset-tool:settings:settings" && (
+            <AssetToolSettingsPanel />
+          )}
+          {extensionSettings
+            .filter((page) => page.key === category)
+            .map((page) =>
+              page.renderer === "declarative" ? (
+                <ExtensionContributionPage
+                  key={page.instance}
+                  pluginId={page.pluginId}
+                  page={page.page}
+                />
+              ) : null,
+            )}
           {category === "about" && (
             <Suspense fallback={<Loading />}>
               <AboutPage version={snapshot.version} embedded />
@@ -168,7 +204,9 @@ export function SettingsPage({
               <label className="settings-row">
                 <span>
                   缺少预览图时提醒
-                  <small>关闭后可在此重新开启；预览图也能通过上方按钮手动补下载。</small>
+                  <small>
+                    关闭后可在此重新开启；预览图也能通过上方按钮手动补下载。
+                  </small>
                 </span>
                 <input
                   type="checkbox"
@@ -236,22 +274,24 @@ export function SettingsPage({
                 !migrationStatus.data.sources.some(
                   (source) => source.newMods > 0,
                 ) && (
-                <button
-                  className="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const source = await api.chooseDirectory();
-                      if (source)
-                        setMigration(
-                          await api.command(IPC.migration_inspect, { source }),
-                        );
-                    })
-                  }
-                >
-                  手动选择旧 data 目录
-                </button>
-              )}
+                  <button
+                    className="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        const source = await api.chooseDirectory();
+                        if (source)
+                          setMigration(
+                            await api.command(IPC.migration_inspect, {
+                              source,
+                            }),
+                          );
+                      })
+                    }
+                  >
+                    手动选择旧 data 目录
+                  </button>
+                )}
               <p className="muted">
                 {snapshot.migrated
                   ? "已记录迁移；仍会检查旧库是否有缺失备选，不以标记代替完整性核对。"

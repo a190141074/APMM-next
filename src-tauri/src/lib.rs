@@ -38,6 +38,7 @@ mod directory_observation;
 mod directory_scan;
 mod directory_sync;
 mod directory_watch;
+mod extensions;
 mod file_verification;
 mod image_drop;
 mod helper_process;
@@ -146,6 +147,11 @@ pub fn run() {
         auxiliary::auxiliary_status,
         auxiliary::auxiliary_uninstall,
         auxiliary::auxiliary_check_update,
+        extensions::extension_list,
+        extensions::extension_install,
+        extensions::extension_uninstall,
+        extensions::extension_settings,
+        extensions::extension_save_setting,
         ui_preview_plugin::ui_preview_status,
         ui_preview_plugin::ui_preview_check_update,
         ui_preview_plugin::ui_preview_uninstall,
@@ -255,6 +261,7 @@ pub fn run() {
         workshop_uninstall,
         author::store::author_state,
         author::store::author_new,
+        author::store::author_delete_draft,
         author::store::author_save,
         author::sources::author_add_source,
         author::cover::author_set_cover,

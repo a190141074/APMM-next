@@ -136,7 +136,7 @@ export function ApxPage() {
                   ? "本地游戏版本与补丁适配版本不一致，请核对后安装。"
                   : q.isPending
                     ? "正在检查本地文件…"
-                    : "补丁安装状态来自文件大小与 SHA-256 校验。")}
+                    : "补丁安装状态已按本地文件核对。")}
       </div>
       <div className="stats-grid apx-stats">
         {(
@@ -149,9 +149,9 @@ export function ApxPage() {
             ],
             [
               Tags,
-              "远端适配版本",
-              data?.remoteGameVersion || "待检查",
-              `补丁版本 ${data?.remoteVersion || "未知"}`,
+              "远端补丁版本",
+              data?.remoteVersion ? `v${data.remoteVersion}` : "待检查",
+              `适配游戏 ${data?.remoteGameVersion || "未知"} · 清单生成 ${data?.remoteGeneratedAt || "未知"}`,
             ],
             [
               ShieldCheck,
@@ -177,7 +177,14 @@ export function ApxPage() {
                 <strong title={value}>{value}</strong>
               </div>
             </div>
-            <small title={detail}>{detail}</small>
+            <small
+              className={
+                title === "远端补丁版本" ? "apx-remote-detail" : undefined
+              }
+              title={detail}
+            >
+              {detail}
+            </small>
           </article>
         ))}
       </div>

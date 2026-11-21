@@ -174,14 +174,13 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
     }
 }
 
-/// Package manifests are portable and may contain stale or absent labels.
-/// The import review always renders names from this installation's current
-/// metadata, while keeping the normalized stable key untouched for commit.
+/// 使用当前目录补全可移植包的展示名称，显示分类不改变提交时的存储身份。
 pub(crate) fn localize_package_meta(lib: &Library, mut meta: PackageFileMeta) -> PackageFileMeta {
+    let catalog = crate::workspace_catalog::record(lib, &meta.section_key, &meta.canonical, &meta.entity_id);
     let logical_category = if meta.section_key == "temporary" {
         "temporary"
     } else {
-        meta.category.as_str()
+        catalog.category.as_str()
     };
     let (category_name, category_order) = logical_category_label(logical_category);
     meta.category_name = category_name;
@@ -200,7 +199,9 @@ pub(crate) fn localize_package_meta(lib: &Library, mut meta: PackageFileMeta) ->
         .as_ref()
         .map(|section| section.category == "cards")
         .unwrap_or(false);
-    meta.entity_name = if meta.category == "monsters" {
+    meta.entity_name = if catalog.name_known {
+        catalog.entity_name
+    } else if meta.category == "monsters" {
         monster_display_name(lib, &meta.entity_id)
     } else if is_card {
         card_display_name(&meta.section_key, &meta.canonical)
@@ -244,7 +245,14 @@ pub(crate) fn logical_category_label(category: &str) -> (String, u8) {
         "cards" => ("卡面".into(), 1),
         "monsters" => ("怪物".into(), 2),
         "temporary" => ("临时".into(), 3),
-        _ => ("其他".into(), 4),
+        "chips" => ("筹码".into(), 4),
+        "lands" => ("地块".into(), 5),
+        "maps" => ("地图".into(), 6),
+        "dice" => ("骰子".into(), 7),
+        "cosmetics" => ("装扮".into(), 8),
+        "items" => ("道具".into(), 9),
+        "cursors" => ("鼠标".into(), 10),
+        _ => ("其他".into(), 11),
     }
 }
 

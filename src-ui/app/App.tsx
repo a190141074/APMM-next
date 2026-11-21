@@ -1,18 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
-  LayoutDashboard,
-  Users,
-  CreditCard,
-  Ghost,
-  Gem,
-  Map,
-  MousePointer2,
-  FolderClock,
-  Blocks,
-  Store,
-  Puzzle,
   ListTodo,
-  Settings,
   Search,
   PanelLeftClose,
   PanelLeftOpen,
@@ -24,7 +12,6 @@ import {
   Download,
   Upload,
   Info,
-  FlaskConical,
 } from "lucide-react";
 import {
   useWorkspace,
@@ -33,6 +20,20 @@ import {
   useNativeWindow,
 } from "../hooks/useApp";
 import { labels, type Route, type SearchMode } from "../core/domain/resources";
+import {
+  isExtensionRoute,
+  type ExtensionRoute,
+} from "../core/domain/extensionSurfaces";
+import { useExtensionSurfaces } from "../hooks/useExtensionSurfaces";
+import {
+  ExtensionPageView,
+} from "../modules/extensions/ExtensionPageView";
+import { SidebarNavigation, navigationGroups } from "./SidebarNavigation";
+import { CosmeticsPage } from "../modules/cosmetics/CosmeticsPage";
+import { CosmeticDragLayer } from "../modules/cosmetics/CosmeticDragLayer";
+import { boardForResource, type CosmeticBoardKey } from "../core/domain/cosmeticBoards";
+import { useCosmeticShortcuts } from "../hooks/useCosmeticShortcuts";
+import { useCosmeticShortcutDrag } from "../hooks/useCosmeticShortcutDrag";
 import { Loading, Badge } from "../shared/Ui";
 import { ResourceSearch } from "../modules/ResourceSearch";
 import { DirectorySyncIndicator } from "../modules/DirectorySyncIndicator";
@@ -55,69 +56,67 @@ import {
   useMigrationStatus,
 } from "../modules/LegacyMigrationNotice";
 import { useAppearance } from "../hooks/useAppearance";
-import { DebugPage } from "../modules/DebugPage";
 import { usePageNavigation } from "../hooks/usePageNavigation";
 import { usePageReveal } from "../hooks/usePageReveal";
 import { useResourceDrop } from "../hooks/useResourceDrop";
 import { DropImportDialog } from "../modules/DropImportDialog";
 import { PreviewDownloadPrompt } from "../modules/PreviewDownloadPrompt";
-const groups = [
-  {
-    title: "工作区",
-    items: [
-      ["overview", LayoutDashboard],
-      ["presets", ListTodo],
-      ["debug", FlaskConical],
-    ],
-  },
-  {
-    title: "资源库",
-    items: [
-      ["heroes", Users],
-      ["cards", CreditCard],
-      ["monsters", Ghost],
-      ["chips", Gem],
-      ["lands", Map],
-      ["cursors", MousePointer2],
-      ["temporary", FolderClock],
-    ],
-  },
-  {
-    title: "插件库",
-    items: [
-      ["apx", Blocks],
-      ["workshop", Store],
-      ["author", Upload],
-      ["auxiliary", Puzzle],
-    ],
-  },
-  {
-    title: "应用",
-    items: [["settings", Settings]],
-  },
-] as const;
+import { DebugPage } from "../modules/DebugPage";
+type AppRoute = Route | ExtensionRoute;
 export function App() {
   const workspace = useWorkspace();
   const migrationStatus = useMigrationStatus(workspace.data?.revision ?? 0);
   const tasks = useTasks();
   const { api, act, notice, setNotice } = useActions();
   const nativeWindow = useNativeWindow();
-  const { route, target, setRoute, pageRef } = usePageNavigation(
-    groups.flatMap((g) => g.items.map(([key]) => key)),
+  const surfaces = useExtensionSurfaces();
+  const routeOrder = useMemo<AppRoute[]>(
+    () => [
+      ...navigationGroups.flatMap((g) => g.items.map(([key]) => key)),
+      "chips", "lands", "cursors", "dice", "items", "maps",
+      ...surfaces.sidebar.map((page) => page.key),
+    ],
+    [surfaces.sidebar],
+  );
+  const { route, target, setRoute, pageRef } = usePageNavigation<AppRoute>(
+    routeOrder,
+    "overview",
   );
   usePageReveal(pageRef, route);
   const [collapsed, setCollapsed] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<string>();
   const [resourceResetToken, setResourceResetToken] = useState(0);
+  const [cosmeticBoard, setCosmeticBoard] = useState<CosmeticBoardKey>();
+  const cosmeticShortcuts = useCosmeticShortcuts();
   const authorMode = workspace.data?.settings.authorMode || false;
+  const activeExtension = isExtensionRoute(route)
+    ? surfaces.sidebar.find((page) => page.key === route)
+    : undefined;
+  useEffect(() => {
+    if (
+      isExtensionRoute(target) &&
+      !surfaces.sidebar.some((page) => page.key === target)
+    )
+      setRoute("auxiliary");
+  }, [target, surfaces.sidebar, setRoute]);
+  useEffect(() => {
+    if (target !== "debug") return;
+    const preview = surfaces.sidebar.find(
+      (page) => page.renderer === "ui-preview",
+    );
+    if (preview) setRoute(preview.key);
+  }, [target, surfaces.sidebar, setRoute]);
   useEffect(() => {
     if (!authorMode && target === "author") setRoute("workshop");
   }, [authorMode, target]);
   const [tasksOpen, setTasksOpen] = useState(false);
-  const [searches, setSearches] = useState<Partial<Record<Route, string>>>({});
-  const search = searches[route] || "";
+  const [searches, setSearches] = useState<Record<string, string>>({});
+  const searchKey = route === "cosmetics"
+    ? `cosmetics:${cosmeticBoard || "all"}`
+    : route;
+  const search = searches[searchKey] || "";
   const setSearch = (value: string) =>
-    setSearches((previous) => ({ ...previous, [route]: value }));
+    setSearches((previous) => ({ ...previous, [searchKey]: value }));
   const { availableVersion, dismissUpdate } = useStartup(
     workspace.data,
     setNotice,
@@ -168,19 +167,32 @@ export function App() {
     onPackages: openDroppedPackages,
     notice: setNotice,
   });
+  const cosmeticDrag = useCosmeticShortcutDrag({
+    onDrop: cosmeticShortcuts.pin,
+    blocked: !!pkg || !!unknownDrop || dropBusy || !!dropFeedback,
+    resetKey: `${target}:${cosmeticBoard || "all"}`,
+  });
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 6500);
     return () => clearTimeout(t);
   }, [notice, setNotice]);
   const running = tasks.data?.filter(activeTask).length || 0;
-  const navigate = (next: Route, nextSettingsCategory?: string) => {
+  const navigate = (next: AppRoute, nextSettingsCategory?: string) => {
+    if (next === "cosmetics") setCosmeticBoard(undefined);
     setFocusKey(undefined);
     setSettingsCategory(next === "settings" ? nextSettingsCategory : undefined);
     if (next === target && next !== "overview") {
       setResourceResetToken((value) => value + 1);
     }
     setRoute(next);
+  };
+  const openCosmeticBoard = (next?: CosmeticBoardKey) => {
+    setFocusKey(undefined);
+    setCosmeticBoard(next);
+    if (target === "cosmetics" && next === cosmeticBoard)
+      setResourceResetToken((value) => value + 1);
+    setRoute("cosmetics");
   };
   return (
     <div
@@ -208,27 +220,20 @@ export function App() {
             </div>
           )}
         </div>
-        <nav>
-          {groups.map((g) => (
-            <section key={g.title}>
-              <div className="nav-label">{collapsed ? "·" : g.title}</div>
-              {g.items
-                .filter(([key]) => key !== "author" || authorMode)
-                .map(([key, Icon]) => (
-                  <button
-                    key={key}
-                    title={labels[key]}
-                    className={`nav-item ${target === key ? "active" : ""}`}
-                    aria-current={target === key ? "page" : undefined}
-                    onClick={() => navigate(key)}
-                  >
-                    <Icon size={18} />
-                    {!collapsed && <span>{labels[key]}</span>}
-                  </button>
-                ))}
-            </section>
-          ))}
-        </nav>
+        <SidebarNavigation
+          target={target}
+          collapsed={collapsed}
+          authorMode={authorMode}
+          extensions={surfaces.sidebar}
+          onNavigate={navigate}
+          shortcuts={cosmeticShortcuts.shortcuts}
+          selectedBoard={cosmeticBoard}
+          drag={cosmeticDrag.drag}
+          onCosmeticSelect={openCosmeticBoard}
+          onShortcutRemove={cosmeticShortcuts.remove}
+          onDragStart={cosmeticDrag.start}
+          consumeClick={cosmeticDrag.consumeClick}
+        />
         <div className="sidebar-bottom">
           <button
             className="icon-button"
@@ -309,7 +314,12 @@ export function App() {
         </div>
         <header className="workspace-header">
           <div className="breadcrumb">
-            工作区 <span>/</span> <strong>{labels[route]}</strong>
+            工作区 <span>/</span>{" "}
+            <strong>
+              {isExtensionRoute(route)
+                ? activeExtension?.title || "插件页面"
+                : labels[route]}
+            </strong>
           </div>
           <DirectorySyncIndicator />
           <ResourceSearch
@@ -322,7 +332,14 @@ export function App() {
             }}
             rows={workspace.data?.resources || []}
             onSelect={(r) => {
-              setRoute(r.category as Route);
+              const board = boardForResource(r);
+              const destination = board ? `cosmetics:${board.key}` : r.category;
+              // 明确选中的搜索结果接续当前查询，避免目的板块的旧查询遮挡所选资源。
+              setSearches((previous) => ({ ...previous, [destination]: search }));
+              if (board) {
+                setCosmeticBoard(board.key);
+                setRoute("cosmetics");
+              } else setRoute(r.category as Route);
               setFocusKey(r.key);
             }}
           />
@@ -405,7 +422,16 @@ export function App() {
                     snapshot={workspace.data}
                     initialCategory={settingsCategory}
                     onPresets={() => navigate("presets")}
+                    extensionSettings={surfaces.settings}
                   />
+                ) : isExtensionRoute(route) ? (
+                  activeExtension ? (
+                    <ExtensionPageView
+                      key={activeExtension.instance}
+                      surface={activeExtension}
+                      onOpenMarket={() => navigate("auxiliary")}
+                    />
+                  ) : null
                 ) : route === "debug" ? (
                   <DebugPage onOpenMarket={() => navigate("auxiliary")} />
                 ) : route === "apx" ? (
@@ -421,7 +447,23 @@ export function App() {
                 ) : route === "author" ? (
                   <AuthorPage />
                 ) : route === "auxiliary" ? (
-                  <PluginMarketPage onOpenPreview={() => navigate("debug")} />
+                  <PluginMarketPage />
+                ) : route === "cosmetics" ? (
+                  <CosmeticsPage
+                    board={cosmeticBoard}
+                    onBoardChange={openCosmeticBoard}
+                    resources={workspace.data.resources}
+                    search={search}
+                    searchMode={searchMode}
+                    onSearchClear={() => setSearch("")}
+                    focusKey={focusKey}
+                    onFocusClear={() => setFocusKey(undefined)}
+                    resetToken={resourceResetToken}
+                    shortcuts={cosmeticShortcuts.shortcuts}
+                    onPin={cosmeticShortcuts.pin}
+                    onDragStart={cosmeticDrag.start}
+                    consumeClick={cosmeticDrag.consumeClick}
+                  />
                 ) : (
                   <ResourcePage
                     key={route}
@@ -518,6 +560,7 @@ export function App() {
           <X size={14} />
         </button>
       )}
+      <CosmeticDragLayer drag={cosmeticDrag.drag} />
     </div>
   );
 }

@@ -60,6 +60,26 @@ PowerShell 下 `pnpm.cmd` 经 cmd 转发时可能改变带 `|` 的正则参数�
 
 收到明确的 Codex 预览或批注要求时，先核对端口占用者、启动参数和返回页面，再复用正确实例。找不到对应实例就从应用根以隐藏进程启动 Vite，将日志重定向到 B 盘任务目录。端口被占用时用 `pnpm.cmd dev --port <空闲端口>`，并给验收传同一 `APMM_UI_URL`。用内置浏览器打开回环地址，查看可见页面、目标页面和数据加载状态。确认后保留页面与服务。HTTP 成功或面板排队只可报告这一步。浏览器证据范围见上文。
 
+### APMM 与 NapCat 快速启动
+
+两项目已安装依赖时直接启动 Vite，不先执行 `pnpm install`。启动前只查询 1420 端口监听者及其命令行：复用属于目标仓库的进程；若已由 APMM 占用，NapCat 使用 1421。APMM 默认地址为 `http://127.0.0.1:1420/`，NapCat 可用 `http://127.0.0.1:1421/`。
+
+```powershell
+# APMM：D:\MOD\APMM-next\APMM-next-desktop
+pnpm.cmd dev
+
+# NapCat：D:\MOD\APMM-next\NapCatQQ-Desktop-main
+pnpm.cmd run dev -- --host 127.0.0.1 --port 1421
+```
+
+若 NapCat 的 pnpm 启动因 `ERR_PNPM_IGNORED_BUILDS` 退出，直接用仓库现有 Vite，不重新安装依赖：`node node_modules/vite/bin/vite.js --config src-ui/vite.config.ts --host 127.0.0.1 --port 1421`。APMM 换端口时先运行 `node tools/check-layout.mjs`，再从应用根运行 `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port <空闲端口>`。新实例的 stdout/stderr 写入 `B:\APMM-next-work\<本轮任务>\`，并以隐藏进程启动。
+
+启动后核对端口 PID 的可执行路径和命令行，并请求根页面；APMM 还应确认 `/__workspace` 返回工作区数据，NapCat 根页面使用演示数据。将核实后的回环 URL 在 Codex 内置浏览器打开并保留页面和服务供批注。桌面专属交互在浏览器预览中使用隔离的前端模拟状态，并明确标注为预览操作；模拟调用不得进入桌面 IPC、改写用户文件或伪称已完成真实安装。原生行为仍须单独做桌面验收。
+
+先确认预览数据入口存在 `library.json` 和 `vault/`。本机 `B:\APMM-next-work\dev-data` 若只有 Vault，可在启动 APMM 前设置 `APMM_PREVIEW_DATA_DIR='D:\MOD\APMM-next\APMM-next\data'`，只读已安装应用的资源库；不得为了预览改写该数据目录。新机器按真实安装或隔离夹具位置选择入口，根页面成功不能代替 `/__workspace` 成功。
+
+预设、作者草稿与包导入导出可在浏览器中模拟，模拟文件选择器提供当前库图片和明确的示例包，刷新页面后清空业务状态。定向验收使用 `node tools/verify-browser-comments-ui.mjs`；发行副本的真实任务与作者/包协议使用 `node tools/verify-browser-comments-native.mjs`，需要本轮构建报告和独立桌面启动器。浏览器版本与补丁安装状态的示例不作为原生安装证据。
+
 原生验收默认使用独立 Windows desktop；运行前读对应脚本，显式设置它要求的 `APMM_BACKGROUND_LAUNCHER`、`APMM_TEST_PYTHON` 与隔离目录。缺少配置不回退为可见测试窗口。只有用户明确要求展示的应用/预览才保持可见。
 
 `TEMP/TMP` 指向 B 盘只约束继承它们的进程，不代表 Codex 内置浏览器缓存、聊天日志或 Windows 分页文件也已迁走。用户报告 C 盘突然吃满时，先只读核对余量、近期创建/修改的大文件、进程内存、pagefile 当前/峰值和 Codex 错误日志；不能把内存耗尽产生的系统占用归因于源码文件，也不能未经授权删除缓存或改变分页设置。

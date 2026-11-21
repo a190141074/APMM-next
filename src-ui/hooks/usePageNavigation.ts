@@ -1,11 +1,13 @@
 // 参考 NapCatQQ-Desktop 的 WAAPI 页面过渡：短退场后换页，反向切换接续当前帧。
 // 本实现按 APMM 路由和低位移节奏重写；请求序号阻止旧动画提交过期页面。
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Route } from "../core/domain/resources";
 import { useAppearance } from "./useAppearance";
-export function usePageNavigation(order: readonly Route[]) {
-  const [route, display] = useState<Route>("overview"),
-    [target, setRoute] = useState<Route>("overview");
+export function usePageNavigation<T extends string>(
+  order: readonly T[],
+  initial: T,
+) {
+  const [route, display] = useState<T>(initial),
+    [target, setRoute] = useState<T>(initial);
   const pageRef = useRef<HTMLElement>(null),
     animation = useRef<Animation | null>(null);
   const shown = useRef(route),

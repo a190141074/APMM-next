@@ -94,6 +94,20 @@ pub(crate) fn author_new(work_id: Option<String>) -> Result<AuthorDraft, String>
     Ok(draft)
 }
 
+/// 在作者记录锁内删除指定草稿记录，保留投稿回执和共享资源块。
+#[tauri::command]
+pub(crate) fn author_delete_draft(id: String) -> Result<(), String> {
+    checked_id(&id)?;
+    let _guard = lock()?;
+    let mut state = load()?;
+    let remaining = state.drafts.len();
+    state.drafts.retain(|draft| draft.id != id);
+    if state.drafts.len() == remaining {
+        return Err("草稿不存在".into());
+    }
+    save(&state)
+}
+
 /// 只接受元数据、已存在文件的分类及保留清单；文件摘要和路径不能由界面改写。
 #[tauri::command]
 pub(crate) fn author_save(draft: AuthorDraft) -> Result<AuthorDraft, String> {

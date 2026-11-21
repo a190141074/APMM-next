@@ -4,7 +4,7 @@
 
 | 类别 | 唯一正文 |
 | --- | --- |
-| 用户入口 | [项目说明](../README.md)、[安装与更新](UPDATING.md)、[迁移与恢复](MIGRATION.md)、[游戏界面预览](UI-PREVIEW.md) |
+| 用户入口 | [项目说明](../README.md)、[安装与更新](UPDATING.md)、[迁移与恢复](MIGRATION.md)、[资源分类与装扮](RESOURCE-CATALOG.md)、[游戏界面预览](UI-PREVIEW.md) |
 | 开发与验证 | [开发指南](CONTRIBUTING.md)、[架构与不变量](ARCHITECTURE.md)、[源码导航](FILE-MAP.md) |
 | 发布与来源 | [发行规范](RELEASING.md)、[参考项目](REFERENCE-PROJECTS.md)、[更新记录](../CHANGELOG.md) |
 | 许可与归属 | [项目许可](../LICENSE.txt)、[归属说明](legal/NOTICE.md)、[第三方声明](legal/THIRD_PARTY_NOTICES.md) |

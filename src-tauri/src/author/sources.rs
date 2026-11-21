@@ -161,9 +161,11 @@ pub(crate) async fn author_add_source(
 pub(crate) async fn author_add_library(
     id: String,
     paths: Vec<String>,
+    selection: Option<Vec<AuthorLibrarySelection>>,
     state: tauri::State<'_, AppState>,
 ) -> Result<AuthorDraft, String> {
-    if paths.is_empty() || paths.len() > 512 {
+    let count = selection.as_ref().map_or(paths.len(), Vec::len);
+    if count == 0 || count > 512 {
         return Err("请选择 1 至 512 个资源".into());
     }
     checked_id(&id)?;
@@ -173,46 +175,76 @@ pub(crate) async fn author_add_library(
         let lib = load_library();
         let mut files = Vec::new();
         let mut total = 0u64;
-        for path in paths {
-            let mut found = None;
-            for hero in lib.heroes.values().chain(lib.monsters.values()) {
-                for section in hero.sections.values() {
-                    for (canonical, resource) in &section.resources {
-                        for entry in &resource.files {
-                            let stored = vault_path(&vault_dir(), entry);
-                            if stored == Path::new(&path) {
-                                total = total
-                                    .checked_add(
-                                        fs::metadata(&stored).map_err(|_| "库资源读取失败")?.len(),
-                                    )
-                                    .ok_or("资源大小溢出")?;
-                                if total > MAX_BYTES {
-                                    return Err("所选资源超过 256 MiB".into());
-                                }
-                                let bytes = fs::read(stored).map_err(|_| "库资源读取失败")?;
-                                if sha256_bytes(&bytes) != entry.hash {
-                                    return Err("资源已变化，请刷新资源库".into());
-                                }
-                                found = Some(file(
-                                    entry.source_name.clone(),
-                                    if parse_filename(&format!("{canonical}.png")).is_some() {
-                                        canonical.clone()
-                                    } else {
-                                        String::new()
-                                    },
-                                    &bytes,
-                                )?);
-                            }
-                        }
-                    }
-                }
+        let selected = selection
+            .map(|items| {
+                items
+                    .into_iter()
+                    .map(|item| (item.path, Some(item.canonical)))
+                    .collect()
+            })
+            .unwrap_or_else(|| {
+                paths
+                    .into_iter()
+                    .map(|path| (path, None))
+                    .collect::<Vec<_>>()
+            });
+        let vault = vault_dir();
+        for (path, requested) in selected {
+            let (canonical, entry) =
+                library_file(&lib, &vault, Path::new(&path), requested.as_deref())?;
+            total = total
+                .checked_add(fs::metadata(&path).map_err(|_| "库资源读取失败")?.len())
+                .ok_or("资源大小溢出")?;
+            if total > MAX_BYTES {
+                return Err("所选资源超过 256 MiB".into());
             }
-            files.push(found.ok_or("所选文件已不在资源库中")?);
+            let bytes = fs::read(&path).map_err(|_| "库资源读取失败")?;
+            if sha256_bytes(&bytes) != entry.hash {
+                return Err("资源已变化，请刷新资源库".into());
+            }
+            files.push(file(
+                entry.source_name.clone(),
+                if parse_filename(&format!("{canonical}.png")).is_some() {
+                    canonical.to_string()
+                } else {
+                    String::new()
+                },
+                &bytes,
+            )?);
         }
         attach(&id, files, false)
     })
     .await
     .map_err(|_| "库资源读取中断")?
+}
+
+/// 先按路径和可选槽位解析库引用，再读取内容；旧路径调用遇到跨槽位歧义时明确拒绝。
+pub(super) fn library_file<'a>(
+    lib: &'a Library,
+    vault: &Path,
+    path: &Path,
+    requested: Option<&str>,
+) -> Result<(&'a str, &'a FileEntry), String> {
+    let mut found: Option<(&str, &FileEntry)> = None;
+    for hero in lib.heroes.values().chain(lib.monsters.values()) {
+        for section in hero.sections.values() {
+            for (canonical, resource) in &section.resources {
+                if requested.is_some_and(|value| value != canonical) {
+                    continue;
+                }
+                for entry in &resource.files {
+                    if vault_path(vault, entry) != path {
+                        continue;
+                    }
+                    if found.is_some_and(|(previous, _)| previous != canonical) {
+                        return Err("所选文件被多个槽位引用，请刷新并从资源树明确选择槽位".into());
+                    }
+                    found = Some((canonical.as_str(), entry));
+                }
+            }
+        }
+    }
+    found.ok_or_else(|| "所选文件及槽位已不在资源库中".into())
 }
 
 #[tauri::command]

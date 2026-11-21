@@ -1,0 +1,20 @@
+{
+  "schema": "apmm.catalog-evidence-migration",
+  "version": 1,
+  "gameVersion": "3.3.0",
+  "sourceStatus": "candidate",
+  "sourceCatalogValidation": "recorded-not-rehashed",
+  "originalIdentitySha256": "c0eaf2f7e01e8a8e9780bf100d4f6f144acfd1ab22d3ab4df1c97082f18bb652",
+  "migratedIdentitySha256": "e011c5aca275ce8bd9ff36593e7eb1262cfb0038230d46fc3f6794a1797c2370",
+  "files": {
+    "tables.json": {
+      "sha256": "aa4669d17d12d44bf6fb71d4c1b0e68e0e823e9535a1e70409e937b6b395c5b6",
+      "bytes": 6577770
+    },
+    "resource-evidence.json": {
+      "sha256": "3bbb9c0b3f4da00114d922e6cd938e44b01685d4b1e691a252ca784eb69280f3",
+      "bytes": 1173074
+    }
+  },
+  "policy": "只保留原表和具名纹理目录证据，不复制图片、程序或用户数据。"
+}

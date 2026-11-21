@@ -54,6 +54,15 @@ pub(crate) struct AuthorFile {
     pub bytes: u64,
 }
 
+/// 作者库选择携带存储路径与明确槽位，避免共享 Vault 文件在跨槽位引用时被重新猜测归属。
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
+pub(crate) struct AuthorLibrarySelection {
+    pub path: String,
+    pub canonical: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src-ui/core/ipc/generated/")]

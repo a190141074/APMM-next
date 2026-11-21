@@ -1070,3 +1070,367 @@ fn plugin_status_reports_installed_and_pending_files() {
     assert!(status.installed_files <= status.total_files);
     assert!(status.warning.is_none() || status.version_match == Some(false));
 }
+
+#[test]
+fn plugin_status_uses_addressables_info_presence_and_recovers_installed_version() {
+    use sha2::Digest;
+
+    let root = test_dir("plugin-installed-version");
+    let data_dir = root.join("app-data");
+    let locallow = root.join("locallow");
+    let game_root = root.join("game");
+    let game_data = game_root.join("AstralParty_CN_Data");
+    fs::create_dir_all(&data_dir).unwrap();
+    fs::create_dir_all(&locallow.join("com.unity.addressables")).unwrap();
+    fs::create_dir_all(game_data.join("com.unity.addressables")).unwrap();
+    fs::create_dir_all(&game_root).unwrap();
+
+    let original_data_dir = std::env::var_os("ASTRAL_DEV_DATA_DIR");
+    std::env::set_var("ASTRAL_DEV_DATA_DIR", &data_dir);
+    let mut library = Library::default();
+    library.settings.plugin_directories.insert(
+        "CN_STEAM".into(),
+        crate::apx_directories::PluginDirectories {
+            locallow: Some(locallow.to_string_lossy().into_owned()),
+            data: Some(game_data.to_string_lossy().into_owned()),
+            root: Some(game_root.to_string_lossy().into_owned()),
+        },
+    );
+    save_library(&library).unwrap();
+
+    let make_entry = |relative_path: &str, target_type: &str, target_path: &str, content: &[u8]| {
+        PluginFileEntry {
+            relative_path: relative_path.into(),
+            target_type: target_type.into(),
+            target_path: target_path.into(),
+            sha256: format!("{:x}", sha2::Sha256::digest(content)),
+            size: content.len() as u64,
+            description: relative_path.into(),
+        }
+    };
+    let info_paths = [
+        "com.unity.addressables/AssetBundles/57a198703b66364d5420d39c0d251747/74ec34421f662150b01741f232d7497c/__info",
+        "com.unity.addressables/AssetBundles/be8a6f7fa87357b26096b5a0ada25e0b/20015cbffae16dbc93e8c960492cf4a6/__info",
+    ];
+    let data_paths = [
+        "com.unity.addressables/AssetBundles/57a198703b66364d5420d39c0d251747/74ec34421f662150b01741f232d7497c/__data",
+        "com.unity.addressables/AssetBundles/be8a6f7fa87357b26096b5a0ada25e0b/20015cbffae16dbc93e8c960492cf4a6/__data",
+    ];
+    let old_info = [
+        b"old timestamp metadata 1".as_slice(),
+        b"old timestamp metadata 2".as_slice(),
+    ];
+    let new_info = [
+        b"new timestamp metadata 1".as_slice(),
+        b"new timestamp metadata 2".as_slice(),
+    ];
+    let old_data = [
+        b"installed bundle data one".as_slice(),
+        b"installed bundle data two".as_slice(),
+    ];
+    let new_data = [
+        b"new bundle data one".as_slice(),
+        b"new bundle data two".as_slice(),
+    ];
+    let arbitrary_info = "com.unity.addressables/AssetBundles/not-a-guid/not-a-catalog/__info";
+    let old_files = vec![
+        make_entry(info_paths[0], "locallow", info_paths[0], old_info[0]),
+        make_entry(data_paths[0], "locallow", data_paths[0], old_data[0]),
+        make_entry(info_paths[1], "locallow", info_paths[1], old_info[1]),
+        make_entry(data_paths[1], "locallow", data_paths[1], old_data[1]),
+        make_entry(
+            arbitrary_info,
+            "locallow",
+            arbitrary_info,
+            b"old generic metadata",
+        ),
+        make_entry(
+            "dependence/APXLive2DBridge.dll",
+            "game_root",
+            "Plugins/x86_64/APXLive2DBridge.dll",
+            b"old bridge binary",
+        ),
+        make_entry(
+            "runtime_dependencies.json",
+            "locallow",
+            "runtime_dependencies.json",
+            b"old dependency metadata",
+        ),
+    ];
+    let current_files = vec![
+        make_entry(info_paths[0], "locallow", info_paths[0], new_info[0]),
+        make_entry(data_paths[0], "locallow", data_paths[0], new_data[0]),
+        make_entry(info_paths[1], "locallow", info_paths[1], new_info[1]),
+        make_entry(data_paths[1], "locallow", data_paths[1], new_data[1]),
+        make_entry(
+            arbitrary_info,
+            "locallow",
+            arbitrary_info,
+            b"new generic metadata",
+        ),
+        make_entry(
+            "dependence/APXLive2DBridge.dll",
+            "game_root",
+            "Plugins/x86_64/APXLive2DBridge.dll",
+            b"new bridge binary",
+        ),
+        make_entry(
+            "runtime_dependencies.json",
+            "locallow",
+            "runtime_dependencies.json",
+            b"new dependency metadata",
+        ),
+    ];
+    let old_manifest = PluginManifest {
+        format_version: "2.0".into(),
+        platform: "CN_STEAM".into(),
+        version: "1.0.0".into(),
+        files: old_files.clone(),
+        ..PluginManifest::default()
+    };
+    let current_manifest = PluginManifest {
+        format_version: "2.0".into(),
+        platform: "CN_STEAM".into(),
+        version: "2.0.0".into(),
+        game_version: "3.3.0".into(),
+        generated_at: "2026-11-18T16:40:20+08:00".into(),
+        files: current_files,
+        ..PluginManifest::default()
+    };
+
+    for entry in &old_files {
+        if is_optional_plugin_metadata(entry) {
+            continue;
+        }
+        let cached = apx_cache_file_path("CN_STEAM", "1.0.0", "files", entry).unwrap();
+        fs::create_dir_all(cached.parent().unwrap()).unwrap();
+        let content = if entry.relative_path == info_paths[0] {
+            old_info[0]
+        } else if entry.relative_path == info_paths[1] {
+            old_info[1]
+        } else if entry.relative_path == data_paths[0] {
+            old_data[0]
+        } else if entry.relative_path == data_paths[1] {
+            old_data[1]
+        } else if entry.relative_path == arbitrary_info {
+            b"old generic metadata".as_slice()
+        } else {
+            b"old bridge binary".as_slice()
+        };
+        fs::write(cached, content).unwrap();
+    }
+    let old_manifest_path = apx_cache_manifest_path("CN_STEAM", "1.0.0");
+    fs::create_dir_all(old_manifest_path.parent().unwrap()).unwrap();
+    fs::write(
+        &old_manifest_path,
+        serde_json::to_vec(&old_manifest).unwrap(),
+    )
+    .unwrap();
+    let current_manifest_path = plugin_manifest_cache_path("CN_STEAM");
+    fs::create_dir_all(current_manifest_path.parent().unwrap()).unwrap();
+    fs::write(
+        &current_manifest_path,
+        serde_json::to_vec(&current_manifest).unwrap(),
+    )
+    .unwrap();
+
+    for entry in &old_files {
+        if is_optional_plugin_metadata(entry) {
+            continue;
+        }
+        let target = plugin_target("CN_STEAM", entry).unwrap().0;
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let content = if entry.relative_path == info_paths[0] {
+            old_info[0]
+        } else if entry.relative_path == info_paths[1] {
+            old_info[1]
+        } else if entry.relative_path == data_paths[0] {
+            old_data[0]
+        } else if entry.relative_path == data_paths[1] {
+            old_data[1]
+        } else if entry.relative_path == arbitrary_info {
+            b"old generic metadata".as_slice()
+        } else {
+            b"old bridge binary".as_slice()
+        };
+        fs::write(target, content).unwrap();
+    }
+
+    let status = plugin_status_inner("CN_STEAM");
+    assert_eq!(status.remote_version.as_deref(), Some("2.0.0"));
+    assert_eq!(status.local_plugin_version.as_deref(), Some("1.0.0"));
+    assert_eq!(
+        status.files.len(),
+        6,
+        "runtime_dependencies.json remains excluded"
+    );
+    assert_eq!(
+        status.installed_files, 2,
+        "only the two dynamic __info files match by presence under v2"
+    );
+    for path in info_paths {
+        assert!(
+            status
+                .files
+                .iter()
+                .find(|file| file.relative_path == path)
+                .unwrap()
+                .installed
+        );
+    }
+    for path in data_paths {
+        let file = status
+            .files
+            .iter()
+            .find(|file| file.relative_path == path)
+            .unwrap();
+        assert!(
+            !file.installed,
+            "__data must retain strict size and SHA-256 checks"
+        );
+        assert!(file.validation_error.is_some());
+    }
+    let generic = status
+        .files
+        .iter()
+        .find(|file| file.relative_path == arbitrary_info)
+        .unwrap();
+    assert!(!generic.installed, "other __info entries remain strict");
+    assert!(generic.validation_error.is_some());
+
+    // 同一补丁的缓存元数据随游戏启动改变时，保留已安装版本和严格校验通过的数据文件。
+    fs::write(
+        &current_manifest_path,
+        serde_json::to_vec(&old_manifest).unwrap(),
+    )
+    .unwrap();
+    for path in info_paths {
+        let entry = old_files
+            .iter()
+            .find(|entry| entry.relative_path == path)
+            .unwrap();
+        let target = plugin_target("CN_STEAM", entry).unwrap().0;
+        fs::write(
+            target,
+            b"game updated metadata after launch with a new length",
+        )
+        .unwrap();
+    }
+    let unchanged_version = plugin_status_inner("CN_STEAM");
+    assert_eq!(
+        unchanged_version.local_plugin_version.as_deref(),
+        Some("1.0.0")
+    );
+    assert_eq!(
+        unchanged_version.installed_files,
+        unchanged_version.total_files
+    );
+    assert!(unchanged_version
+        .files
+        .iter()
+        .all(|file| file.validation_error.is_none()));
+    assert!(
+        unchanged_version
+            .files
+            .iter()
+            .filter(|file| info_paths.contains(&file.relative_path.as_str()))
+            .all(|file| file.target_type == "data"),
+        "迁回 Data 的文件状态保留实际落点标签"
+    );
+
+    // 仅放宽实际落点中的元数据内容，文件缺失仍不能算完整安装。
+    let info_entry = &old_files[0];
+    let info_target = plugin_target("CN_STEAM", info_entry).unwrap().0;
+    let moved_info = info_target.with_extension("test-backup");
+    fs::rename(&info_target, &moved_info).unwrap();
+    let missing_info = plugin_status_inner("CN_STEAM");
+    assert_eq!(missing_info.local_plugin_version, None);
+    assert_eq!(missing_info.installed_files + 1, missing_info.total_files);
+    fs::rename(moved_info, info_target).unwrap();
+
+    // 相同有效载荷的新版本只能通过成功安装收据区分，不能被当前远端清单覆盖。
+    let receipt_path = plugin_cache_dir("CN_STEAM").join("installed-receipt.json");
+    let targets = old_files
+        .iter()
+        .filter(|entry| !is_optional_plugin_metadata(entry))
+        .map(|entry| plugin_target("CN_STEAM", entry).unwrap().0)
+        .collect::<Vec<_>>();
+    crate::portable_update::write_json(
+        &receipt_path,
+        &serde_json::json!({
+            "manifest": old_manifest,
+            "targets": targets,
+        }),
+    )
+    .unwrap();
+    let mut same_payload_remote = old_manifest.clone();
+    same_payload_remote.version = "2.0.0".into();
+    same_payload_remote.generated_at = "2026-11-21T22:00:00+08:00".into();
+    fs::write(
+        &current_manifest_path,
+        serde_json::to_vec(&same_payload_remote).unwrap(),
+    )
+    .unwrap();
+    let same_payload_update = plugin_status_inner("CN_STEAM");
+    assert_eq!(same_payload_update.remote_version.as_deref(), Some("2.0.0"));
+    assert_eq!(
+        same_payload_update.local_plugin_version.as_deref(),
+        Some("1.0.0")
+    );
+    assert_eq!(
+        same_payload_update.installed_files,
+        same_payload_update.total_files
+    );
+
+    // 收据不能让缺失的有效载荷继续算作已安装。
+    let data_target = plugin_target("CN_STEAM", &old_files[1]).unwrap().0;
+    let moved_data = data_target.with_extension("test-backup");
+    fs::rename(&data_target, &moved_data).unwrap();
+    assert_eq!(plugin_status_inner("CN_STEAM").local_plugin_version, None);
+    let old_receipt = fs::read(&receipt_path).unwrap();
+    assert!(save_plugin_install_receipt("CN_STEAM", Some(&same_payload_remote)).is_err());
+    assert_eq!(
+        fs::read(&receipt_path).unwrap(),
+        old_receipt,
+        "失败不能推进安装收据"
+    );
+    fs::rename(moved_data, data_target).unwrap();
+    save_plugin_install_receipt("CN_STEAM", Some(&same_payload_remote)).unwrap();
+    assert_eq!(
+        plugin_status_inner("CN_STEAM")
+            .local_plugin_version
+            .as_deref(),
+        Some("2.0.0")
+    );
+
+    // 同内容的另一份游戏安装不能继承旧落点的收据版本。
+    let mut wrong_targets = targets;
+    wrong_targets[0] = root.join("other-installation").join("__info");
+    crate::portable_update::write_json(
+        &receipt_path,
+        &serde_json::json!({
+            "manifest": old_manifest,
+            "targets": wrong_targets,
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        plugin_status_inner("CN_STEAM")
+            .local_plugin_version
+            .as_deref(),
+        Some("2.0.0")
+    );
+
+    // 下载缓存用于安装和导出，仍必须通过原清单大小与 SHA-256 检查。
+    assert!(cache_manifest_is_complete("CN_STEAM", &old_manifest).0);
+    let cached_info = apx_cache_file_path("CN_STEAM", "1.0.0", "files", info_entry).unwrap();
+    fs::write(cached_info, b"changed downloaded metadata").unwrap();
+    assert!(!cache_manifest_is_complete("CN_STEAM", &old_manifest).0);
+
+    if let Some(value) = original_data_dir {
+        std::env::set_var("ASTRAL_DEV_DATA_DIR", value);
+    } else {
+        std::env::remove_var("ASTRAL_DEV_DATA_DIR");
+    }
+    let _ = crate::staging::remove(root);
+}

@@ -5,14 +5,21 @@ import { useEffect, useMemo, useState } from "react";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import type { PresetItem } from "../core/ipc/generated/PresetItem";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
-import { useActions } from "../hooks/useApp";
+import { useActions, useTasks } from "../hooks/useApp";
 import { usePresetDetail, usePresetService } from "../hooks/useManagement";
 import { AssetImage, Modal } from "../shared/Ui";
 import { ThemedSelect } from "../shared/ThemedSelect";
 import { slotOfResource } from "../core/domain/resources";
+import { appService } from "../core/services/app";
+import {
+  createdPresetId,
+  pendingPresetTasks,
+} from "../core/services/management";
 
 export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
-  const { act, busy, notice } = useActions();
+  const { act, busy, notice, setNotice } = useActions();
+  const tasks = useTasks();
+  const [pendingCreate, setPendingCreate] = useState<string[]>([]);
   const service = usePresetService();
   const [id, setId] = useState("");
   const detail = usePresetDetail(id);
@@ -27,6 +34,23 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
     [snapshot.resources],
   );
   const preset = detail.data?.preset;
+  useEffect(() => {
+    const updates = pendingPresetTasks(pendingCreate, tasks.data || []);
+    if (!updates.finished.length) return;
+    const savedIds = updates.finished
+      .map(createdPresetId)
+      .filter((id): id is string => !!id);
+    if (savedIds.length) setId(savedIds[savedIds.length - 1]);
+    setNotice(
+      updates.finished
+        .map(
+          (task) =>
+            `${task.title}：${createdPresetId(task) ? "预设已保存" : task.message || "创建预设未完成"}`,
+        )
+        .join("；"),
+    );
+    setPendingCreate(updates.remaining);
+  }, [pendingCreate, tasks.data, setNotice]);
   useEffect(() => {
     setDraft(null);
     setConfirm(null);
@@ -73,6 +97,11 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
           <div className="eyebrow">PRESETS</div>
           <h1>预设</h1>
           <p>保存搭配和范围，应用前检查每个变更。</p>
+          {!appService.native && (
+            <p className="muted" role="status">
+              浏览器预览 · 仅本页模拟，不写入桌面数据或文件；刷新后清空。
+            </p>
+          )}
         </div>
         <button
           className="button primary"
@@ -83,6 +112,32 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
           创建预设
         </button>
       </div>
+      {pendingCreate.map((taskId) => {
+        const createTask = tasks.data?.find((task) => task.id === taskId);
+        return (
+          <div className="inline-notice" role="status" key={taskId}>
+            {createTask?.title && `${createTask.title} · `}
+            {createTask?.message || "创建预设已加入任务中心"}
+            {createTask?.total != null &&
+              ` · ${createTask.done} / ${createTask.total}`}
+            <span> · 可在任务中心查看进度。</span>
+            {createTask?.canCancel && (
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () => appService.cancel(taskId),
+                    "已请求取消创建预设",
+                  )
+                }
+              >
+                取消创建
+              </button>
+            )}
+          </div>
+        );
+      })}
       <div className="presets-layout">
         <div className="preset-list">
           {snapshot.settings.presets.map((p) => (
@@ -347,8 +402,8 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
         <CreatePresetDialog
           resources={rows}
           onClose={() => setCreate(false)}
-          onSaved={(id) => {
-            setId(id);
+          onQueued={(taskId) => {
+            setPendingCreate((old) => [...old, taskId]);
             setCreate(false);
           }}
         />
@@ -365,11 +420,18 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
               <p>删除“{preset.name}”？</p>
             ) : (
               <>
+                {!appService.native && (
+                  <p className="muted" role="status">
+                    浏览器预览仅模拟：确认只修改本页内存状态，不会触碰实际文件。
+                  </p>
+                )}
                 <p>
                   {preset.scope === "local"
                     ? "只修改固定范围，范围外保持现状。"
                     : "恢复全局搭配。"}
-                  提交时重新校验全部文件。
+                  {appService.native
+                    ? "提交时重新校验全部文件。"
+                    : "浏览器预览只模拟本页状态变化，不会写入任何文件。"}
                 </p>
                 {detail.data?.changes
                   .filter((c) => c.changed)
@@ -397,7 +459,11 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                 })
               }
             >
-              {confirm === "delete" ? "确认删除" : "确认整批应用"}
+              {confirm === "delete"
+                ? "确认删除"
+                : appService.native
+                  ? "确认整批应用"
+                  : "确认模拟应用"}
             </button>
             {notice && <p role="status">{notice}</p>}
           </div>

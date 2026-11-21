@@ -213,6 +213,23 @@ fn management_local_original_and_disabled_capture_global_preview() {
     staging::remove(root).unwrap();
 }
 #[test]
+fn management_preset_capture_rejects_ambiguous_active_files_for_selected_slot() {
+    let (root, game, _, lib) = fixture();
+    let slot = slot("UT_HandCard_10007");
+    let alias = "UT_HandCard_10007_02.png";
+    assert_eq!(parse_filename(alias).unwrap().canonical, slot.canonical);
+    png(&game.join("UT_HandCard_10007.png"), 21);
+    png(&game.join(alias), 22);
+
+    let result = preset_domain::capture(&lib, "local".into(), vec![slot.clone()], "局部".into());
+
+    assert_eq!(
+        result.unwrap_err(),
+        format!("游戏槽位存在多个文件，请先处理冲突：{}", slot.canonical)
+    );
+    staging::remove(root).unwrap();
+}
+#[test]
 fn management_preset_aggregates_missing_damaged_disabled_invalid_and_freezes_hash() {
     let (root, game, vault, mut lib) = fixture();
     let a = slot("cursor_up");

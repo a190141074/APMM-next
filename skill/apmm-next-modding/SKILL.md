@@ -29,7 +29,9 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 
 skill 负责路由、操作边界和反复出现的易错点；工程已有 Markdown 是详细规则的唯一正文，不在两处复制维护。`skill/INDEX.md` 是目录入口。
 
-原图预览使用有损 WebP：`lossless=False, quality=50, method=4`，不缩放尺寸。Pillow 的 `alpha_quality` 未显式传入，使用默认值 100；构建脚本解码后逐像素校验 alpha 与原图一致。构建报告记录格式和参数，发行准备会拒绝参数不符的预览。详见 `tools/build-preview-bundles.py` 与 `docs/RELEASING.md`；不要误用整图无损 WebP，也不要只靠扩展名判断。
+资源列表的下载预览包使用有损 WebP：`lossless=False, quality=50, method=4`，不缩放尺寸。Pillow 的 `alpha_quality` 未显式传入，使用默认值 100；构建脚本解码后逐像素校验 alpha 与原图一致。构建报告记录格式和参数，发行准备会拒绝参数不符的预览。详见 `tools/build-preview-bundles.py` 与 `docs/RELEASING.md`。
+
+游戏 UI 预览插件 `ui-preview` 独立发行。制作每个新版本时先按原始内容 SHA-256 去重，再对每个唯一原始 PNG 执行 `cwebp -q 75 -m 4`。逐张解码校验尺寸和 alpha，重建资源索引和文件清单后才能签名打包。仅运行现有去重构建或可选无损转换，不算完成发布构建。详细步骤见 [独立插件发布](references/releases-and-preview.md#游戏-ui-预览插件独立发布)。
 
 ## 默认操作语义
 
@@ -37,7 +39,7 @@ skill 负责路由、操作边界和反复出现的易错点；工程已有 Mark
 | --- | --- |
 | 推送 | 检查提交范围与源码审计，展示同一 SHA、CNB/GitHub `main` 目标和差异；按当前授权写入，推后回读两个 refs。 |
 | 发新版 | 核对 `VERSION`、本轮构建输入、日志和 PATCH 规则；在 B 盘新目录构建、审计、生成资产；按发行规范同步标签并依序发布。只有预览内容有变化或目标渠道缺对应版本时才更新预览。 |
-| Codex 预览或批注 | 明确要求后才打开。确认端口、服务进程、目标页、数据加载和准确回环 URL；保留服务供批注，结束时仅关闭本任务启动的实例。 |
+| Codex 预览或批注 | 明确要求后才打开。双项目启动命令见 [APMM 与 NapCat 快速启动](references/workflows.md#apmm-与-napcat-快速启动)；确认端口、服务进程、目标页、数据加载和准确回环 URL；保留服务供批注，结束时仅关闭本任务启动的实例。 |
 | 上传预览包 | 使用独立的 `--previews-only` 准备流程和 `preview-v<N>`，不准备或发布应用包和应用更新清单。 |
 
 版本规则：独立应用功能或修复准备交付时默认递增 PATCH；用户指定值优先；同轮修改和重试共用一个目标版本。文档、skill、发行工具维护不升版。升版不能替代重新构建，报告保留源码摘要、实际包版本、大小和 SHA-256。

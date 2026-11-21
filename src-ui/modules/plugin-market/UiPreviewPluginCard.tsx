@@ -6,10 +6,8 @@ import { IPC } from "../../core/ipc/commands";
 import { queuePluginInstall } from "../../core/services/pluginMarket";
 import { bytes, errorText } from "../../core/domain/resources";
 import { activeTask } from "../../core/domain/tasks";
-import {
-  canOpenUiPreview,
-  type UiPreviewStatus,
-} from "../../core/domain/uiPreview";
+import { pluginHasUpdate } from "../../core/domain/pluginMarket";
+import type { UiPreviewStatus } from "../../core/domain/uiPreview";
 import type { TaskSnapshot } from "../../core/ipc/generated/TaskSnapshot";
 import { useActions, useBackend } from "../../hooks/useApp";
 import { Modal } from "../../shared/Ui";
@@ -22,14 +20,8 @@ type PreviewUpdate = {
   message?: string;
 };
 
-/** UI 预览包只在市场管理；安装进入后台队列，预览画布仍由调试页按需创建。 */
-export function UiPreviewPluginCard({
-  tasks,
-  onOpenPreview,
-}: {
-  tasks: TaskSnapshot[];
-  onOpenPreview: () => void;
-}) {
+/** UI 预览包在市场管理签名安装与版本。 */
+export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const query = useBackend<UiPreviewStatus>(IPC.ui_preview_status);
   const client = useQueryClient();
   const { act, busy, notice, setNotice } = useActions();
@@ -40,6 +32,11 @@ export function UiPreviewPluginCard({
   );
   const disabled = busy || !!running || !appService.native;
   const data = query.data;
+  const updateAvailable =
+    data?.installed &&
+    data.valid &&
+    release?.compatible !== false &&
+    pluginHasUpdate(data.version, release?.availableVersion);
   const install = async () => {
     try {
       const files = await appService.chooseFiles("plugins");
@@ -65,15 +62,29 @@ export function UiPreviewPluginCard({
             ? "检查中"
             : data?.installed
               ? data.valid
-                ? "已验证"
+                ? updateAvailable
+                  ? "有更新"
+                  : "已验证"
                 : "需要修复"
               : "未安装"
       }
-      tone={data?.installed && data.valid ? "success" : ""}
-      description="按需安装官方场景与轻量查看器，在调试页浏览游戏布局并预览 Mod 效果。"
+      tone={
+        updateAvailable
+          ? "warning"
+          : data?.installed && data.valid
+            ? "success"
+            : ""
+      }
+      description="按需安装官方场景与轻量查看器，在侧栏独立页面浏览游戏布局并预览 Mod 效果。"
       meta={
         <>
           <strong>{data?.version ? "v" + data.version : "独立资源包"}</strong>
+          <span>
+            可用版本{" "}
+            {release?.availableVersion
+              ? `v${release.availableVersion}`
+              : "待检查"}
+          </span>
           <span>
             {data?.bytes ? bytes(data.bytes) : "本地签名 ZIP"}
             {typeof data?.pages === "number"
@@ -93,23 +104,7 @@ export function UiPreviewPluginCard({
             {data?.installed ? "选择更新包" : "安装本地 ZIP"}
           </button>
           <button
-            className="button"
-            disabled={!canOpenUiPreview(data) || disabled}
-            onClick={onOpenPreview}
-          >
-            打开预览
-          </button>
-        </>
-      }
-    >
-      <div className="plugin-market-secondary">
-        <p className="muted">
-          {data?.message ||
-            "安装时验证插件签名。离开市场后，安装仍在后台继续。"}
-        </p>
-        <div className="action-row">
-          <button
-            className="button"
+            className="button subtle"
             disabled={disabled}
             onClick={() =>
               void act(async () => {
@@ -122,24 +117,32 @@ export function UiPreviewPluginCard({
           >
             检查更新
           </button>
-          <button
-            className="button danger"
-            disabled={disabled || !data?.installed}
-            onClick={() => setConfirm(true)}
-          >
-            <Trash2 size={15} />
-            卸载插件
-          </button>
-        </div>
-        {release && (
-          <p>
-            可用版本 {release.availableVersion || "未知"} ·{" "}
-            {release.bytes ? bytes(release.bytes) : "大小未提供"} ·{" "}
-            {release.compatible === false ? "不兼容" : "与当前管理器兼容"}
-            {release.message ? " · " + release.message : ""}
-          </p>
-        )}
-      </div>
+          {data?.installed && (
+            <button
+              className="button danger"
+              disabled={disabled}
+              onClick={() => setConfirm(true)}
+            >
+              <Trash2 size={15} />
+              卸载插件
+            </button>
+          )}
+        </>
+      }
+    >
+      {release && (
+        <p className="plugin-market-notice">
+          可用版本 {release.availableVersion || "未知"} ·{" "}
+          {release.bytes ? bytes(release.bytes) : "大小未提供"} ·{" "}
+          {release.compatible === false ? "不兼容" : "与当前管理器兼容"}
+          {release.message ? " · " + release.message : ""}
+        </p>
+      )}
+      {data?.installed && !data.valid && data.message && (
+        <p className="plugin-market-notice" role="status">
+          {data.message}
+        </p>
+      )}
       {(notice || query.error || running) && (
         <p className="plugin-market-notice" role="status">
           {notice ||

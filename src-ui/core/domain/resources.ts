@@ -1,4 +1,5 @@
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
+import sectionDefinitions from "../../../config/sections.json";
 export type Route =
   | "overview"
   | "presets"
@@ -8,6 +9,10 @@ export type Route =
   | "chips"
   | "lands"
   | "cursors"
+  | "cosmetics"
+  | "dice"
+  | "items"
+  | "maps"
   | "temporary"
   | "apx"
   | "workshop"
@@ -24,6 +29,10 @@ export const labels: Record<Route, string> = {
   chips: "筹码",
   lands: "地块",
   cursors: "鼠标",
+  cosmetics: "装扮",
+  dice: "骰子",
+  items: "道具",
+  maps: "地图与事件",
   temporary: "临时",
   apx: "APX 插件",
   workshop: "创意工坊",
@@ -154,7 +163,7 @@ export function rankSearch(
 }
 export function slotOfResource(r: ResourceRecord) {
   return {
-    category: r.category,
+    category: registeredCategory(r),
     heroId: r.entityId,
     sectionKey: r.section,
     canonical: r.canonical,
@@ -198,8 +207,16 @@ export function variantGroups(rows: ResourceRecord[], byPart = false) {
       ),
     }));
 }
+const sectionCategories = new Map(
+  sectionDefinitions.map((section) => [section.key, section.category]),
+);
+/** 槽位协议保留部位注册分类，不能用展示归属或存储容器替代。 */
+export function registeredCategory(r: ResourceRecord) {
+  return sectionCategories.get(r.section) ?? r.category;
+}
+/** 显示归属可由官方对象引用覆盖，候选库仍按真实部位的注册分类读取。 */
 export function storageCategory(r: ResourceRecord) {
-  return r.category === "monsters" ? "monsters" : "heroes";
+  return registeredCategory(r) === "monsters" ? "monsters" : "heroes";
 }
 export function isResourceApplied(r: ResourceRecord) {
   return !!r.activeHash && !r.disabled;

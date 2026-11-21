@@ -1,4 +1,25 @@
-// APX 的文件状态使用校验结果，不能把文件存在等同于补丁已安装。
+// APX 的文件状态使用后端校验结果，更新提示仅在远端数字版本更高时显示。
+function remoteVersionIsNewer(local: string, remote: string) {
+  const parse = (value: string) => {
+    const normalized = value.trim().replace(/^v/i, "");
+    return /^\d+(\.\d+)*$/.test(normalized)
+      ? normalized.split(".").map(Number)
+      : null;
+  };
+  const localParts = parse(local);
+  const remoteParts = parse(remote);
+  if (!localParts || !remoteParts) return false;
+  for (
+    let index = 0;
+    index < Math.max(localParts.length, remoteParts.length);
+    index++
+  ) {
+    const difference = (remoteParts[index] || 0) - (localParts[index] || 0);
+    if (difference) return difference > 0;
+  }
+  return false;
+}
+
 export function apxFileState(file: {
   present: boolean;
   installed: boolean;
@@ -23,7 +44,7 @@ export function apxInstallState(data: {
   if (
     data.localPluginVersion &&
     data.remoteVersion &&
-    data.localPluginVersion !== data.remoteVersion
+    remoteVersionIsNewer(data.localPluginVersion, data.remoteVersion)
   )
     return "待更新";
   if (data.totalFiles && data.installedFiles === data.totalFiles)

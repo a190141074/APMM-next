@@ -1,19 +1,20 @@
 // 创建预设时选择固定槽位，角色默认选中所有现有变体和部位。
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import { useActions } from "../hooks/useApp";
 import { usePresetService } from "../hooks/useManagement";
 import { Modal } from "../shared/Ui";
 import { ThemedSelect } from "../shared/ThemedSelect";
 import { slotOfResource } from "../core/domain/resources";
+import { appService } from "../core/services/app";
 export function CreatePresetDialog({
   resources: rows,
   onClose,
-  onSaved,
+  onQueued,
 }: {
   resources: ResourceRecord[];
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onQueued: (id: string) => void;
 }) {
   const { act, busy, notice } = useActions();
   const service = usePresetService();
@@ -22,22 +23,31 @@ export function CreatePresetDialog({
   const [entity, setEntity] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
-  const characters = [
-    ...new Map(
-      rows
-        .filter((r) => r.category === "heroes")
-        .map((r) => [r.entityId, { value: r.entityId, label: r.entityName }]),
-    ).values(),
-  ];
-  const available = rows.filter(
-    (r) =>
-      (mode !== "character" || r.entityId === entity) &&
-      `${r.entityName} ${r.variantLabel} ${r.resourceLabel} ${r.canonical}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+  const [limit, setLimit] = useState(80);
+  const characters = useMemo(
+    () => [
+      ...new Map(
+        rows
+          .filter((r) => r.category === "heroes")
+          .map((r) => [r.entityId, { value: r.entityId, label: r.entityName }]),
+      ).values(),
+    ],
+    [rows],
+  );
+  const available = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          (mode !== "character" || r.entityId === entity) &&
+          `${r.entityName} ${r.variantLabel} ${r.resourceLabel} ${r.canonical}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+    [rows, mode, entity, query],
   );
   const chooseEntity = (next: string) => {
     setEntity(next);
+    setLimit(80);
     setSelected(
       new Set(
         rows
@@ -49,6 +59,11 @@ export function CreatePresetDialog({
   return (
     <Modal open wide onClose={() => !busy && onClose()} title="创建预设">
       <div className="wizard-body">
+        {!appService.native && (
+          <p className="muted" role="status">
+            浏览器预览 · 仅本页内存模拟，不会写入桌面数据或文件。
+          </p>
+        )}
         <label className="field">
           预设名称
           <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -58,6 +73,7 @@ export function CreatePresetDialog({
           value={mode}
           onValueChange={(v) => {
             setMode(v);
+            setLimit(80);
             setSelected(new Set());
             if (v === "character" && characters[0])
               chooseEntity(characters[0].value);
@@ -83,7 +99,10 @@ export function CreatePresetDialog({
               aria-label="筛选预设槽位"
               placeholder="筛选对象、变体或部位"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(80);
+              }}
             />
             <p>已选择 {selected.size} 个槽位</p>
             <div className="action-row">
@@ -102,7 +121,7 @@ export function CreatePresetDialog({
               </button>
             </div>
             <div className="scope-options">
-              {available.map((r) => (
+              {available.slice(0, limit).map((r) => (
                 <label key={r.key}>
                   <input
                     type="checkbox"
@@ -121,6 +140,14 @@ export function CreatePresetDialog({
                 </label>
               ))}
             </div>
+            {available.length > limit && (
+              <button
+                className="button"
+                onClick={() => setLimit((n) => n + 80)}
+              >
+                显示更多部位（{limit} / {available.length}）
+              </button>
+            )}
           </>
         )}
         <p>保存有效搭配；原版和禁用部位都记录为原版。</p>
@@ -131,12 +158,12 @@ export function CreatePresetDialog({
           }
           onClick={() =>
             void act(async () => {
-              const p = await service.create(
+              const taskId = await service.createTask(
                 name,
                 mode === "global" ? "global" : "local",
                 rows.filter((r) => selected.has(r.key)).map(slotOfResource),
               );
-              onSaved(p.id);
+              onQueued(taskId);
             })
           }
         >

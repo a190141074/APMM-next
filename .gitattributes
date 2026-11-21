@@ -1,0 +1,2 @@
+# 资源证据按原始字节校验摘要，检入和检出均不得转换换行。
+config/catalog-evidence/*.json -text

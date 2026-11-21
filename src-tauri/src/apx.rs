@@ -115,6 +115,13 @@ pub(crate) struct PluginManifest {
     pub(crate) restore_files: Vec<PluginFileEntry>,
 }
 
+/// 成功安装收据绑定当时的清单与实际游戏落点，不替代本地文件校验。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PluginInstallReceipt {
+    manifest: PluginManifest,
+    targets: Vec<PathBuf>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PluginFileStatus {
@@ -285,8 +292,12 @@ pub(crate) fn locallow_root() -> Option<PathBuf> {
 }
 
 pub(crate) fn locallow_game_dir(platform: &str) -> Option<PathBuf> {
-    if plugin_is_android(platform) { return None; }
-    if let Some(path) = crate::apx_directories::configured_directory(&load_library().settings, platform, "locallow") {
+    if plugin_is_android(platform) {
+        return None;
+    }
+    if let Some(path) =
+        crate::apx_directories::configured_directory(&load_library().settings, platform, "locallow")
+    {
         return Some(path);
     }
     let (_, _, locallow, _) = plugin_platform_info(platform)?;
@@ -299,8 +310,12 @@ pub(crate) fn game_root_dir(platform: &str) -> Option<PathBuf> {
 }
 
 pub(crate) fn game_data_dir(platform: &str) -> Option<PathBuf> {
-    if plugin_is_android(platform) { return None; }
-    if let Some(path) = crate::apx_directories::configured_directory(&load_library().settings, platform, "data") {
+    if plugin_is_android(platform) {
+        return None;
+    }
+    if let Some(path) =
+        crate::apx_directories::configured_directory(&load_library().settings, platform, "data")
+    {
         return Some(path);
     }
     let (_, _, _, data) = plugin_platform_info(platform)?;
@@ -730,6 +745,158 @@ pub(crate) fn is_optional_plugin_metadata(entry: &PluginFileEntry) -> bool {
     runtime_dependencies_entry(entry)
 }
 
+/// 仅对发布清单中的 Addressables 缓存时间戳与元数据文件放宽本地状态校验。
+fn is_addressables_info_cache_entry(entry: &PluginFileEntry) -> bool {
+    if !entry.target_type.eq_ignore_ascii_case("locallow") {
+        return false;
+    }
+    let relative = entry.relative_path.replace('\\', "/");
+    let target = if entry.target_path.trim().is_empty() {
+        relative.clone()
+    } else {
+        entry.target_path.replace('\\', "/")
+    };
+    if target != relative {
+        return false;
+    }
+    let parts: Vec<&str> = relative.split('/').collect();
+    parts.len() == 5
+        && parts[0].eq_ignore_ascii_case("com.unity.addressables")
+        && parts[1].eq_ignore_ascii_case("AssetBundles")
+        && is_addressables_cache_id(parts[2])
+        && is_addressables_cache_id(parts[3])
+        && parts[4].eq_ignore_ascii_case("__info")
+}
+
+fn is_addressables_cache_id(value: &str) -> bool {
+    value.len() == 32 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn plugin_local_entry_status(
+    platform: &str,
+    entry: &PluginFileEntry,
+) -> Option<(PathBuf, String, bool, bool)> {
+    let (path, target_type, _) = plugin_target(platform, entry)?;
+    let present = path.is_file();
+    let matches = if is_addressables_info_cache_entry(entry) {
+        present
+    } else {
+        present
+            && path
+                .metadata()
+                .is_ok_and(|metadata| metadata.len() == entry.size)
+            && !entry.sha256.is_empty()
+            && sha256_file(&path)
+                .map(|hash| hash.eq_ignore_ascii_case(&entry.sha256))
+                .unwrap_or(false)
+    };
+    Some((path, target_type, present, matches))
+}
+
+fn installed_plugin_matches_manifest(platform: &str, manifest: &PluginManifest) -> bool {
+    let entries = manifest
+        .files
+        .iter()
+        .filter(|entry| !is_optional_plugin_metadata(entry))
+        .collect::<Vec<_>>();
+    !entries.is_empty()
+        && entries.iter().all(|entry| {
+            plugin_local_entry_status(platform, entry).is_some_and(|(_, _, _, matches)| matches)
+        })
+}
+
+/// 仅在补丁文件均已写入并核对后记录版本；还原成功时清空安装证明。
+pub(crate) fn save_plugin_install_receipt(
+    platform: &str,
+    manifest: Option<&PluginManifest>,
+) -> Result<(), String> {
+    let receipt = if let Some(manifest) = manifest {
+        if !installed_plugin_matches_manifest(platform, manifest) {
+            return Err("补丁文件校验未通过，未记录安装版本".into());
+        }
+        let targets = manifest
+            .files
+            .iter()
+            .filter(|entry| !is_optional_plugin_metadata(entry))
+            .map(|entry| plugin_target(platform, entry).map(|(path, _, _)| path))
+            .collect::<Option<Vec<_>>>()
+            .ok_or("无法解析安装收据的游戏落点")?;
+        Some(PluginInstallReceipt {
+            manifest: manifest.clone(),
+            targets,
+        })
+    } else {
+        None
+    };
+    crate::portable_update::write_json(
+        &plugin_cache_dir(platform).join("installed-receipt.json"),
+        &receipt,
+    )
+}
+
+/// 优先核对成功安装收据；旧安装没有收据时按当前及历史完整缓存清单推断。
+fn installed_plugin_version(platform: &str, current: &PluginManifest) -> Option<String> {
+    let receipt = fs::read(plugin_cache_dir(platform).join("installed-receipt.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Option<PluginInstallReceipt>>(&bytes).ok())
+        .flatten();
+    if let Some(receipt) = receipt {
+        let targets = receipt
+            .manifest
+            .files
+            .iter()
+            .filter(|entry| !is_optional_plugin_metadata(entry))
+            .map(|entry| plugin_target(platform, entry).map(|(path, _, _)| path))
+            .collect::<Option<Vec<_>>>();
+        let platform_matches = receipt.manifest.platform.is_empty()
+            || receipt.manifest.platform.eq_ignore_ascii_case(platform)
+            || (platform.eq_ignore_ascii_case("INT_STEAM")
+                && receipt.manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
+        if platform_matches
+            && targets.as_ref() == Some(&receipt.targets)
+            && installed_plugin_matches_manifest(platform, &receipt.manifest)
+        {
+            return Some(receipt.manifest.version);
+        }
+    }
+    let mut manifests = vec![current.clone()];
+    let root = apx_cache_root().join(platform);
+    if let Ok(directories) = fs::read_dir(root) {
+        for directory in directories.flatten() {
+            if !directory
+                .file_type()
+                .map(|kind| kind.is_dir())
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            let manifest: PluginManifest = match fs::read(directory.path().join("manifest.json"))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            {
+                Some(manifest) => manifest,
+                None => continue,
+            };
+            let declared_platform_ok = manifest.platform.is_empty()
+                || manifest.platform.eq_ignore_ascii_case(platform)
+                || (platform.eq_ignore_ascii_case("INT_STEAM")
+                    && manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
+            if declared_platform_ok
+                && manifest.version != current.version
+                && cache_manifest_is_complete(platform, &manifest).0
+            {
+                manifests.push(manifest);
+            }
+        }
+    }
+    manifests.sort_by(|a, b| crate::update_channel::version_cmp(&a.version, &b.version));
+    manifests
+        .into_iter()
+        .rev()
+        .find(|manifest| installed_plugin_matches_manifest(platform, manifest))
+        .map(|manifest| manifest.version)
+}
+
 pub(crate) fn cache_plugin_entry(
     platform: &str,
     version: &str,
@@ -946,24 +1113,16 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
             .filter(|entry| !is_optional_plugin_metadata(entry))
         {
             total_bytes = total_bytes.saturating_add(entry.size);
-            let (target_text, target_type, present, matches) = match plugin_target(info.0, entry) {
-                Some((path, target_type, _)) => {
-                    let present = path.is_file();
-                    let matches = present
-                        && path.metadata().is_ok_and(|meta| meta.len() == entry.size)
-                        && !entry.sha256.is_empty()
-                        && sha256_file(&path)
-                            .map(|hash| hash.eq_ignore_ascii_case(&entry.sha256))
-                            .unwrap_or(false);
-                    (
+            let (target_text, target_type, present, matches) =
+                match plugin_local_entry_status(info.0, entry) {
+                    Some((path, target_type, present, matches)) => (
                         path.to_string_lossy().to_string(),
                         target_type,
                         present,
                         matches,
-                    )
-                }
-                None => (String::new(), entry.target_type.clone(), false, false),
-            };
+                    ),
+                    None => (String::new(), entry.target_type.clone(), false, false),
+                };
             if matches {
                 installed_files += 1;
             }
@@ -1011,11 +1170,9 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
         None
     };
 
-    let local_plugin_version = if !files.is_empty() && installed_files == files.len() {
-        remote_version.clone()
-    } else {
-        None
-    };
+    let local_plugin_version = manifest
+        .as_ref()
+        .and_then(|current| installed_plugin_version(info.0, current));
     PluginStatus {
         platform: info.0.to_string(),
         platform_label: info.1.to_string(),
@@ -1087,6 +1244,7 @@ pub(crate) fn plugin_apply_entries(
     app: &tauri::AppHandle,
     cancel: &AtomicBool,
     action: &str,
+    installed_manifest: Option<&PluginManifest>,
 ) -> Result<usize, String> {
     struct Plan {
         entry: PluginFileEntry,
@@ -1125,6 +1283,9 @@ pub(crate) fn plugin_apply_entries(
 
     let total = plan.len();
     if total == 0 {
+        // 即使无需复制文件，安装收据仍会推进版本，必须先完成最后取消检查。
+        crate::tasks::commit_phase(app)?;
+        save_plugin_install_receipt(platform, installed_manifest)?;
         return Ok(0);
     }
 
@@ -1211,6 +1372,8 @@ pub(crate) fn plugin_apply_entries(
             fs::copy(&staged[index], &item.target)
                 .map_err(|e| friendly_plugin_write_error(&item.target, &e))?;
         }
+        // 收据是事务的最后一步，写入失败仍沿原备份链回滚有效载荷。
+        save_plugin_install_receipt(platform, installed_manifest)?;
         Ok(())
     })();
 
@@ -1271,6 +1434,7 @@ pub(crate) fn plugin_install_blocking(
         app,
         cancel,
         "安装",
+        Some(&manifest),
     )
 }
 
@@ -1301,6 +1465,7 @@ pub(crate) fn plugin_restore_blocking(
         app,
         cancel,
         "还原",
+        None,
     )
 }
 

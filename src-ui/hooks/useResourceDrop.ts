@@ -5,6 +5,7 @@ import { appService } from "../core/services/app";
 import { useDrop } from "./useApp";
 import {
   dropSummary,
+  dropMatchingMessage,
   planDrop,
   rowTarget,
   type DropEvent,
@@ -44,6 +45,7 @@ export function useResourceDrop({
     ready: false,
   });
   const busy = useRef(false);
+  const submission = useRef(0);
   const [importing, setImporting] = useState(false);
   const abort = useRef(new AbortController());
   const clear = useCallback(() => {
@@ -81,7 +83,12 @@ export function useResourceDrop({
       return;
     }
     const target = landing(state.position);
-    const plan = planDrop(state.paths, state.matches, target);
+    const plan = planDrop(
+      state.paths,
+      state.matches,
+      target,
+      current.current.resources,
+    );
     const destinations = [
       ...new Set(Object.values(plan.targets).map((t) => t.canonical)),
     ];
@@ -97,9 +104,12 @@ export function useResourceDrop({
               : cn;
           })
           .join("、")}`
-      : target
-        ? `松开导入到 ${target.canonical}`
-        : "松开导入 PNG／APMod，未知 PNG 将选择归属";
+      : "松开导入 PNG／APMod，未知 PNG 将选择归属";
+    const diagnostics = plan.diagnostics.filter(
+      (d) => d.status === "ambiguous" || d.status === "rejected",
+    );
+    if (diagnostics.length)
+      message += `；${diagnostics.slice(0, 3).map(dropMatchingMessage).join("；")}${diagnostics.length > 3 ? "等" : ""}`;
     if (plan.unknown.length && destinations.length)
       message += `；另有 ${plan.unknown.length} 个 PNG 需要选择归属`;
     if (plan.packages.length)
@@ -110,16 +120,7 @@ export function useResourceDrop({
     if (current.current.blocked || busy.current) message = "请先完成当前导入";
     setFeedback({
       message,
-      keys:
-        current.current.blocked || busy.current
-          ? []
-          : keys.length
-            ? keys
-            : target
-              ? current.current.resources
-                  .filter((r) => r.canonical === target.canonical)
-                  .map((r) => r.key)
-              : [],
+      keys: current.current.blocked || busy.current ? [] : keys,
     });
   }, [landing]);
   const handler = useCallback(
@@ -177,14 +178,29 @@ export function useResourceDrop({
       }
       busy.current = true;
       setImporting(true);
+      const generation = submission.current;
       void (async () => {
         try {
+          const matches = await appService.matchDrop(paths);
+          // 匹配等待期间可能切页、卸载或打开对话框，旧结果不得继续触发导入和归属步骤。
+          if (abort.current.signal.aborted || generation !== submission.current)
+            return;
+          if (
+            current.current.blocked ||
+            document.querySelector('[role="dialog"]')
+          ) {
+            current.current.notice("请先完成当前对话框或导入");
+            return;
+          }
           const plan = planDrop(
             paths,
-            await appService.matchDrop(paths),
+            matches,
             target,
+            current.current.resources,
           );
-          const messages: string[] = [];
+          const messages = plan.diagnostics
+            .filter((d) => d.status !== "matched")
+            .map(dropMatchingMessage);
           if (plan.unsupported.length)
             messages.push(
               `不支持：${plan.unsupported.map((p) => p.split(/[\\/]/).pop()).join("、")}；仅支持 PNG／APMod`,
@@ -207,14 +223,31 @@ export function useResourceDrop({
             }
             await client.invalidateQueries({ queryKey: ["workspace"] });
           }
-          if (abort.current.signal.aborted) return;
+          if (abort.current.signal.aborted || generation !== submission.current)
+            return;
           if (messages.length) current.current.notice(messages.join("；"));
+          if (
+            current.current.blocked ||
+            document.querySelector('[role="dialog"]')
+          ) {
+            if (plan.unknown.length || plan.packages.length)
+              current.current.notice(
+                [
+                  ...messages,
+                  "请先完成当前对话框，再重新拖入尚未处理的文件",
+                ].join("；"),
+              );
+            return;
+          }
           if (plan.unknown.length)
             current.current.onUnknown(plan.unknown, plan.packages);
           else if (plan.packages.length)
             current.current.onPackages(plan.packages);
         } catch (error) {
-          if (!abort.current.signal.aborted)
+          if (
+            !abort.current.signal.aborted &&
+            generation === submission.current
+          )
             current.current.notice(String(error));
         } finally {
           busy.current = false;
@@ -226,12 +259,15 @@ export function useResourceDrop({
   );
   useDrop(handler);
   useEffect(() => {
+    // 原生拖入结束后的 leave 只清悬停；仅切页或阻塞变化取消尚未提交的导入。
+    submission.current++;
     clear();
   }, [route, blocked, clear]);
   useEffect(() => {
     abort.current = new AbortController();
     return () => {
       abort.current.abort();
+      submission.current++;
       session.current.generation++;
       session.current.active = false;
     };

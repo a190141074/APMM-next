@@ -7,14 +7,15 @@ export function useResourceLayout(
   ref: RefObject<HTMLElement>,
   route: string,
   initialScroll = 0,
+  category = route,
 ) {
   const [layout, setLayout] = useState<Layout>(() => {
     const saved = localStorage.getItem(`apmm.resource-layout.${route}`);
-    if (route === "heroes" && (saved === "list" || saved === "compact"))
+    if (category === "heroes" && (saved === "list" || saved === "compact"))
       return "compact";
     return saved === "grid" || saved === "list"
       ? saved
-      : route === "cards"
+      : category === "cards"
         ? "list"
         : "grid";
   });

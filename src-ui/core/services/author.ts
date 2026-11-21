@@ -3,6 +3,7 @@ import { IPC } from "../ipc/commands";
 import type { AuthorState } from "../ipc/generated/AuthorState";
 import type { AuthorDraft } from "../ipc/generated/AuthorDraft";
 import type { AuthorPreview } from "../ipc/generated/AuthorPreview";
+import type { AuthorLibrarySelection } from "../ipc/generated/AuthorLibrarySelection";
 export const authorService = {
   state: () => api.command<AuthorState>(IPC.author_state),
   syncPublished: (id: string) =>
@@ -12,6 +13,8 @@ export const authorService = {
     api.command<{ available: boolean; message: string }>(IPC.author_service),
   create: (workId: string | null = null) =>
     api.command<AuthorDraft>(IPC.author_new, { workId }),
+  deleteDraft: (id: string) =>
+    api.command<void>(IPC.author_delete_draft, { id }),
   save: (draft: AuthorDraft) =>
     api.command<AuthorDraft>(IPC.author_save, { draft }),
   source: (id: string, path: string, password: string, preview = false) =>
@@ -23,8 +26,12 @@ export const authorService = {
     }),
   cover: (id: string, revision: number, path: string) =>
     api.command<AuthorDraft>(IPC.author_set_cover, { id, revision, path }),
-  library: (id: string, paths: string[]) =>
-    api.command<AuthorDraft>(IPC.author_add_library, { id, paths }),
+  library: (
+    id: string,
+    paths: string[],
+    selection?: AuthorLibrarySelection[],
+  ) =>
+    api.command<AuthorDraft>(IPC.author_add_library, { id, paths, selection }),
   preflight: (id: string) =>
     api.command<AuthorPreview>(IPC.author_preflight, { id }),
   export: (id: string, destination: string) =>

@@ -76,31 +76,79 @@ fn item_for(slot: &ResourceSlot, hash: String, display_name: String) -> PresetIt
         display_name,
     }
 }
+/// 创建任务复用已经校验的游戏观察，不再次读取 PNG，也不把坏图当成原版。
+pub(crate) fn capture_observed(
+    lib: &Library,
+    scope: String,
+    selected: Vec<ResourceSlot>,
+    name: String,
+    observation: &crate::directory_observation::RootObservation,
+    checkpoint: impl Fn() -> Result<(), String>,
+) -> Result<GlobalPreset, String> {
+    let mut actual: BTreeMap<String, Vec<(PathBuf, String, bool)>> = BTreeMap::new();
+    for (path, value) in &observation.files {
+        checkpoint()?;
+        let (name, disabled) =
+            crate::directory_files::image_name(path).ok_or("游戏图片名称无效")?;
+        if let Some(parsed) = parse_filename(&name) {
+            let file = value.as_ref().map_err(Clone::clone)?;
+            actual.entry(parsed.canonical).or_default().push((
+                path.clone(),
+                file.hash.clone(),
+                disabled,
+            ));
+        }
+    }
+    capture_actual(lib, scope, selected, name, actual, checkpoint)
+}
 pub(crate) fn capture(
     lib: &Library,
     scope: String,
     selected: Vec<ResourceSlot>,
     name: String,
 ) -> Result<GlobalPreset, String> {
+    let actual = observed(Path::new(&lib.settings.modimg_path));
+    capture_actual(lib, scope, selected, name, actual, || Ok(()))
+}
+fn capture_actual(
+    lib: &Library,
+    scope: String,
+    selected: Vec<ResourceSlot>,
+    name: String,
+    actual: BTreeMap<String, Vec<(PathBuf, String, bool)>>,
+    checkpoint: impl Fn() -> Result<(), String>,
+) -> Result<GlobalPreset, String> {
+    let name = name_checked(name)?;
     if !matches!(scope.as_str(), "global" | "local") {
         return Err("预设范围无效".into());
     }
     let selected = if scope == "global" {
-        slots(lib)
+        let mut known = slots(lib);
+        // 全局保存也包含尚未被目录监听写入库的实际游戏部位。
+        known.extend(actual.keys().filter_map(|canonical| {
+            parse_filename(canonical).map(|p| ResourceSlot::from_parsed(&p))
+        }));
+        known
     } else {
         selected
     };
     if selected.is_empty() {
         return Err("请选择预设槽位".into());
     }
-    let actual = observed(Path::new(&lib.settings.modimg_path));
     let mut items = BTreeMap::new();
     for slot in selected {
+        checkpoint()?;
         if !slot.valid() {
             return Err(format!("无效槽位：{}", slot.canonical));
         }
         let hash = match actual.get(&slot.canonical).map(Vec::as_slice) {
             Some([(_, hash, false)]) => hash.clone(),
+            Some(entries) if entries.len() > 1 => {
+                return Err(format!(
+                    "游戏槽位存在多个文件，请先处理冲突：{}",
+                    slot.canonical
+                ));
+            }
             _ => String::new(),
         };
         let display_name = resource(lib, &slot)
@@ -111,11 +159,24 @@ pub(crate) fn capture(
     }
     Ok(GlobalPreset {
         id: uuid::Uuid::new_v4().to_string(),
-        name: name_checked(name)?,
+        name,
         items: items.into_values().collect(),
         scope,
         locked: false,
     })
+}
+/// 只在全部捕获校验成功后保存；持久化失败时撤销本轮内存中的预设。
+pub(crate) fn store_capture(
+    lib: &mut Library,
+    preset: GlobalPreset,
+    commit: impl FnOnce(&Library) -> Result<(), String>,
+) -> Result<GlobalPreset, String> {
+    lib.settings.presets.push(preset.clone());
+    if let Err(error) = commit(lib) {
+        lib.settings.presets.pop();
+        return Err(error);
+    }
+    Ok(preset)
 }
 /// 全局旧预设隐含范围内其余槽位恢复原版；局部预设仅使用保存项的固定集合。
 pub(crate) fn preview_with(
@@ -301,3 +362,7 @@ pub(crate) fn apply_with(
     let _ = staging::remove(stage);
     result
 }
+
+#[cfg(test)]
+#[path = "preset_capture_tests.rs"]
+mod capture_tests;

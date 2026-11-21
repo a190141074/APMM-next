@@ -29,6 +29,23 @@ impl Default for TaskManager {
     }
 }
 impl TaskManager {
+    /// 取消请求与进入提交共用同一把锁，已经被接受的取消不能被随后提交覆盖。
+    fn enter_commit(&self) -> Result<Option<TaskSnapshot>, String> {
+        let mut entries = self.entries.lock().unwrap();
+        let Some(entry) = entries
+            .values_mut()
+            .find(|entry| entry.snapshot.status == "running")
+        else {
+            return Ok(None);
+        };
+        if entry.cancel.load(Ordering::Acquire) {
+            return Err("任务已取消，尚未提交的修改已放弃".into());
+        }
+        entry.snapshot.can_cancel = false;
+        entry.snapshot.phase = "commit".into();
+        entry.snapshot.revision += 1;
+        Ok(Some(entry.snapshot.clone()))
+    }
     pub fn restore() -> Self {
         let manager = Self::default();
         match crate::task_history::load(&crate::data_dir().join("tasks/history.json")) {
@@ -214,22 +231,20 @@ pub fn checkpoint(app: &tauri::AppHandle) -> Result<(), String> {
     }
     Ok(())
 }
-/// 最后一次取消检查之后进入短暂的原子提交区间，前端同步禁用取消。
+/// 在同一任务锁内完成最后取消检查并进入提交区间，前端同步禁用取消。
 pub fn commit_phase(app: &tauri::AppHandle) -> Result<(), String> {
-    checkpoint(app)?;
     if let Some(state) = app.try_state::<TaskManager>() {
-        if let Some((id, _)) = state.current() {
-            let snapshot = {
-                let mut entries = state.entries.lock().unwrap();
-                let e = entries.get_mut(&id).unwrap();
-                e.snapshot.can_cancel = false;
-                e.snapshot.phase = "commit".into();
-                e.snapshot.revision += 1;
-                e.snapshot.clone()
-            };
+        if let Some(snapshot) = state.enter_commit()? {
             let _ = app.emit("task-progress", snapshot);
         }
     }
+    Ok(())
+}
+fn cancel_entry(entry: &mut Entry) -> Result<(), String> {
+    if !entry.snapshot.can_cancel {
+        return Err("当前任务已结束或正在不可取消的提交阶段".into());
+    }
+    entry.cancel.store(true, Ordering::Release);
     Ok(())
 }
 #[tauri::command]
@@ -247,10 +262,7 @@ pub fn task_cancel(id: String, app: tauri::AppHandle) -> Result<(), String> {
     let state = app.state::<TaskManager>();
     let mut entries = state.entries.lock().unwrap();
     let e = entries.get_mut(&id).ok_or("任务不存在")?;
-    if !e.snapshot.can_cancel {
-        return Err("当前任务已结束或正在不可取消的提交阶段".into());
-    }
-    e.cancel.store(true, Ordering::Release);
+    cancel_entry(e)?;
     if e.snapshot.status == "running" {
         let legacy = app.state::<crate::AppState>();
         match e.snapshot.kind.as_str() {
@@ -335,5 +347,78 @@ pub fn bridge(app: &tauri::AppHandle) {
                 );
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod commit_tests {
+    use super::*;
+
+    fn running() -> TaskManager {
+        let manager = TaskManager::default();
+        let snapshot = TaskSnapshot {
+            id: "test".into(),
+            title: "创建预设".into(),
+            kind: "preset-create".into(),
+            status: "running".into(),
+            phase: "scan".into(),
+            message: String::new(),
+            done: 0.,
+            total: None,
+            speed: None,
+            revision: 2,
+            can_cancel: true,
+            can_retry: false,
+            result: None,
+        };
+        manager.entries.lock().unwrap().insert(
+            "test".into(),
+            Entry {
+                snapshot,
+                cancel: Arc::new(AtomicBool::new(false)),
+                args: None,
+                pause: false,
+            },
+        );
+        manager
+    }
+
+    #[test]
+    fn accepted_cancel_prevents_entering_commit() {
+        let manager = running();
+        cancel_entry(manager.entries.lock().unwrap().get_mut("test").unwrap()).unwrap();
+        assert!(manager.enter_commit().is_err());
+        let entries = manager.entries.lock().unwrap();
+        assert_eq!(entries["test"].snapshot.phase, "scan");
+        assert_eq!(entries["test"].snapshot.revision, 2);
+    }
+
+    #[test]
+    fn entering_commit_rejects_later_cancel() {
+        let manager = running();
+        let committed = manager.enter_commit().unwrap().unwrap();
+        assert_eq!(committed.phase, "commit");
+        assert!(!committed.can_cancel);
+        let mut entries = manager.entries.lock().unwrap();
+        assert!(cancel_entry(entries.get_mut("test").unwrap()).is_err());
+        assert!(!entries["test"].cancel.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn cancel_and_commit_can_never_both_be_accepted() {
+        for _ in 0..32 {
+            let manager = Arc::new(running());
+            let barrier = Arc::new(std::sync::Barrier::new(2));
+            let worker = manager.clone();
+            let start = barrier.clone();
+            let cancelling = std::thread::spawn(move || {
+                start.wait();
+                cancel_entry(worker.entries.lock().unwrap().get_mut("test").unwrap()).is_ok()
+            });
+            barrier.wait();
+            let committed = manager.enter_commit().is_ok();
+            let cancelled = cancelling.join().unwrap();
+            assert_ne!(committed, cancelled);
+        }
     }
 }

@@ -53,6 +53,8 @@ export function ResourcePage({
   focusKey,
   onFocusClear,
   resetToken,
+  stateKey = route,
+  title,
 }: {
   route: Route;
   search: string;
@@ -62,15 +64,17 @@ export function ResourcePage({
   focusKey?: string;
   onFocusClear?: () => void;
   resetToken?: number;
+  stateKey?: string;
+  title?: string;
 }) {
-  const initial = memory.get(route);
+  const initial = memory.get(stateKey);
   const [filter, setFilter] = useState<Filter>(initial?.filter || "all");
   const [section, setSection] = useState(initial?.section || "");
   const [unified, setUnified] = useState(
     () => localStorage.getItem("apmm.resource-size-unified") !== "false",
   );
   const [size, setSize] = useState<ResourceSize>(() =>
-    readResourceSize(localStorage, route),
+    readResourceSize(localStorage, stateKey),
   );
   const [selected, setSelected] = useState<Set<string>>(
     new Set(initial?.selected),
@@ -82,7 +86,7 @@ export function ResourcePage({
     layout,
     change: changeLayout,
     rememberScroll,
-  } = useResourceLayout(scroll, route, initial?.scroll || 0);
+  } = useResourceLayout(scroll, stateKey, initial?.scroll || 0, route);
   const scrollPosition = useRef(initial?.scroll || 0);
   const [width, setWidth] = useState(900);
   const filtered = useMemo(
@@ -134,7 +138,7 @@ export function ResourcePage({
   }, []);
   useEffect(
     () => () => {
-      memory.set(route, {
+      memory.set(stateKey, {
         filter,
         section,
         size,
@@ -142,7 +146,7 @@ export function ResourcePage({
         selected: [...selected],
       });
     },
-    [route, filter, section, size, selected],
+    [stateKey, filter, section, size, selected],
   );
   const sections = [
     ...new Map(
@@ -157,7 +161,12 @@ export function ResourcePage({
   ).find((g) => g.key === detail);
   useEffect(() => {
     const row = resources.find((r) => r.key === focusKey);
-    if (row) setDetail(resourceGroupKey(row));
+    if (row) {
+      // 搜索建议的明确定位优先于这个板块上一次保存的状态和部位筛选。
+      setFilter("all");
+      setSection("");
+      setDetail(resourceGroupKey(row));
+    }
   }, [focusKey]);
   // 侧栏重复点击当前资源分类时，仅刷新列表层，不保留上一次打开的详情。
   const previousReset = useRef(resetToken);
@@ -177,7 +186,7 @@ export function ResourcePage({
   const changeSize = (next: ResourceSize) => {
     setSize(next);
     localStorage.setItem(
-      unified ? "apmm.resource-size-global" : "apmm.resource-size." + route,
+      unified ? "apmm.resource-size-global" : "apmm.resource-size." + stateKey,
       next,
     );
   };
@@ -185,7 +194,7 @@ export function ResourcePage({
     setUnified(next);
     localStorage.setItem("apmm.resource-size-unified", String(next));
     if (next) localStorage.setItem("apmm.resource-size-global", size);
-    else setSize(readResourceSize(localStorage, route));
+    else setSize(readResourceSize(localStorage, stateKey));
   };
   const selectedRows = groups
     .filter((g) => selected.has(g.key))
@@ -195,7 +204,7 @@ export function ResourcePage({
       <div className="resource-toolbar">
         <div className="resource-heading">
           <h1>
-            {labels[route]}
+            {title || labels[route]}
             <span className="heading-count">
               {layout === "list" ? filtered.length : groups.length}
             </span>

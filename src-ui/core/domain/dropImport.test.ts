@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dropSummary, planDrop } from "./dropImport";
+import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 const rule = {
   category: "cursors",
   heroId: "cursor",
@@ -11,7 +12,114 @@ const landing = {
   sectionKey: "cursor",
   canonical: "cursor_down",
 };
+const resource = (canonical: string, entityName: string): ResourceRecord => ({
+  key: `cursor/${canonical}`,
+  category: "cursors",
+  entityId: "cursor",
+  entityName,
+  nameKnown: true,
+  aliases: [],
+  section: "cursor",
+  sectionLabel: "鼠标",
+  resourceLabel: "鼠标",
+  variantKey: "base",
+  variantLabel: "原版",
+  variantOrder: 0,
+  canonical,
+  groupKey: "cursor",
+  fullName: canonical,
+  applicationSlot: canonical,
+  originalUrl: null,
+  originalStatus: "not-extracted",
+  files: [],
+  activeHash: null,
+  disabled: false,
+});
 describe("拖入分流", () => {
+  it("未知 PNG 在完整目录唯一标准化匹配，规则优先于错误落点", () => {
+    const plan = planDrop(
+      ["CURSOR-UP.png"],
+      [{ path: "CURSOR-UP.png", target: null }],
+      landing,
+      [resource("cursor_up", "鼠标抬起")],
+    );
+    expect(plan.targets["CURSOR-UP.png"].canonical).toBe("cursor_up");
+    expect(plan.diagnostics).toMatchObject([
+      { path: "CURSOR-UP.png", status: "matched", rule: "normalized" },
+    ]);
+  });
+  it("后端精确结果不受目录智能歧义或维护拒绝影响", () => {
+    const plan = planDrop(
+      ["cursor_up.png"],
+      [{ path: "cursor_up.png", target: rule }],
+      landing,
+      [resource("cursor_up", "鼠标抬起")],
+      { aliases: {}, overrides: {}, rejected: ["cursor_up"] },
+    );
+    expect(plan.targets["cursor_up.png"].canonical).toBe("cursor_up");
+    expect(plan.diagnostics).toEqual([]);
+  });
+  it("智能歧义可接受玩家明确落点，但仍保留歧义证据", () => {
+    const plan = planDrop(
+      ["共同名称.png"],
+      [{ path: "共同名称.png", target: null }],
+      landing,
+      [resource("cursor_up", "共同名称"), resource("cursor_down", "共同名称")],
+    );
+    expect(plan.targets["共同名称.png"].canonical).toBe("cursor_down");
+    expect(plan.unknown).toEqual([]);
+    expect(plan.diagnostics).toMatchObject([
+      {
+        status: "ambiguous",
+        rule: "name",
+        assignedBy: "landing",
+        candidates: ["cursor/cursor_up", "cursor/cursor_down"],
+      },
+    ]);
+  });
+  it("智能歧义没有明确落点时只进入归属选择", () => {
+    const plan = planDrop(
+      ["共同名称.png"],
+      [{ path: "共同名称.png", target: null }],
+      undefined,
+      [resource("cursor_up", "共同名称"), resource("cursor_down", "共同名称")],
+    );
+    expect(plan.unknown).toEqual(["共同名称.png"]);
+    expect(plan.known).toEqual([]);
+    expect(plan.diagnostics).toMatchObject([
+      { status: "ambiguous", assignedBy: "selection" },
+    ]);
+  });
+  it("维护拒绝保留归属步骤，未匹配仍允许原有明确落点", () => {
+    const plan = planDrop(
+      ["别名测试.png", "未知.png"],
+      [
+        { path: "别名测试.png", target: null },
+        { path: "未知.png", target: null },
+      ],
+      landing,
+      [resource("cursor_up", "别名测试")],
+      { aliases: {}, overrides: {}, rejected: ["别名测试"] },
+    );
+    expect(plan.unknown).toEqual(["别名测试.png"]);
+    expect(plan.targets["未知.png"].canonical).toBe("cursor_down");
+    expect(plan.diagnostics).toMatchObject([
+      { status: "rejected" },
+      { status: "unmatched" },
+    ]);
+  });
+  it("智能名称使用展示名称但不修改资源与保存字段", () => {
+    const row = resource("cursor_up", "鼠标抬起");
+    const original = JSON.stringify(row);
+    const plan = planDrop(
+      ["鼠标抬起.png"],
+      [{ path: "鼠标抬起.png", target: null }],
+      undefined,
+      [row],
+    );
+    expect(plan.targets["鼠标抬起.png"].canonical).toBe("cursor_up");
+    expect(JSON.stringify(row)).toBe(original);
+  });
   it("规则优先于错误落点，剩余 PNG 直接归属落点", () => {
     const plan = planDrop(
       ["cursor_up.png", "unknown.png"],

@@ -1,5 +1,49 @@
 //! 草稿、不可变快照和来源协议的隔离文件验证，不调用真实系统凭据库。
 use super::*;
+
+#[test]
+fn author_library_shared_path_keeps_requested_canonical_and_rejects_legacy_ambiguity() {
+    let mut lib = Library::default();
+    let vault = PathBuf::from("B:/APMM-next-work/author-shared-vault");
+    let entry = FileEntry {
+        hash: "shared-content".into(),
+        rel_path: "shared.png".into(),
+        source_name: "第一个槽位.png".into(),
+        ..Default::default()
+    };
+    for canonical in ["UT_HandCard_10007", "UT_HandCard_10008"] {
+        let slot = crate::management_tests::slot(canonical);
+        let mut file = entry.clone();
+        file.source_name = format!("{canonical}.png");
+        get_resource(
+            &mut lib,
+            &slot.category,
+            &slot.hero_id,
+            &slot.section_key,
+            &slot.canonical,
+        )
+        .files
+        .push(file);
+    }
+    let path = vault.join("shared.png");
+    assert!(sources::library_file(&lib, &vault, &path, None)
+        .unwrap_err()
+        .contains("多个槽位"));
+    for canonical in ["UT_HandCard_10008", "UT_HandCard_10007"] {
+        let (selected, file) = sources::library_file(&lib, &vault, &path, Some(canonical)).unwrap();
+        assert_eq!(selected, canonical);
+        assert_eq!(file.source_name, format!("{canonical}.png"));
+        assert_eq!(file.hash, "shared-content");
+    }
+    assert!(sources::library_file(&lib, &vault, &path, Some("UT_HandCard_10009")).is_err());
+    assert!(sources::library_file(
+        &lib,
+        &vault,
+        &vault.join("missing.png"),
+        Some("UT_HandCard_10007")
+    )
+    .is_err());
+}
 #[test]
 #[ignore = "需要独立 ASTRAL_DEV_DATA_DIR，使用 --include-ignored 验收"]
 fn author_draft_snapshot_preserves_bytes_and_rejects_stale_save() {
@@ -75,6 +119,70 @@ fn author_draft_snapshot_preserves_bytes_and_rejects_stale_save() {
         &serde_json::json!({"id":snapshot.preview.id})
     )
     .is_some());
+}
+
+#[test]
+#[ignore = "需要独立 ASTRAL_DEV_DATA_DIR，使用 --include-ignored 验收"]
+fn author_delete_draft_preserves_receipts_and_shared_blobs() {
+    assert!(std::env::var("ASTRAL_DEV_DATA_DIR").is_ok());
+    let before = store::author_state().unwrap();
+    let retained = store::author_new(None).unwrap();
+    let deleted = store::author_new(None).unwrap();
+    let hash = store::put_blob(b"shared author image").unwrap();
+    let shared_image = AuthorFile {
+        id: "shared-image".into(),
+        sha256: hash.clone(),
+        ..Default::default()
+    };
+    let receipt = AuthorReceipt {
+        id: uuid::Uuid::new_v4().to_string(),
+        draft_id: deleted.id.clone(),
+        status: "exported".into(),
+        ..Default::default()
+    };
+    {
+        let _guard = store::lock().unwrap();
+        let mut state = store::load().unwrap();
+        for draft in state
+            .drafts
+            .iter_mut()
+            .filter(|draft| draft.id == retained.id || draft.id == deleted.id)
+        {
+            draft.images.push(shared_image.clone());
+        }
+        state.receipts.push(receipt.clone());
+        store::save(&state).unwrap();
+    }
+
+    store::author_delete_draft(deleted.id.clone()).unwrap();
+
+    let state = store::author_state().unwrap();
+    assert_eq!(state.drafts.len(), before.drafts.len() + 1);
+    let retained = state
+        .drafts
+        .iter()
+        .find(|draft| draft.id == retained.id)
+        .unwrap();
+    assert_eq!(retained.images.last().unwrap().sha256, hash);
+    assert_eq!(state.receipts.len(), before.receipts.len() + 1);
+    let stored_receipt = state
+        .receipts
+        .iter()
+        .find(|item| item.id == receipt.id)
+        .unwrap();
+    assert_eq!(stored_receipt.draft_id, deleted.id);
+    assert!(store::blob(&hash).unwrap().exists());
+    // 删除后到达的自动保存必须失败，不能重新创建已经确认删除的草稿。
+    assert!(store::author_save(deleted.clone())
+        .unwrap_err()
+        .contains("草稿不存在"));
+    assert!(!store::author_state()
+        .unwrap()
+        .drafts
+        .iter()
+        .any(|draft| draft.id == deleted.id));
+    assert!(store::author_delete_draft(deleted.id).is_err());
+    assert!(store::author_delete_draft("invalid-id".into()).is_err());
 }
 
 #[test]

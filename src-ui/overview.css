@@ -58,6 +58,12 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.version-remote {
+  grid-column: 1/-1;
+  font-size: 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .version-state.update {
   color: var(--warning);
 }

@@ -4,8 +4,9 @@ import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { useQuery } from "@tanstack/react-query";
 import { authorService } from "../core/services/author";
 import { useActions } from "../hooks/useApp";
+import { deleteAuthorDraft as deleteAuthorDraftSession } from "../hooks/useAuthorDraft";
 import { AuthorEditor } from "./author/AuthorEditor";
-import { Empty, Loading, Badge } from "../shared/Ui";
+import { Empty, Loading, Badge, Modal } from "../shared/Ui";
 import type { AuthorDraft } from "../core/ipc/generated/AuthorDraft";
 const statuses: Record<string, string> = {
   exported: "已导出",
@@ -24,6 +25,7 @@ export function AuthorPage() {
   });
   const [tab, setTab] = useState("drafts");
   const [draft, setDraft] = useState<AuthorDraft | null>(null);
+  const [deleteDraft, setDeleteDraft] = useState<AuthorDraft | null>(null);
   const { act, busy, notice } = useActions();
   return (
     <div className="author-page">
@@ -82,8 +84,19 @@ export function AuthorPage() {
                       <strong>{d.metadata.title || "未命名草稿"}</strong>
                       <small>{d.files.length} 个资源</small>
                     </div>
-                    <button className="button" onClick={() => setDraft(d)}>
+                    <button
+                      className="button"
+                      disabled={busy}
+                      onClick={() => setDraft(d)}
+                    >
                       编辑
+                    </button>
+                    <button
+                      className="button danger"
+                      disabled={busy}
+                      onClick={() => setDeleteDraft(d)}
+                    >
+                      删除
                     </button>
                   </div>
                 ))
@@ -165,6 +178,39 @@ export function AuthorPage() {
           )}
           {notice && <p role="status">{notice}</p>}
         </>
+      )}
+      {deleteDraft && (
+        <Modal open title="确认删除草稿" onClose={() => setDeleteDraft(null)}>
+          <div className="wizard-body">
+            <p>
+              确定删除“{deleteDraft.metadata.title || "未命名草稿"}
+              ”吗？此操作无法撤销。
+            </p>
+            <p className="muted">历史投稿回执和本地资源文件会保留。</p>
+            <footer className="wizard-footer">
+              <button
+                className="button"
+                disabled={busy}
+                onClick={() => setDeleteDraft(null)}
+              >
+                取消
+              </button>
+              <button
+                className="button danger"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    await deleteAuthorDraftSession(deleteDraft.id);
+                    setDeleteDraft(null);
+                    await q.refetch();
+                  }, "草稿已删除")
+                }
+              >
+                删除草稿
+              </button>
+            </footer>
+          </div>
+        </Modal>
       )}
     </div>
   );

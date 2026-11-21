@@ -158,5 +158,44 @@ describe("目录与应用契约", () => {
     expect(apxInstallState({ totalFiles: 3, installedFiles: 3 })).toBe(
       "已安装",
     );
+    expect(
+      apxInstallState({
+        totalFiles: 3,
+        installedFiles: 1,
+        localPluginVersion: "1.0.0",
+        remoteVersion: "2.0.0",
+      }),
+    ).toBe("待更新");
+    expect(
+      apxInstallState({
+        totalFiles: 3,
+        installedFiles: 1,
+        localPluginVersion: "2.0.0",
+        remoteVersion: "1.9.0",
+      }),
+    ).toBe("部分安装");
+  });
+  it("APX 按数字分段识别新版，等价版本和未知版本不触发更新提醒", () => {
+    expect(
+      apxInstallState({
+        totalFiles: 3,
+        installedFiles: 3,
+        localPluginVersion: "1.9.0",
+        remoteVersion: "1.10.0",
+      }),
+    ).toBe("待更新");
+    for (const [local, remote] of [
+      ["v2.0", "2.0.0"],
+      ["unknown", "2.0.0"],
+    ]) {
+      expect(
+        apxInstallState({
+          totalFiles: 3,
+          installedFiles: 3,
+          localPluginVersion: local,
+          remoteVersion: remote,
+        }),
+      ).toBe("已安装");
+    }
   });
 });

@@ -423,6 +423,15 @@ pub(crate) fn library_path() -> PathBuf {
     d.join("library.json")
 }
 
+fn decode_library(raw: &str) -> Result<Library, String> {
+    let value: serde_json::Value = serde_json::from_str(raw).map_err(|error| error.to_string())?;
+    let version = value.get("version").and_then(serde_json::Value::as_u64).unwrap_or(0);
+    if version > crate::library::CURRENT_SCHEMA as u64 {
+        return Err(format!("资源索引版本 {version} 高于当前支持版本"));
+    }
+    serde_json::from_value(value).map_err(|error| error.to_string())
+}
+
 /// 历史版本把临时资源放在 `heroes/temporary:.../temporary/`。加载库时把仍在
 /// 旧位置的文件搬到与 heroes 平级的 `temporary/`，并同步 library.json 的
 /// rel_path。包含已禁用的条目；搬移失败时保留原 rel_path，由 cleanup 兜底。
@@ -504,22 +513,25 @@ pub(crate) fn migrate_temporary_vault_layout(lib: &mut Library, vault: &Path) ->
 
 pub(crate) fn load_library() -> Library {
     let p = library_path();
-    let mut lib = fs::read_to_string(&p)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Library>(&s).ok())
-        .or_else(|| {
-            // Never silently discard a corrupt library. Keep the original for
-            // diagnosis and recover the last atomic backup when available.
-            let backup = p.with_extension("json.bak");
-            let corrupt = p.with_extension(format!("json.corrupt-{}", unix_now()));
-            if p.exists() && fs::rename(&p, &corrupt).is_err() {
-                write_log("error", "library_load", "库文件损坏且无法保留副本", None);
+    let current = fs::read_to_string(&p);
+    let mut lib = match current {
+        Ok(raw) => match decode_library(&raw) {
+            Ok(lib) => lib,
+            Err(error) => {
+                write_log("error", "library_load", &format!("资源索引已保留，无法安全加载：{error}"), None);
+                let backup = p.with_extension("json.bak");
+                fs::read_to_string(backup)
+                    .ok()
+                    .and_then(|raw| decode_library(&raw).ok())
+                    .unwrap_or_default()
             }
-            fs::read_to_string(backup)
-                .ok()
-                .and_then(|s| serde_json::from_str::<Library>(&s).ok())
-        })
-        .unwrap_or_default();
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Library::default(),
+        Err(error) => {
+            write_log("error", "library_load", &format!("读取资源索引失败：{error}"), None);
+            Library::default()
+        }
+    };
     crate::apx_directories::migrate_plugin_directories(&mut lib.settings);
     if migrate_temporary_vault_layout(&mut lib, &vault_dir()) > 0 {
         let _ = save_library(&lib);
@@ -530,6 +542,10 @@ pub(crate) fn load_library() -> Library {
 pub(crate) fn save_library(lib: &Library) -> Result<(), String> {
     let s = serde_json::to_string_pretty(lib).map_err(|e| e.to_string())?;
     let target = library_path();
+    if target.exists() && !crate::resource_transaction::has_active_batch() {
+        let raw = fs::read_to_string(&target).map_err(|error| format!("无法核对现有资源索引，拒绝覆盖：{error}"))?;
+        decode_library(&raw).map_err(|error| format!("现有资源索引无效或版本较新，拒绝覆盖：{error}"))?;
+    }
     let temp = target.with_extension("json.part");
     let backup = target.with_extension("json.bak");
     {
@@ -539,23 +555,25 @@ pub(crate) fn save_library(lib: &Library) -> Result<(), String> {
         file.sync_all()
             .map_err(|e| format!("同步库暂存文件失败：{}", e))?;
     }
+    crate::resource_transaction::prepare_library_publish(&temp, &target)?;
     let had_target = target.exists();
     if backup.exists() {
         let _ = fs::remove_file(&backup);
     }
     if had_target {
-        if let Err(error) = fs::rename(&target, &backup) {
+        if let Err(error) = crate::resource_journal::move_new(&target, &backup) {
             let _ = fs::remove_file(&temp);
             return Err(format!("准备替换库索引失败：{}", error));
         }
     }
-    if let Err(error) = fs::rename(&temp, &target) {
+    if let Err(error) = crate::resource_journal::move_new(&temp, &target) {
         if had_target {
-            let _ = fs::rename(&backup, &target);
+            let _ = crate::resource_journal::move_new(&backup, &target);
         }
         let _ = fs::remove_file(&temp);
         return Err(format!("提交库索引失败：{}", error));
     }
+    crate::resource_transaction::library_published()?;
     if had_target {
         let _ = fs::remove_file(&backup);
     }

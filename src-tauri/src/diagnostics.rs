@@ -114,6 +114,10 @@ pub(crate) fn log_client_error(
     message: String,
     stack: Option<String>,
 ) -> Result<(), String> {
+    // WebView 输入不能绕过前端脱敏后把超长文本或凭据写入诊断文件。
+    let operation = crate::diagnostic_redaction::frontend_text(&operation, 256);
+    let message = crate::diagnostic_redaction::frontend_text(&message, 16384);
+    let stack = stack.map(|value| crate::diagnostic_redaction::frontend_text(&value, 16384));
     write_log("error", &operation, &message, stack.as_deref());
     Ok(())
 }

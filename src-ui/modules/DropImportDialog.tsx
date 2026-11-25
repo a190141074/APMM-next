@@ -7,8 +7,14 @@ import { classifyImageRow } from "../core/domain/importClassification";
 import { dropSummary, type DropResult } from "../core/domain/dropImport";
 import { Modal } from "../shared/Ui";
 import { PackageSelection } from "./PackageSelection";
+import { appService } from "../core/services/app";
+import { SessionImportDialog } from "./SessionImportDialog";
 
-export function DropImportDialog({
+export function DropImportDialog(props: Parameters<typeof LegacyDropImportDialog>[0]) {
+  if (appService.native) return <SessionImportDialog initialPaths={props.paths} importKind="images" dropMode onClose={props.onClose} />;
+  return <LegacyDropImportDialog {...props} />;
+}
+function LegacyDropImportDialog({
   paths,
   hasPackages,
   onClose,

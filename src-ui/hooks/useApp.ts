@@ -5,6 +5,7 @@ import { appService } from "../core/services/app";
 import { PLUGIN_STATUS_KEYS } from "../core/services/pluginMarket";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { errorText } from "../core/domain/resources";
+import { reportFrontendError } from "../core/services/diagnostics";
 import { mergeTasks, activeTask } from "../core/domain/tasks";
 import {
   mergeWorkspaceDelta,
@@ -125,6 +126,7 @@ export function useActions() {
         await client.invalidateQueries({ queryKey: ["tasks"] });
         return result;
       } catch (e) {
+        reportFrontendError("ui.action", e);
         setNotice(errorText(e));
         await client.invalidateQueries({ queryKey: ["workspace"] });
         return undefined;

@@ -240,6 +240,20 @@ pub fn commit_phase(app: &tauri::AppHandle) -> Result<(), String> {
     }
     Ok(())
 }
+/// 逐项会话已保存提交事实后才重新开放取消，正在发布的单项始终不能被打断。
+pub(crate) fn item_boundary(app: &tauri::AppHandle) {
+    let Some(manager) = app.try_state::<TaskManager>() else { return; };
+    let snapshot = {
+        let mut entries = manager.entries.lock().unwrap();
+        entries.values_mut().find(|e| e.snapshot.status == "running" && e.snapshot.kind == "import-session").map(|entry| {
+            entry.snapshot.can_cancel = true;
+            entry.snapshot.phase = "between-items".into();
+            entry.snapshot.revision += 1;
+            entry.snapshot.clone()
+        })
+    };
+    if let Some(snapshot) = snapshot { let _ = app.emit("task-progress", snapshot); }
+}
 fn cancel_entry(entry: &mut Entry) -> Result<(), String> {
     if !entry.snapshot.can_cancel {
         return Err("当前任务已结束或正在不可取消的提交阶段".into());

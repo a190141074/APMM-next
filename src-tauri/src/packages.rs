@@ -15,6 +15,11 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::Emitter;
+#[path = "package_session.rs"]
+mod session_persistence;
+pub(crate) use session_persistence::{restore_queue as restore_session_queue, save_queue as save_session_queue};
+#[cfg(test)]
+pub(crate) use session_persistence::{test_queue_identity, test_session_queue};
 
 /* ============ Encrypted .apmod packages ============ */
 
@@ -2053,6 +2058,26 @@ pub(crate) fn package_import_queue_commit_blocking(
     queue_state: Arc<Mutex<Option<PackageImportQueue>>>,
     mutation: Arc<Mutex<()>>,
 ) -> Result<usize, String> {
+    package_commit_with_binding(args, app, queue_state, mutation, None)
+}
+
+/// 持久会话在取得库锁后再次核对原游戏根，避免审查后换根被当作同一提交目标。
+pub(crate) fn package_import_session_commit_blocking(
+    args: PackageQueueCommitArgs,
+    app: tauri::AppHandle,
+    queue_state: Arc<Mutex<Option<PackageImportQueue>>>,
+    mutation: Arc<Mutex<()>>,
+    binding: (String, String),
+) -> Result<usize, String> {
+    package_commit_with_binding(args, app, queue_state, mutation, Some(binding))
+}
+fn package_commit_with_binding(
+    args: PackageQueueCommitArgs,
+    app: tauri::AppHandle,
+    queue_state: Arc<Mutex<Option<PackageImportQueue>>>,
+    mutation: Arc<Mutex<()>>,
+    binding: Option<(String, String)>,
+) -> Result<usize, String> {
     if args.items.is_empty() {
         return Err("请至少选择一个 Mod".into());
     }
@@ -2083,6 +2108,10 @@ pub(crate) fn package_import_queue_commit_blocking(
     let stage = crate::staging::create("package-commit")?;
     ensure_dir(&stage).map_err(|e| e.to_string())?;
     let mut lib = load_library();
+    if let Some((path, identity)) = binding {
+        let current = if lib.settings.modimg_path.is_empty() || !Path::new(&lib.settings.modimg_path).exists() { String::new() } else { crate::resource_journal::root_identity(Path::new(&lib.settings.modimg_path))? };
+        if path != lib.settings.modimg_path || identity != current { return Err("游戏目录已变化，请重新建立导入会话".into()); }
+    }
     let vault = vault_dir();
     let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut reserved_destinations = HashSet::new();

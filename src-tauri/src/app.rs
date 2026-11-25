@@ -40,6 +40,11 @@ where
         eprintln!("{error}");
         return;
     }
+    if let Err(error) = crate::resource_journal::recover(&crate::data_dir()) {
+        crate::write_log("error", "resource.recovery", &error, None);
+        eprintln!("{error}");
+        return;
+    }
     let _migrated = migrate_vault();
     // 启动先保留已存记录，外部重命名和删除交给有文件标识的后台同步判定。
 

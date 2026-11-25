@@ -11,6 +11,8 @@ mod manifest;
 pub(crate) use install::install;
 use install::unpack_archive;
 mod protocol;
+mod cache;
+use cache::PreviewCache;
 pub(crate) use manifest::valid_install_id;
 use manifest::*;
 use protocol::content_type;
@@ -74,9 +76,9 @@ fn version_lock() -> &'static Mutex<()> {
     LOCK.get_or_init(|| Mutex::new(()))
 }
 
-fn manifest_cache() -> &'static Mutex<Vec<Arc<VerifiedPreview>>> {
-    static CACHE: OnceLock<Mutex<Vec<Arc<VerifiedPreview>>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(Vec::new()))
+fn manifest_cache() -> &'static Mutex<PreviewCache<VerifiedPreview>> {
+    static CACHE: OnceLock<Mutex<PreviewCache<VerifiedPreview>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(PreviewCache::new(2)))
 }
 
 fn current_install_id() -> Result<String, String> {
@@ -197,15 +199,11 @@ pub(crate) fn load_install(install_id: &str) -> Result<Arc<VerifiedPreview>, Str
     if !valid_install_id(install_id) || current_install_id().is_err() {
         return Err("预览插件未安装或安装标识无效".into());
     }
-    if let Some(value) = manifest_cache()
-        .lock()
-        .map_err(|_| "预览插件缓存不可用")?
-        .iter()
-        .find(|value| value.install_id == install_id)
-        .cloned()
-    {
-        return Ok(value);
-    }
+    let generation = {
+        let cache = manifest_cache().lock().map_err(|_| "预览插件缓存不可用")?;
+        if let Some(value) = cache.get(|value| value.install_id == install_id) { return Ok(value); }
+        cache.generation()
+    };
     let base = versions_root()
         .canonicalize()
         .map_err(|_| "预览插件版本目录缺失")?;
@@ -257,11 +255,8 @@ pub(crate) fn load_install(install_id: &str) -> Result<Arc<VerifiedPreview>, Str
         official_assets,
     });
     let mut cache = manifest_cache().lock().map_err(|_| "预览插件缓存不可用")?;
-    cache.retain(|value| value.install_id != install_id);
-    cache.push(result.clone());
-    if cache.len() > 2 {
-        cache.remove(0);
-    }
+    // 签名读取期间若发生安装或卸载，旧结果不能重新填回已清除的缓存。
+    cache.insert(generation, result.clone(), |value| value.install_id == install_id)?;
     Ok(result)
 }
 

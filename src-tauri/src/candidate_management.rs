@@ -1,6 +1,8 @@
 //! 候选信息和归属事务；只移动资源库文件，不应用或改写游戏槽位，不修改预设。
 use crate::management_types::*;
 use crate::*;
+mod info_merge;
+pub(crate) use info_merge::CandidateInfoSaveResult;
 
 pub(crate) fn file_mut<'a>(
     lib: &'a mut Library,
@@ -30,9 +32,10 @@ fn slot_from(args: &ActiveArgs) -> ResourceSlot {
 #[tauri::command(rename_all = "camelCase")]
 pub(crate) fn candidate_info_set(
     args: ActiveArgs,
+    base: CandidateInfo,
     mut info: CandidateInfo,
     state: tauri::State<AppState>,
-) -> Result<(), String> {
+) -> Result<CandidateInfoSaveResult, String> {
     for links in [
         &mut info.provenance.author_urls,
         &mut info.provenance.artist_urls,
@@ -77,13 +80,16 @@ pub(crate) fn candidate_info_set(
     }
     let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
     let mut lib = load_library();
-    file_mut(
+    let file = file_mut(
         &mut lib,
         &slot_from(&args),
         args.hash.as_deref().ok_or("请选择候选")?,
-    )?
-    .info = info;
-    save_library(&lib)
+    )?;
+    let result = info_merge::merge_info(&base, &file.info, &info);
+    if !result.saved { return Ok(result); }
+    file.info = result.info.clone();
+    save_library(&lib)?;
+    Ok(result)
 }
 /// 名称只作为展示信息保存，不受文件名字符规则限制，也不移动 PNG 或改写内容哈希。
 pub(crate) fn rename_display(

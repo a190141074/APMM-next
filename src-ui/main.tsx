@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app/App";
 import { AppearanceProvider } from "./hooks/useAppearance";
+import { FrontendErrorBoundary } from "./app/FrontendErrorBoundary";
+import { installGlobalErrorHandlers } from "./core/services/diagnostics";
 import "./style.css";
 import "./workspace.css";
 import "./compact-workspace.css";
@@ -19,12 +21,21 @@ import "./scrollbars.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+const releaseErrorHandlers = installGlobalErrorHandlers(window);
+window.addEventListener("pagehide", releaseErrorHandlers, { once: true });
+if (import.meta.hot)
+  import.meta.hot.dispose(() => {
+    releaseErrorHandlers();
+    window.removeEventListener("pagehide", releaseErrorHandlers);
+  });
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <QueryClientProvider client={client}>
-      <AppearanceProvider>
-        <App />
-      </AppearanceProvider>
-    </QueryClientProvider>
+    <FrontendErrorBoundary>
+      <QueryClientProvider client={client}>
+        <AppearanceProvider>
+          <App />
+        </AppearanceProvider>
+      </QueryClientProvider>
+    </FrontendErrorBoundary>
   </React.StrictMode>,
 );

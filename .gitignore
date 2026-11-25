@@ -19,6 +19,8 @@ tools/*.tmp
 .env
 .env.*
 !.env.example
+**/.envrc
+**/.envrc.*
 **/*.pem
 **/*.pfx
 **/*.p12
@@ -60,9 +62,14 @@ coverage/
 Thumbs.db
 
 # 本机令牌与签名私钥不得随源码发布。
-*-token.txt
-*-token.json
+*-token.*
+*-secret.*
+*-credentials.*
 *.key
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
 
 # 投稿与审核资料保持在独立工作盘，意外放入源码时也不纳入版本控制。
 *.apmmkey

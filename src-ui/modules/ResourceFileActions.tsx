@@ -8,7 +8,7 @@ import { useActions, useWorkspace } from "../hooks/useApp";
 import { slotOfResource, storageCategory } from "../core/domain/resources";
 import { Modal } from "../shared/Ui";
 import { ResourceSlotSelect } from "../shared/ResourceSlotSelect";
-import { CandidateCreditsFields } from "../shared/CandidateCreditsFields";
+import { CandidateInfoEditor } from "./CandidateInfoEditor";
 import { CandidateComparison } from "../shared/CandidateComparison";
 import {
   candidateName,
@@ -24,12 +24,13 @@ export function ResourceFileActions({
   file: ModFile;
   onClose: () => void;
 }) {
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy: actionBusy, notice } = useActions();
+  const [infoBusy, setInfoBusy] = useState(false);
+  const busy = actionBusy || infoBusy;
   const [savedName, setSavedName] = useState(file.sourceName);
   const [name, setName] = useState(candidateName(file.sourceName));
   const [deleting, setDeleting] = useState(false);
   const workspace = useWorkspace();
-  const [info, setInfo] = useState(() => normalizedCandidateInfo(file.info));
   const [target, setTarget] = useState<ResourceRecord | null>(
     row.category === "temporary" ? null : row,
   );
@@ -156,25 +157,14 @@ export function ResourceFileActions({
             <code className="resource-code">{file.hash}</code>
             <p className="resource-code">{file.path}</p>
           </details>
-          <CandidateCreditsFields
-            info={info}
-            onChange={setInfo}
-            disabled={busy}
+          <CandidateInfoEditor
+            key={row.key + ":" + file.hash}
+            initial={normalizedCandidateInfo(file.info)}
+            args={args}
+            disabled={actionBusy}
+            onBusyChange={setInfoBusy}
             onOpen={(url) => void act(() => api.openExternal(url))}
           />
-          <div className="action-row">
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() =>
-                void act(() =>
-                  api.command(IPC.candidate_info_set, { args, info }),
-                )
-              }
-            >
-              保存信息
-            </button>
-          </div>
           <h3>归属</h3>
           <ResourceSlotSelect
             resources={workspace.data?.resources || []}

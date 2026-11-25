@@ -28,10 +28,15 @@ mod app;
 mod appearance;
 mod appearance_commands;
 mod candidate_management;
+mod candidate_trash;
 mod catalog;
 mod classification;
 mod commands;
 mod diagnostics;
+mod diagnostic_redaction;
+mod resource_journal;
+mod storage_usage;
+mod startup_recovery;
 mod directory_files;
 mod directory_monitor;
 mod directory_observation;
@@ -45,6 +50,7 @@ mod helper_process;
 #[cfg(test)]
 mod incremental_tests;
 mod installation;
+mod import_sessions;
 mod library;
 mod logs;
 mod management_types;
@@ -197,6 +203,16 @@ pub fn run() {
         reveal_non_png_mod,
         cleanup_library,
         logs_status,
+        storage_usage::storage_usage,
+        storage_usage::storage_location_reveal,
+        import_sessions::import_session_create,
+        import_sessions::import_sessions_list,
+        import_sessions::import_session_resume,
+        import_sessions::import_session_review,
+        import_sessions::import_session_discard,
+        candidate_trash::candidate_trash_list,
+        candidate_trash::candidate_trash_restore,
+        candidate_trash::candidate_trash_retry_cleanup,
         logs_reveal,
         logs_export,
         log_client_error,

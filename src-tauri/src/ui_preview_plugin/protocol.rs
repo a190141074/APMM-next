@@ -12,9 +12,9 @@ pub(super) fn parse_request_path(path: &str) -> Option<(String, String)> {
     Some((install_id.to_string(), file.to_string()))
 }
 
-pub(super) fn session_cache() -> &'static Mutex<Vec<Arc<ModSessionAssets>>> {
-    static CACHE: OnceLock<Mutex<Vec<Arc<ModSessionAssets>>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(Vec::new()))
+pub(super) fn session_cache() -> &'static Mutex<PreviewCache<ModSessionAssets>> {
+    static CACHE: OnceLock<Mutex<PreviewCache<ModSessionAssets>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(PreviewCache::new(8)))
 }
 
 pub(super) fn valid_session_id(value: &str) -> bool {
@@ -40,15 +40,11 @@ pub(super) fn read_session_assets(session_id: &str) -> Result<Arc<ModSessionAsse
     if !valid_session_id(session_id) {
         return Err("Mod 预览会话标识无效".into());
     }
-    if let Some(session) = session_cache()
-        .lock()
-        .map_err(|_| "Mod 预览缓存不可用")?
-        .iter()
-        .find(|value| value.id == session_id)
-        .cloned()
-    {
-        return Ok(session);
-    }
+    let generation = {
+        let cache = session_cache().lock().map_err(|_| "Mod 预览缓存不可用")?;
+        if let Some(session) = cache.get(|value| value.id == session_id) { return Ok(session); }
+        cache.generation()
+    };
     let root = data_dir().join("assets/mod-previews");
     let real_root = root.canonicalize().map_err(|_| "Mod 预览会话不存在")?;
     let directory = root
@@ -107,11 +103,7 @@ pub(super) fn read_session_assets(session_id: &str) -> Result<Arc<ModSessionAsse
         overrides,
     });
     let mut cache = session_cache().lock().map_err(|_| "Mod 预览缓存不可用")?;
-    cache.retain(|value| value.id != session_id);
-    cache.push(result.clone());
-    if cache.len() > 8 {
-        cache.remove(0);
-    }
+    cache.insert(generation, result.clone(), |value| value.id == session_id)?;
     Ok(result)
 }
 

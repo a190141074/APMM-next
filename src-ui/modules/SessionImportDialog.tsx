@@ -1,0 +1,124 @@
+// 审查草稿可保存并关闭；后台执行与窗口生命周期分离，已完成条目不会再次提交。
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useActions, useWorkspace } from "../hooks/useApp";
+import { IPC } from "../core/ipc/commands";
+import { importSessions } from "../core/services/importSessions";
+import type { ImportSession } from "../core/ipc/generated/ImportSession";
+import { classifyImageRow } from "../core/domain/importClassification";
+import { reviewRows, sessionSummary } from "../core/domain/importReview";
+import { uniquePackages, type ImportTarget } from "../core/domain/packages";
+import { Modal } from "../shared/Ui";
+import { PackageSelection } from "./PackageSelection";
+type Props = { onClose: () => void; initialPaths?: string[]; target?: ImportTarget; importKind?: "images" | "packages" | "all"; resumeSessionId?: string; dropMode?: boolean };
+export function SessionImportDialog({ onClose, initialPaths = [], target, importKind = "all", resumeSessionId, dropMode = false }: Props) {
+  const { api, act, busy, notice, setNotice } = useActions();
+  const workspace = useWorkspace(); const client = useQueryClient();
+  const [paths, setPaths] = useState(initialPaths);
+  const [password, setPassword] = useState("");
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [session, setSession] = useState<ImportSession>();
+  const [rows, setRows] = useState<any[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [apply, setApply] = useState(false);
+  const [filter, setFilter] = useState<"all" | "attention">("all");
+  const [taskId, setTaskId] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [result, setResult] = useState(false);
+  const queue = useRef(""); const waiting = useRef(false);
+  const abort = useRef(new AbortController());
+  const current = useRef<ImportSession>();
+  function adopt(value: ImportSession) {
+    current.current = value; setSession(value);
+    setRows(value.items.map((item) => ({ ...item.row, phase: item.phase, previewUrl: item.row.path || item.row.previewUrl, result: item.result })));
+    setSelected(new Set(value.items.filter((item) => item.selected).map((item) => item.id)));
+    setApply(value.apply); queue.current = value.queueId || "";
+  }
+  useEffect(() => {
+    let disposed = false; abort.current = new AbortController();
+    if (resumeSessionId) void act(async () => {
+      const value = await importSessions.resume(resumeSessionId);
+      if (!disposed) adopt(value);
+    });
+    else void api.command(IPC.credential_default_password_get).then((value) => { if (!disposed && typeof value === "string") setPassword(value); }).catch(() => {});
+    return () => {
+      disposed = true; abort.current.abort();
+      if (queue.current && !waiting.current) void api.command(IPC.package_import_queue_cancel, { args: { queueId: queue.current } }).catch(() => {});
+    };
+  }, [api, resumeSessionId]);
+  async function inspect() {
+    await act(async () => {
+      const packages = uniquePackages(paths);
+      if (packages.length) {
+        const begin = await api.command(IPC.package_import_queue_begin); queue.current = begin.queueId;
+        try { for (const path of packages) await api.command(IPC.package_import_queue_add, { args: { queueId: begin.queueId, path, password: passwords[path] || password } }); }
+        catch (error) { await api.command(IPC.package_import_queue_cancel, { args: { queueId: begin.queueId } }); queue.current = ""; throw error; }
+      }
+      const value = await importSessions.create(queue.current || null, paths.filter((path) => path.toLowerCase().endsWith(".png")), target, dropMode);
+      setPassword(""); setPasswords({});
+      if (!abort.current.signal.aborted) adopt(value);
+      void client.invalidateQueries({ queryKey: ["import-sessions"] });
+    }, "分析已保存，请审查当前建议");
+  }
+  async function save(accept: boolean) {
+    const base = current.current; if (!base) throw Error("会话尚未读取");
+    const value = await importSessions.review(base, rows.map((row) => ({ id: row.id, selected: selected.has(row.id), target: row.target || null })), apply, accept);
+    adopt(value); void client.invalidateQueries({ queryKey: ["import-sessions"] });
+    return value;
+  }
+  async function close() {
+    if (processing) { onClose(); return; }
+    if (busy) return;
+    if (!session || result) { onClose(); return; }
+    await act(async () => { await save(false); onClose(); }, "会话已保存，可在资源维护中继续");
+  }
+  async function commit() {
+    await act(async () => {
+      const value = await save(true);
+      if (value.acceptedRevision !== value.revision) throw Error("分析建议已经变化，请核对当前内容后再次确认");
+      const id = await importSessions.commit(value);
+      setTaskId(id); setProcessing(true); waiting.current = true;
+      try {
+        const task = await api.waitTask(id, abort.current.signal);
+        if (abort.current.signal.aborted) return;
+        if (task.status === "completed" && task.result) { adopt(task.result as unknown as ImportSession); setResult(true); }
+        else { const resumed = await importSessions.resume(value.id); adopt(resumed); setResult(true); setNotice(task.message); }
+      } finally {
+        waiting.current = false; if (!abort.current.signal.aborted) setProcessing(false);
+        void client.invalidateQueries({ queryKey: ["import-sessions"] });
+      }
+    }, "逐项结果已保存");
+  }
+  const summary = session ? sessionSummary(session.items) : null;
+  const visible = reviewRows(rows, filter);
+  return <Modal open wide title="导入审查会话" onClose={() => void close()}>
+    <div className="wizard-body">
+      {!session ? <>
+        <p>分析和审查选择可以保留，在设置的资源维护中继续。包的已校验图片会保留为本机会话暂存，密码仅用于本次解密。</p>
+        <button className="button" disabled={busy || !!resumeSessionId} onClick={() => void act(async () => { const chosen = await api.chooseFiles(importKind); const additions = Array.isArray(chosen) ? chosen : chosen ? [chosen] : []; setPaths([...new Set([...paths, ...additions])]); })}>选择文件</button>
+        {paths.map((path) => <div className="path-row" key={path}><span>{path}</span><button className="text-button" onClick={() => setPaths(paths.filter((p) => p !== path))}>移除</button></div>)}
+        {!!uniquePackages(paths).length && <label className="field">包密码<input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
+        {uniquePackages(paths).length > 1 && uniquePackages(paths).map((path) => <label className="field" key={path}>单包密码：{path.split(/[\/]/).pop()}<input type="password" autoComplete="off" placeholder="留空使用包密码" value={passwords[path] || ""} onChange={(e) => setPasswords({ ...passwords, [path]: e.target.value })} /></label>)}
+        <button className="button primary" disabled={busy || !paths.length || !!resumeSessionId} onClick={() => void inspect()}>分析并保存</button>
+      </> : processing ? <>
+        <h2>正在处理逐项导入</h2><progress /><p>任务 {taskId}。关闭窗口后任务继续，提交结果会保留。</p>
+        <button className="button" onClick={() => void act(() => api.cancel(taskId), "正在请求取消尚未提交的条目")}>取消后续处理</button>
+        <button className="button" onClick={onClose}>关闭窗口</button>
+      </> : result && summary ? <>
+        <h2>{session.state === "completed" ? "处理完成" : "部分内容尚未完成"}</h2>
+        <p>成功 {summary.success} · 跳过 {summary.skipped} · 失败 {summary.failed}</p>
+        {summary.errors.map((text, index) => <p className="danger" key={index}>{text}</p>)}
+        {summary.warnings.map((text, index) => <p key={index}>{text}</p>)}
+        {session.state !== "completed" && <button className="button" onClick={() => setResult(false)}>继续审查未完成条目</button>}
+        <button className="button primary" onClick={onClose}>返回工作区</button>
+      </> : <>
+        <p>会话 {session.id} · 分析版本 {session.revision} · 已选 {selected.size} / {rows.length}。未知来源默认不选，确认归属后可选择。</p>
+        <div className="action-row"><button className="button" onClick={() => setFilter(filter === "all" ? "attention" : "all")}>{filter === "all" ? "只看待处理与冲突" : "显示全部"}</button><button className="button" onClick={() => setSelected(new Set(rows.filter((row) => row.phase === "completed" ? selected.has(row.id) : row.status !== "error" && row.status !== "duplicate").map((row) => row.id)))}>选择可导入条目</button></div>
+        <PackageSelection rows={visible} selected={selected} onSelect={(next) => setSelected(new Set([...next, ...rows.filter((row) => row.phase === "completed" && selected.has(row.id)).map((row) => row.id)]))} resources={workspace.data?.resources || []} queue={queue.current} onTarget={(id, targetRow) => setRows((old) => old.map((row) => row.id === id && row.phase !== "completed" ? classifyImageRow(row, targetRow) : row))} />
+        <label className="check-field"><input type="checkbox" checked={apply} onChange={(e) => setApply(e.target.checked)} />应用包内所选 Mod（图片按导入入口规则处理）</label>
+        <div className="dialog-footer"><button className="button" disabled={busy} onClick={() => void close()}>保留并关闭</button><button className="button" disabled={busy} onClick={() => void act(() => save(false), "审查选择已保存")}>保存审查</button><button className="button primary" disabled={busy || !rows.some((row) => selected.has(row.id) && row.phase !== "completed")} onClick={() => void commit()}>确认当前版本并导入</button></div>
+      </>}
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  </Modal>;
+}

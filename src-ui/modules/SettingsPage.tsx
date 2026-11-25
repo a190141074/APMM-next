@@ -13,6 +13,7 @@ const categories = [
   ["about", "关于"],
 ];
 import { MaintenancePanel } from "./MaintenancePanel";
+import { StorageUsagePanel } from "./StorageUsagePanel";
 import { IPC } from "../core/ipc/commands";
 import { lazy, Suspense } from "react";
 import { FolderOpen, Download, Archive, ShieldCheck, Copy } from "lucide-react";
@@ -383,7 +384,10 @@ export function SettingsPage({
             </section>
           )}
           {category === "maintenance" && (
-            <MaintenancePanel snapshot={snapshot} />
+            <>
+              <StorageUsagePanel />
+              <MaintenancePanel snapshot={snapshot} />
+            </>
           )}
         </div>
       </div>

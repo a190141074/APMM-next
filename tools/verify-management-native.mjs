@@ -206,7 +206,7 @@ try {
     },
     note: "只存本机的备注",
   };
-  await call("candidate_info_set", { args: argsFor(A, hA), info });
+  await call("candidate_info_set", { args: argsFor(A, hA), base: (await row(A)).files.find((f) => f.hash === hA).info, info });
   const fa = (await row(A)).files.find((f) => f.hash === hA);
   assert.equal(sha(fa.path), hA);
   assert.equal(
@@ -277,6 +277,7 @@ try {
   assert.equal(preview.files[0].meta.provenance.note, undefined);
   await call("candidate_info_set", {
     args: argsFor(A, hA),
+    base: (await row(A)).files.find((f) => f.hash === hA).info,
     info: {
       provenance: {
         author: "本机优先",
@@ -447,6 +448,7 @@ try {
   });
   await call("candidate_info_set", {
     args: argsFor(T, hUnknown),
+    base: (await row(T)).files.find((f) => f.hash === hUnknown).info,
     info: {
       provenance: { author: "临时作者", sourceUrl: "", version: "" },
       note: "归类备注",

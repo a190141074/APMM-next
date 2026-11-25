@@ -108,7 +108,7 @@ export function PackageSelection({
       ],
       label: meta.sourceName || canonical,
       description: canonical,
-      disabled: row.status === "error",
+      disabled: row.status === "error" || row.phase === "completed",
       value: { row, meta },
     };
   });
@@ -136,7 +136,9 @@ export function PackageSelection({
           return (
             <>
               <Badge>
-                {row.status === "duplicate"
+                {row.phase === "completed"
+                  ? "已完成"
+                  : row.status === "duplicate"
                   ? "相同文件"
                   : row.status === "error"
                     ? "无法导入"
@@ -145,7 +147,8 @@ export function PackageSelection({
                       : "可处理"}
               </Badge>
               {row.error && <small className="danger">{row.error}</small>}
-              {row.path && row.status !== "error" && onTarget && (
+              {row.result?.reason && <small className="danger">{row.result.reason}</small>}
+              {row.path && row.status !== "error" && row.phase !== "completed" && onTarget && (
                 <div className="package-classification">
                   <ResourceSlotSelect
                     resources={resources}

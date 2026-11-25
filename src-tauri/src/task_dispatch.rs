@@ -25,6 +25,7 @@ pub fn task_execute(
             | "package-export"
             | "quick-export"
             | "package-commit"
+            | "import-session"
             | "migration"
             | "update-download"
             | "aux-install"
@@ -110,6 +111,14 @@ pub fn task_execute(
                     })
                     .await
                     .map_err(|e| e.to_string())?
+                }
+                "import-session" => {
+                    let handle = app.clone();
+                    let session_id = value("id");
+                    let revision = args["revision"].as_u64().ok_or("缺少导入审查版本")?;
+                    tauri::async_runtime::spawn_blocking(move || {
+                        crate::import_sessions::execute(session_id, revision, handle)
+                    }).await.map_err(|e| e.to_string())?
                 }
                 "preview" => preview_download(Some(false), app.clone(), app.state())
                     .await

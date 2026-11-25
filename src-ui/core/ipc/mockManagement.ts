@@ -4,6 +4,7 @@ import type { GlobalPreset } from "./generated/GlobalPreset";
 import type { PresetPreview } from "./generated/PresetPreview";
 import { IPC } from "./commands";
 import { slotOfResource } from "../domain/resources";
+import { mockCandidateInfo } from "./mockCandidateInfo";
 const presets = new Map<string, GlobalPreset>();
 export function mockManagement(
   command: string,
@@ -122,7 +123,12 @@ export function mockManagement(
     );
     const f = r?.files.find((f) => f.hash === args.args.hash);
     if (!r || !f) throw Error("候选不存在");
-    if (command === IPC.candidate_info_set) f.info = args.info;
+    if (command === IPC.candidate_info_set) {
+      if (!args.base) throw Error("缺少编辑基线，请重新打开模组信息");
+      const result = mockCandidateInfo(args.base, f.info!, args.info);
+      if (result.saved) f.info = result.info;
+      value = result;
+    }
     else if (command === IPC.rename_file) {
       f.sourceName = args.args.name;
       value = f.sourceName;

@@ -15,8 +15,14 @@ import { Modal } from "../shared/Ui";
 import { uniquePackages, type ImportTarget } from "../core/domain/packages";
 import { PackageSelection } from "./PackageSelection";
 import { addResult, type Summary } from "../core/domain/packageResults";
+import { appService } from "../core/services/app";
+import { SessionImportDialog } from "./SessionImportDialog";
 
-export function PackageDialog({
+export function PackageDialog(props: Parameters<typeof LegacyPackageDialog>[0] & { resumeSessionId?: string; dropMode?: boolean }) {
+  if (props.mode === "import" && appService.native) return <SessionImportDialog {...props} />;
+  return <LegacyPackageDialog {...props} />;
+}
+function LegacyPackageDialog({
   mode,
   onClose,
   initialPaths = [],

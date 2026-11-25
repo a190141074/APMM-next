@@ -4,6 +4,7 @@ import { IPC } from "../core/ipc/commands";
 import { useActions, usePreviewStatus, useTasks } from "../hooks/useApp";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import { Modal, Badge } from "../shared/Ui";
+import { ImportSessionsPanel } from "./ImportSessionsPanel";
 export function MaintenancePanel({
   snapshot,
 }: {
@@ -31,6 +32,7 @@ export function MaintenancePanel({
   return (
     <section className="settings-card">
       <h2>资源维护与导入记录</h2>
+      <ImportSessionsPanel />
       <p>
         本地原图 {local} · 缺少预览 {missing} ·{" "}
         {preview.data?.message || preview.data?.error || "正在读取预览缓存"}

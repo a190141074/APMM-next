@@ -42,15 +42,24 @@ for (const file of files) {
     issues.push({ file, reason: "private-or-generated-directory" });
   if (data.includes(0)) continue;
   const content = data.toString("utf8");
-  const urlContent = [
-    "src-tauri/src/author/cover_tests.rs",
-    "workshop-service/tests/test_local.py",
-  ].includes(file)
-    ? content.replaceAll(
-        "https://" + "user:pass@example.com",
-        "https://example.com",
-      )
-    : content;
+  let urlContent = content;
+  const credentialUrlSamples = {
+    "src-tauri/src/author/cover_tests.rs": [
+      ["https://" + "user:pass@example.com", "https://example.com"],
+    ],
+    "workshop-service/tests/test_local.py": [
+      ["https://" + "user:pass@example.com", "https://example.com"],
+    ],
+    "src-tauri/src/diagnostic_redaction.rs": [
+      ["https://" + "user:pass@example.test", "https://example.test"],
+    ],
+    "src-ui/core/domain/diagnostics.test.ts": [
+      ["https://" + "alice:pass-secret@example.test", "https://example.test"],
+      ["https://" + "url-user:url-password@example.test", "https://example.test"],
+    ],
+  }[file] ?? [];
+  for (const [sample, safeUrl] of credentialUrlSamples)
+    urlContent = urlContent.replaceAll(sample, safeUrl);
   if (
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}\b|github_pat_[A-Za-z0-9_]{30,}|\bAKIA[A-Z0-9]{16}\b/.test(
       content,

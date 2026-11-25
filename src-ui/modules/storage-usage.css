@@ -1,0 +1,64 @@
+.storage-usage-heading,
+.storage-usage-entry-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.storage-usage-heading > div {
+  flex: 1;
+  min-width: 200px;
+}
+.storage-usage-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+}
+.storage-usage-entry {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.storage-usage-entry h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.storage-usage-entry p {
+  margin: 8px 0;
+}
+.storage-usage-entry-heading strong {
+  font-size: 12px;
+}
+.storage-usage-flags {
+  display: flex;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.storage-usage-location {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.storage-usage-location code,
+.storage-usage-errors li {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.storage-usage-location > span {
+  opacity: 0.75;
+}
+.storage-usage-errors {
+  margin: 10px 0;
+  font-size: 12px;
+}
+.storage-usage-errors ul {
+  padding-left: 18px;
+}
+.storage-usage-entry > .button {
+  margin-top: 8px;
+}

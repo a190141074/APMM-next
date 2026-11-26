@@ -264,14 +264,16 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             crate::file_verification::library_token(&baseline),
                             observation_token(&observation)
                         );
+                        let mut commit_timings = None;
                         let error = if attempt != last_attempt || force {
-                            let result = crate::directory_scan::commit(
+                            let (result, timings) = crate::directory_scan::commit(
                                 &app,
                                 &baseline,
                                 &observation,
                                 stable_generation,
                                 checkpoint,
                             )?;
+                            commit_timings = Some(timings);
                             known_library = crate::file_verification::library_token(
                                 &crate::directory_scan::read_library(&app)?,
                             );
@@ -293,7 +295,13 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                         if let Err(e) = cache.save(&crate::directory_scan::cache_path()) {
                             write_log("warn", "directory.cache", &e, None);
                         }
-                        let detail = serde_json::json!({"elapsedMs":started.elapsed().as_millis(),"force":force,"stats":observation.stats});
+                        let detail = serde_json::json!({
+                            "elapsedMs": started.elapsed().as_millis(),
+                            "force": force,
+                            "stats": observation.stats,
+                            "scan": observation.metrics,
+                            "commit": commit_timings,
+                        });
                         write_log(
                             "info",
                             "directory.incremental",

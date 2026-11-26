@@ -98,7 +98,7 @@ pub(crate) fn create_task(
     }
     let current_game = crate::directory_observation::Observation {
         roots: std::collections::BTreeMap::from([(game.clone(), observation.root(&game)?.clone())]),
-        stats: Default::default(),
+        ..Default::default()
     };
     if !current_game.stable() {
         return Err("游戏目录在保存前发生变化，请重新创建预设".into());

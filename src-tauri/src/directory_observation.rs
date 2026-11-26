@@ -1,7 +1,8 @@
 //! 扫描观察与库提交分离；错误保留为观察结果，不能把无法读取误判成删除。
 use crate::file_verification::{Stamp, VerificationCache, VerificationStats, VerifiedFile};
 use crate::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
 
 #[derive(Default, Clone)]
 pub(crate) struct RootObservation {
@@ -9,10 +10,22 @@ pub(crate) struct RootObservation {
     directories: BTreeMap<PathBuf, SystemTime>,
 }
 
+#[derive(Default, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ObservationMetrics {
+    pub scopes: usize,
+    pub entries: usize,
+    pub prepare_ns: u128,
+    pub enumerate_ns: u128,
+    pub verify_ns: u128,
+    pub collect_ns: u128,
+}
+
 #[derive(Default, Clone)]
 pub(crate) struct Observation {
     pub roots: BTreeMap<PathBuf, RootObservation>,
     pub stats: VerificationStats,
+    pub metrics: ObservationMetrics,
 }
 
 impl Observation {
@@ -32,28 +45,57 @@ impl Observation {
         checkpoint: impl Fn() -> Result<(), String>,
         progress: impl Fn(usize, usize),
     ) -> Result<Self, String> {
-        let mut result = prior.cloned().unwrap_or_default();
+        let started = Instant::now();
+        checkpoint()?;
+        // 强制重扫会重建全部观察，不复制随后即被丢弃的旧文件表。
+        let mut result = if force {
+            Self::default()
+        } else {
+            prior.cloned().unwrap_or_default()
+        };
         result.stats = VerificationStats::default();
+        result.metrics = ObservationMetrics::default();
         result.roots.retain(|p, _| roots.contains(p));
+        let dirty_set: BTreeSet<_> = dirty.iter().cloned().collect();
         let mut pending = Vec::new();
+        result.metrics.prepare_ns = started.elapsed().as_nanos();
         for root in roots {
-            // 根消失或无权访问时整轮失败，保留资源库，不将旧候选清空。
+            checkpoint()?;
+            let enumerating = Instant::now();
+            // 根不可读或变为链接时整轮失败，不能提交空观察清除旧候选。
+            let meta = fs::symlink_metadata(root)
+                .map_err(|e| format!("无法读取目录 {}：{e}", root.display()))?;
+            if !meta.is_dir() || meta.file_type().is_symlink() {
+                return Err(format!("目录类型发生变化：{}", root.display()));
+            }
             fs::read_dir(root).map_err(|e| format!("无法读取目录 {}：{e}", root.display()))?;
+            result.metrics.enumerate_ns += enumerating.elapsed().as_nanos();
+            let preparing = Instant::now();
             let all = force || prior.is_none() || !result.roots.contains_key(root);
             let scopes = if all {
                 vec![root.clone()]
             } else {
-                dirty
-                    .iter()
-                    .filter(|p| p.starts_with(root))
-                    .cloned()
-                    .collect()
+                // 各根分别合并，嵌套根不能被外层根的通知遮蔽。
+                compact_scopes(
+                    &dirty
+                        .iter()
+                        .filter(|p| p.starts_with(root))
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                )
             };
             let entry = result.roots.entry(root.clone()).or_default();
+            result.metrics.scopes += scopes.len();
+            if !scopes.is_empty() {
+                // 每个根只筛选一次旧观察，避免一批通知反复遍历整张文件表。
+                let scope_set: BTreeSet<_> = scopes.iter().cloned().collect();
+                entry.files.retain(|p, _| !covered(p, &scope_set));
+                entry.directories.retain(|p, _| !covered(p, &scope_set));
+            }
+            result.metrics.prepare_ns += preparing.elapsed().as_nanos();
+            let enumerating = Instant::now();
             for scope in scopes {
                 checkpoint()?;
-                entry.files.retain(|p, _| !p.starts_with(&scope));
-                entry.directories.retain(|p, _| !p.starts_with(&scope));
                 // 新增或删除会改变父目录时间；提交复核也能发现枚举后才出现的文件。
                 for ancestor in scope
                     .ancestors()
@@ -71,6 +113,11 @@ impl Observation {
                             remember_directory(&folder, &mut entry.directories)?;
                             for item in fs::read_dir(&folder).map_err(|e| e.to_string())? {
                                 let item = item.map_err(|e| e.to_string())?;
+                                result.metrics.entries += 1;
+                                // 大目录即使没有图片，也需定期响应取消。
+                                if result.metrics.entries % 64 == 0 {
+                                    checkpoint()?;
+                                }
                                 let kind = item.file_type().map_err(|e| e.to_string())?;
                                 if kind.is_symlink() {
                                     continue;
@@ -96,14 +143,18 @@ impl Observation {
                     Err(e) => return Err(format!("{}：{e}", scope.display())),
                 }
             }
+            result.metrics.enumerate_ns += enumerating.elapsed().as_nanos();
         }
+        let preparing = Instant::now();
         pending.sort();
         pending.dedup();
+        result.metrics.prepare_ns += preparing.elapsed().as_nanos();
+        let verifying = Instant::now();
         let total = pending.len();
         for (i, (root, path)) in pending.into_iter().enumerate() {
             checkpoint()?;
             // 内容变化通知必须重读，即使外部工具恢复了时间戳；启动可复用元数据。
-            let must_read = force || dirty.iter().any(|p| path.starts_with(p));
+            let must_read = force || covered(&path, &dirty_set);
             let value = cache.verify(&path, true, must_read, &mut result.stats);
             result
                 .roots
@@ -115,12 +166,15 @@ impl Observation {
                 progress(i + 1, total);
             }
         }
+        result.metrics.verify_ns = verifying.elapsed().as_nanos();
+        result.metrics.collect_ns = started.elapsed().as_nanos();
         Ok(result)
     }
 
     pub fn stable(&self) -> bool {
         self.roots.iter().all(|(root, files)| {
-            root.is_dir()
+            fs::symlink_metadata(root)
+                .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
                 && files.directories.iter().all(|(path, time)| {
                     fs::symlink_metadata(path)
                         .ok()
@@ -140,6 +194,28 @@ impl Observation {
         cache
             .entries
             .retain(|p, _| self.roots.values().any(|root| root.files.contains_key(p)));
+    }
+}
+
+/// 按路径组件合并范围；相似文件名前缀不代表父子关系。
+fn compact_scopes(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut paths = paths.to_vec();
+    paths.sort();
+    let mut compact: Vec<PathBuf> = Vec::with_capacity(paths.len());
+    for path in paths {
+        if !compact.last().is_some_and(|parent| path.starts_with(parent)) {
+            compact.push(path);
+        }
+    }
+    compact
+}
+
+fn covered(path: &Path, scopes: &BTreeSet<PathBuf>) -> bool {
+    match scopes.len() {
+        0 => false,
+        // 单文件通知和已合并的整根范围最常见，避免逐级查找祖先集合。
+        1 => path.starts_with(scopes.first().unwrap()),
+        _ => path.ancestors().any(|ancestor| scopes.contains(ancestor)),
     }
 }
 
@@ -170,3 +246,11 @@ pub(crate) fn full(
     let mut cache = VerificationCache::default();
     Observation::collect(&roots, &mut cache, None, &[], true, checkpoint, |_, _| {})
 }
+
+#[cfg(test)]
+#[path = "../../test/rust/directory_observation_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "../../test/rust/directory_scan_benchmarks.rs"]
+mod scan_benchmarks;

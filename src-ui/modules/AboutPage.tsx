@@ -126,6 +126,14 @@ export default function AboutPage({
           </div>
           <div className="credit-row">
             <div>
+              <strong>fd / ripgrep</strong>
+              <small>目录遍历与分阶段扫描思路参考，未引入代码或依赖</small>
+            </div>
+            {link("fd", "https://github.com/sharkdp/fd")}
+            {link("ripgrep", "https://github.com/BurntSushi/ripgrep")}
+          </div>
+          <div className="credit-row">
+            <div>
               <strong>JASM</strong>
               <small>模组管理体验参考</small>
             </div>

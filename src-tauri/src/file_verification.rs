@@ -1,6 +1,7 @@
 //! 文件校验的可重建缓存。元数据只用于快速筛选，强制校验和实际应用不信任缓存。
 use crate::*;
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 const SCHEMA: u32 = 1;
 
@@ -46,6 +47,9 @@ pub(crate) struct VerificationStats {
     pub content_reads: usize,
     pub decoded: usize,
     pub hashed_bytes: u64,
+    pub stamp_ns: u128,
+    pub hash_ns: u128,
+    pub decode_ns: u128,
 }
 
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -86,7 +90,10 @@ impl VerificationCache {
         force: bool,
         stats: &mut VerificationStats,
     ) -> Result<VerifiedFile, String> {
-        let stamp = match Stamp::read(path) {
+        let started = Instant::now();
+        let stamp = Stamp::read(path);
+        stats.stamp_ns += started.elapsed().as_nanos();
+        let stamp = match stamp {
             Ok(stamp) => stamp,
             Err(error) => {
                 self.entries.remove(path);
@@ -102,14 +109,23 @@ impl VerificationCache {
         }
         // 强制校验可能发现保留全部元数据的坏图，不能在下次启动再次命中已否定的结果。
         self.entries.remove(path);
-        let hash = sha256_file(path)?;
+        let started = Instant::now();
+        let hash = sha256_file(path);
+        stats.hash_ns += started.elapsed().as_nanos();
+        let hash = hash?;
         stats.content_reads += 1;
         stats.hashed_bytes += stamp.len;
         if png {
-            crate::image_import::validate_png(path)?;
+            let started = Instant::now();
+            let result = crate::image_import::validate_png(path);
+            stats.decode_ns += started.elapsed().as_nanos();
+            result?;
             stats.decoded += 1;
         }
-        if Stamp::read(path)? != stamp {
+        let started = Instant::now();
+        let after = Stamp::read(path);
+        stats.stamp_ns += started.elapsed().as_nanos();
+        if after? != stamp {
             return Err(format!("文件仍在写入，等待稳定后重试：{}", path.display()));
         }
         let value = VerifiedFile { stamp, hash, png };

@@ -4,6 +4,13 @@ use crate::file_verification::{library_token, VerificationCache};
 use crate::*;
 use tauri::Manager;
 
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CommitTimings {
+    validate_ns: u128,
+    write_ns: u128,
+}
+
 pub(crate) const RETRY: &str = "目录或资源库在扫描期间发生变化，重新排队";
 
 pub(crate) fn can_commit(baseline: &Library, current: &Library, observation: &Observation) -> bool {
@@ -45,17 +52,20 @@ pub(crate) fn commit(
     observation: &Observation,
     validate_generation: impl Fn() -> Result<(), String>,
     checkpoint: impl Fn() -> Result<(), String>,
-) -> Result<crate::directory_sync::SyncResult, String> {
+) -> Result<(crate::directory_sync::SyncResult, CommitTimings), String> {
     checkpoint()?;
     validate_generation()?;
     let state = app.state::<AppState>();
     let _guard = state.mutation.lock().map_err(|_| "库写入锁不可用")?;
     let mut lib = load_library();
+    let validating = std::time::Instant::now();
     if !can_commit(baseline, &lib, observation) {
         return Err(RETRY.into());
     }
+    let validate_ns = validating.elapsed().as_nanos();
     checkpoint()?;
     validate_generation()?;
+    let writing = std::time::Instant::now();
     crate::tasks::commit_phase(app)?;
     let game = PathBuf::from(&lib.settings.modimg_path);
     let result = crate::directory_sync::synchronize_observed(
@@ -69,11 +79,18 @@ pub(crate) fn commit(
     if result.changed {
         save_library(&lib)?;
     }
-    Ok(result)
+    Ok((
+        result,
+        CommitTimings {
+            validate_ns,
+            write_ns: writing.elapsed().as_nanos(),
+        },
+    ))
 }
 
 /// 手动扫描始终重读和解码；任务通道由任务调度器持有，校验期间不持库锁。
 pub(crate) fn full_scan(app: &tauri::AppHandle) -> Result<crate::ReconcileResult, String> {
+    let started = std::time::Instant::now();
     for _ in 0..3 {
         crate::tasks::checkpoint(app)?;
         let lib = read_library(app)?;
@@ -97,7 +114,7 @@ pub(crate) fn full_scan(app: &tauri::AppHandle) -> Result<crate::ReconcileResult
         ) {
             Err(e) if e == RETRY => continue,
             Err(e) => return Err(e),
-            Ok(result) => {
+            Ok((result, commit_timings)) => {
                 observed.trim_cache(&mut cache);
                 if let Err(e) = cache.save(&cache_path()) {
                     write_log("warn", "directory.cache", &e, None);
@@ -106,11 +123,16 @@ pub(crate) fn full_scan(app: &tauri::AppHandle) -> Result<crate::ReconcileResult
                 let added = crate::candidate_management::candidates(&current)
                     .len()
                     .saturating_sub(crate::candidate_management::candidates(&lib).len());
+                // 保留完整扫描原有的顶层计数字段，诊断计时只作追加。
+                let mut detail = serde_json::to_value(&observed.stats).expect("校验统计可序列化");
+                detail["elapsedMs"] = serde_json::json!(started.elapsed().as_millis());
+                detail["scan"] = serde_json::json!(observed.metrics);
+                detail["commit"] = serde_json::json!(commit_timings);
                 write_log(
                     "info",
                     "directory.scan",
                     "完整校验完成",
-                    serde_json::to_string(&observed.stats).ok().as_deref(),
+                    Some(&detail.to_string()),
                 );
                 if let Err(e) =
                     crate::workspace_cache::get(app, &app.state::<AppState>().mutation, true)

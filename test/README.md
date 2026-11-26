@@ -39,7 +39,7 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 | 工坊测试 | `python -X utf8 -B -m unittest discover -s test/workshop -p "test_*.py"` |
 | 工具回归 | `node --test test/tools/**/*.test.mjs` |
 
-目录扫描基准随对应生产阶段单独接入；没有对应生产实现时不启用其测试或门禁。每轮测试前后记录 B 盘余量、任务目录大小及共享 target 变化。
+搜索、缩略图与目录扫描均使用下述真实生产入口的隔离回归及基准。每轮测试前后记录 B 盘余量、任务目录大小及共享 target 变化。
 
 ## 资源搜索与缩略图
 
@@ -48,6 +48,14 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 基准分别记录首次查询、可命中缓存的重复查询、新数组版本查询与页面完整分组。Node CPU 小样本与近似 heap 差不能代替真实 WebView 帧时间、玩家 Mod 库或精确索引内存；不以时间阈值作为测试断言。搜索语义和有界缓存回归为 `pnpm.cmd test -- test/frontend/core/domain/resourceSearch.test.ts`。
 
 缩略图定向回归使用 `node tools/cargo.mjs test --lib --no-default-features --features tauri/test --locked --offline thumbnails::tests -- --test-threads=1`，复用当前 MSVC target。覆盖读源前同源批次、后到请求重哈希、取消/重试与配额释放，保持 384-v1 PNG 和原图不变；不把这些测试视作真实 WebView 或游戏验证。
+
+## 目录扫描基准
+
+按上述隔离环境设置 `APMM_WORK_DIR`、`APMM_REPORT_DIR`，并以 `APMM_BENCH_LABEL` 区分运行轮次。在可用的 Rust 工具链中执行 `cargo test --manifest-path src-tauri/Cargo.toml --lib --features tauri/test directory_observation::scan_benchmarks -- --ignored --nocapture --test-threads=1`；正常测试默认忽略此用例。本机 Windows MSVC 使用 `node tools/cargo.mjs test --lib --no-default-features --features tauri/test --locked --offline directory_observation::scan_benchmarks -- --ignored --nocapture --test-threads=1`，复用现有 target。相关语义回归过滤词为 `directory_observation::tests`、`incremental_tests` 与 `preset_domain::capture_tests`。`tauri/test` 是现有作品资料测试使用 mock_context 所需的测试功能。
+
+`test/rust/directory_scan_benchmarks.rs` 调用真实 `Observation::collect`，在独立夹具中生成 128 个目录、1024 张 2×2 PNG 和 1024 个非图片文件；不读取玩家库。每组预热一次、计时九次，覆盖暖缓存启动、单文件通知、257 个父子重叠通知和带旧观察的强制检查。逐次比较完整相对路径/内容摘要与强制结果，并断言强制/通知路径的哈希读取及解码次数；缓存与夹具克隆、摘要和报告整理不计入收集时间。
+
+报告独占写入 `APMM_REPORT_DIR/directory-scan-<label>-<UUID>.json`，包含全部耗时样本、校验计数和夹具/结果摘要。对照旧实现时，必须保留同一基准、输入摘要、编译配置和校验语义；不能仅关闭校验来制造收益。操作系统文件缓存已预热，2×2 合成图片与 调试构建数据都不能代替正式 MSVC 包、大图片玩家库、WebView 响应或功耗验证；不设脆弱的耗时断言。
 
 移动测试文件时同步相对导入、mock 目标、`import.meta.url`、Python `__file__` 和 PowerShell `$PSScriptRoot`；Rust 保留私有测试接线，不扩大生产可见性。
 

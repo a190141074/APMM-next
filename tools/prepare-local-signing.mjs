@@ -1,4 +1,5 @@
 // 为本地验收生成独立签名身份，私钥只写入源码目录以外的用户配置目录。
+// 修改说明（2026-11-26）：生成配置时保留验签公钥的用途说明。
 import { generateKeyPairSync } from "node:crypto";
 import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -27,6 +28,8 @@ writeFileSync(
   JSON.stringify(
     {
       schema: 1,
+      _commentPublicKey:
+        "publicKey 是资产插件清单的 Ed25519 验签公钥（32 字节十六进制），可以公开；此处不保存签名私钥或访问令牌。",
       publicKey: publicKey
         .export({ format: "der", type: "spki" })
         .subarray(-32)

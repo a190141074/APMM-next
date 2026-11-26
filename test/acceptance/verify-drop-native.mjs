@@ -1,4 +1,5 @@
 // 发行 WebView 与真实 IPC 的隔离验收；Tauri 事件合成单独标记，不冒充资源管理器拖入。
+// 修改说明（2026-11-26）：补充验收包固定密码的使用范围。
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
@@ -368,6 +369,7 @@ try {
   checks.push("真实后台任务在未配置游戏目录时保留入库并报告应用失败");
   const exported = await runTask("package-export", {
     destination: packagePath,
+    // 此固定密码仅用于本脚本生成的临时 APMod 验收包，不是账户凭据或正式默认密码。
     password: "drop-fixture",
     mode: "zip",
     includeApplicationState: false,

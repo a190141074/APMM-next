@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "_commentPublicKey": "publicKey 是资产插件清单的 Ed25519 验签公钥（32 字节十六进制），可以公开；此处不保存签名私钥或访问令牌。",
   "publicKey": "e17ef531a401ba85ecd4dcf438f2f0a467e00a31d0fb46e38462ea6d06f2764b",
   "baseUrl": "https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/auxiliary/asset-tool",
   "channel": "local-acceptance"

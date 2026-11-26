@@ -1,3 +1,4 @@
+import { rankScopedSearch, type SearchMode } from "./resourceSearch";
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 import sectionDefinitions from "../../../config/sections.json";
 export type Route =
@@ -42,125 +43,7 @@ export const labels: Record<Route, string> = {
   settings: "设置",
 };
 export type Filter = "all" | "applied" | "has-mod" | "no-mod";
-export type SearchMode = "smart" | "id";
-export function searchText(r: ResourceRecord, mode: SearchMode) {
-  const identity = `${r.key} ${r.entityId} ${r.canonical} ${r.fullName} ${r.files.map((f) => `${f.sourceName} ${f.hash}`).join(" ")}`;
-  return (
-    mode === "id"
-      ? identity
-      : `${identity} ${r.entityName} ${(r.aliases || []).join(" ")} ${r.resourceLabel} ${r.sectionLabel} ${r.variantLabel}`
-  ).toLowerCase();
-}
-export function matchesSearch(
-  r: ResourceRecord,
-  query: string,
-  mode: SearchMode = "smart",
-) {
-  return searchScore(r, query, mode) !== null;
-}
-function directSearch(r: ResourceRecord, query: string, mode: SearchMode) {
-  const text = searchText(r, mode);
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => text.includes(w));
-}
-// 编辑距离只用于名称和昵称，稳定身份只参与直接匹配及同分排序。
-export function editDistance(a: string, b: string) {
-  const left = [...a],
-    right = [...b];
-  let previous = right.map((_, i) => i + 1);
-  previous.unshift(0);
-  for (let i = 0; i < left.length; i++) {
-    const next = [i + 1];
-    for (let j = 0; j < right.length; j++)
-      next.push(
-        Math.min(
-          next[j] + 1,
-          previous[j + 1] + 1,
-          previous[j] + (left[i] === right[j] ? 0 : 1),
-        ),
-      );
-    previous = next;
-  }
-  return previous[right.length];
-}
-export function searchScore(
-  r: ResourceRecord,
-  query: string,
-  mode: SearchMode = "smart",
-): number | null {
-  if (directSearch(r, query, mode)) return 0;
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (
-    mode === "id" ||
-    words.some(
-      (w) =>
-        [...w].length < 2 ||
-        /^\d+$/.test(w) ||
-        /^[0-9a-f]{8,}$/i.test(w) ||
-        /[_:/\\]/.test(w),
-    )
-  )
-    return null;
-  const names = [
-    r.entityName,
-    ...(r.aliases || []),
-    ...r.files.map((f) => f.sourceName),
-  ]
-    .filter((s) => s && s !== r.entityId && !s.startsWith(r.canonical))
-    .map((s) => s.toLowerCase());
-  let score = 0;
-  for (const word of words) {
-    if (searchText(r, mode).includes(word)) continue;
-    const chars = [...word],
-      threshold = chars.length > 5 ? 2 : 1;
-    let best = threshold + 1;
-    for (const name of names) {
-      const tokens = name.split(/[\s_.\-:/\\]+/).filter(Boolean);
-      for (const token of tokens) {
-        if (/^\d+$/.test(token)) continue;
-        if (/[\u3400-\u9fff]/.test(token)) {
-          const cs = [...token];
-          for (
-            let size = Math.max(2, chars.length - threshold);
-            size <= chars.length + threshold;
-            size++
-          ) {
-            for (let i = 0; i + size <= cs.length; i++)
-              best = Math.min(
-                best,
-                editDistance(word, cs.slice(i, i + size).join("")),
-              );
-          }
-        } else if (Math.abs(token.length - chars.length) <= threshold)
-          best = Math.min(best, editDistance(word, token));
-      }
-    }
-    if (best > threshold) return null;
-    score += best;
-  }
-  return score || 1;
-}
-export function rankSearch(
-  rows: ResourceRecord[],
-  query: string,
-  mode: SearchMode = "smart",
-) {
-  if (!query.trim()) return rows.map((row) => ({ row, score: 0 }));
-  return rows
-    .map((row) => ({ row, score: searchScore(row, query, mode) }))
-    .filter(
-      (x): x is { row: ResourceRecord; score: number } => x.score !== null,
-    )
-    .sort(
-      (a, b) =>
-        a.score - b.score ||
-        (a.row.key < b.row.key ? -1 : a.row.key > b.row.key ? 1 : 0),
-    );
-}
+export { searchText, matchesSearch, editDistance, searchScore, rankSearch, type SearchMode } from "./resourceSearch";
 export function slotOfResource(r: ResourceRecord) {
   return {
     category: registeredCategory(r),
@@ -237,19 +120,24 @@ export function filterResources(
   section: string,
   mode: SearchMode = "smart",
 ) {
-  const filtered = rows.filter(
+  return rankScopedSearch(
+    rows,
+    search,
+    mode,
+    JSON.stringify([route, section, filter]),
     (r) =>
       r.category === route &&
       (!section || r.section === section) &&
       matchesResourceFilter(r, filter),
-  );
-  return rankSearch(filtered, search, mode).map((x) => x.row);
+  ).map((x) => x.row);
 }
 export function groupResources(rows: ResourceRecord[], route: Route) {
   const groups = new Map<string, ResourceRecord[]>();
   for (const r of rows) {
     const key = resourceGroupKey(r, route);
-    groups.set(key, [...(groups.get(key) || []), r]);
+    const group = groups.get(key);
+    if (group) group.push(r);
+    else groups.set(key, [r]);
   }
   return [...groups.entries()].map(([key, resources]) => ({ key, resources }));
 }

@@ -31,6 +31,10 @@
 
 总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 展开候选，`ResourceCandidateRow.tsx` 展示原版、候选及 outimg 定位，`ResourceGroupCard.tsx` 展示完整实体的大卡片与角色横向紧凑卡，`core/domain/resourcePresentation.ts` 统一六档尺寸与偏好读取，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
 
+搜索规则位于 `core/domain/resourceSearch.ts`，资源对象的规范化身份、别名与名称词元使用弱引用预处理；`resourceSearchCache.ts` 只缓存当前资源数组版本内的下标和评分，同时限制条目数与结果总量。`resources.ts` 保留筛选与完整实体分组，`ResourcePage.tsx` 通过共享筛选入口读取，资源快照或增量更新产生新数组时自然失效。定向测试为 `test/frontend/core/domain/resourceSearch.test.ts`，规模基准为 `test/benchmarks/resource-search.mjs`；运行说明见[测试入口](../test/README.md)。
+
+`src-tauri/src/thumbnails.rs` 在同一路径与缓存的请求开始读取源文件前合并等待；开始计算摘要即关闭批次，后到请求重新完整校验。阻塞生成任务持有配额至实际结束，缓存仍为独立的 384 像素 PNG，不改原图或资源载荷。取消、批次替换与源内容变化回归位于 `test/rust/thumbnails/tests.rs`。
+
 软件更新由 `UpdateSettings.tsx` 展示检查、安装入口和进度，`hooks/useStartup.ts` 管理默认开启的定时检查与持续提醒，`core/services/softwareUpdate.ts` 串联后台下载终态、收据版本复核与既有安装命令。`modules/PreviewDownloadPrompt.tsx` 读取本地缓存状态并提供缺少预览图时的启动提示，开关由工作区设置持久化。`test/acceptance/verify-preview-prompt-ui.mjs` 使用隔离浏览器资料验收下载提醒与 outimg 定位，不执行真实下载。`test/acceptance/verify-six-comments-ui.mjs` 验收六项界面批注，不执行真实安装。
 
 `UiPreviewPage.tsx` 处理预览和来源选择，安装后通过侧栏进入，也保留 `DebugPage.tsx` 的调试入口。`UiPreviewFrame.tsx` 维护隔离消息桥，`uiPreviewHost.ts` 准备单页只读快照，`core/domain/uiPreview.ts` 校验入口、消息与素材地址。查看器运行代码位于 `../APMM-plugin-ui-preview/viewer/`，随独立插件分发。使用与数据位置见 [游戏界面预览](UI-PREVIEW.md)。

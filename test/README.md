@@ -39,7 +39,15 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 | 工坊测试 | `python -X utf8 -B -m unittest discover -s test/workshop -p "test_*.py"` |
 | 工具回归 | `node --test test/tools/**/*.test.mjs` |
 
-搜索、缩略图和目录扫描基准随对应生产阶段单独接入；没有对应生产实现时不启用其测试或门禁。每轮测试前后记录 B 盘余量、任务目录大小及共享 target 变化。
+目录扫描基准随对应生产阶段单独接入；没有对应生产实现时不启用其测试或门禁。每轮测试前后记录 B 盘余量、任务目录大小及共享 target 变化。
+
+## 资源搜索与缩略图
+
+在上述隔离环境执行 `node --expose-gc test/benchmarks/resource-search.mjs`。默认读取 `config/resources.json` 的实际目录，另测明确标注的三倍目录与双候选合成压力；不会扫描或修改玩家资源库。`--out <JSON路径>` 指定报告，`--source <resources.ts路径>` 可对照保存的改前源码；`--compare <基线JSON路径>` 会核对每组全局评分排序和完整角色页结果摘要，不一致时退出失败。基准及其 esbuild 输入摘要随 JSON 保存，输出保持在 B 盘 `APMM_WORK_DIR`。
+
+基准分别记录首次查询、可命中缓存的重复查询、新数组版本查询与页面完整分组。Node CPU 小样本与近似 heap 差不能代替真实 WebView 帧时间、玩家 Mod 库或精确索引内存；不以时间阈值作为测试断言。搜索语义和有界缓存回归为 `pnpm.cmd test -- test/frontend/core/domain/resourceSearch.test.ts`。
+
+缩略图定向回归使用 `node tools/cargo.mjs test --lib --no-default-features --features tauri/test --locked --offline thumbnails::tests -- --test-threads=1`，复用当前 MSVC target。覆盖读源前同源批次、后到请求重哈希、取消/重试与配额释放，保持 384-v1 PNG 和原图不变；不把这些测试视作真实 WebView 或游戏验证。
 
 移动测试文件时同步相对导入、mock 目标、`import.meta.url`、Python `__file__` 和 PowerShell `$PSScriptRoot`；Rust 保留私有测试接线，不扩大生产可见性。
 

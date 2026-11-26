@@ -83,7 +83,7 @@ export default function AboutPage({
               <strong>NapCatQQ-Desktop</strong>
               <small>
                 页面交互、紧凑字段与 APX
-                状态卡、插件市场多资源安装布局及更新流程参考 · GPL-3.0
+                状态卡、插件市场布局、资源详情过渡及更新流程参考 · GPL-3.0
               </small>
             </div>
             {link("主页", "https://github.com/NapNeko/NapCatQQ-Desktop")}
@@ -100,6 +100,28 @@ export default function AboutPage({
             {link(
               "发布与资源",
               "https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets",
+            )}
+          </div>
+          <div className="credit-row">
+            <div>
+              <strong>Crosscore Mod Manager</strong>
+              <small>
+                任务结果、候选问题处理与包资料阅读方式参考 · GPL-3.0
+              </small>
+            </div>
+            {link("主页", "https://github.com/laoxinH/crosscore-mod-manager")}
+          </div>
+          <div className="credit-row">
+            <div>
+              <strong>FileExplorer</strong>
+              <small>
+                搜索字段预整理、名称匹配分层与有界查询缓存思路参考 · GPL-3.0
+              </small>
+            </div>
+            {link("主页", "https://github.com/conaticus/FileExplorer")}
+            {link(
+              "许可",
+              "https://github.com/conaticus/FileExplorer/blob/22b69f5a677f23ec96f0578acdcf6ce76a2db60b/LICENSE",
             )}
           </div>
           <div className="credit-row">

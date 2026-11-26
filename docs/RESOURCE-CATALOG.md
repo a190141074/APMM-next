@@ -35,7 +35,7 @@
 ```powershell
 node tools/id-name-catalog/build.mjs
 node tools/id-name-catalog/build.mjs --apply
-node --test --test-concurrency=1 tools/id-name-catalog/*.test.mjs
+node --test --test-concurrency=1 test/tools/id-name-catalog/*.test.mjs
 ```
 
 资产插件保持同级独立项目边界。分类正则须兼容 Rust、Python 和 JavaScript，Rust 不支持前瞻等表达式。新增槽位须检查唯一 key、canonical、实际身份、对应正则和旧候选兼容。

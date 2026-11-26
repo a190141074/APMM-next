@@ -65,6 +65,12 @@ CNB 源码和资产使用 `Push-Cnb.ps1`；GitHub 源码使用 HTTPS Git，Relea
 
 交付应用或插件变更时，AI 自测完成后，将本轮新版本或插件安装到 `D:\MOD\APMM-next\APMM-next`，核对实际安装结果，再交给用户测试。仅修改文档或 skill 时，只更新与校验对应内容，不因此构建、安装或启动应用和插件。具体交付步骤见 [本地验收交付](references/workflows.md#本地验收交付)。
 
+## GPL 源码许可与版权归属
+
+本项目按 GPL-3.0-only 分发；根目录的 `LICENSE.txt` 保留完整、未改写的 GPLv3 正文。引入 GPL 源码前，逐文件核实来源版本、许可兼容性和原有版权/许可声明；原文件已有的 `Copyright`、SPDX、免责及许可头注必须原样保留，不以本项目或修改者声明替换上游归属。第三方与 vendor 仍分别保留自己的许可，不因宿主许可而覆盖其声明。
+
+修改并分发 GPL 源码时，GPLv3 §5(a) 要求修改作品显著说明已修改并给出相关日期。本项目默认在每个修改过的源文件头部追加简洁修改记录，例如 `Modified by <真实贡献者或组织> — YYYY-MM-DD`；这条记录不能删掉或改写原版权头，也不能虚构贡献者身份。若原文件没有版权头，不得臆造上游作者；按来源许可要求在适当的归属文件中记录。纯交互/设计参考不等于复制代码；只有实际引入代码或资产时才按具体文件执行来源与许可审查，并更新第三方归属记录。
+
 ## 独立插件与文档归档
 
 宿主目录为 `APMM-next-desktop`，完整文档入口为 `docs/README.md`，开发指南为 `docs/CONTRIBUTING.md`，许可正文为 `docs/legal/`。同级 `../APMM-plugin-asset-tool/` 和 `../APMM-plugin-ui-preview/` 各自维护插件源码、测试、依赖和专属构建工具；宿主只维护协议、安装、IPC 与集成验收。插件构建从对应项目根执行 `node tools/build.mjs`，资产分类同步在资产插件根执行 `python tools/sync-definitions.py`，参数以该项目 README 为准。机器报告和临时产物保存在源码外的 B 盘，人工报告使用本项目 Git 忽略的编号 `reports/`。纯文档、skill 与目录整理不升版。

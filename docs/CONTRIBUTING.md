@@ -62,9 +62,13 @@ pnpm test
 
 Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专用代码；本次未进行 Linux 编译，也未提供 Linux 包。不要把前端可运行描述为 Linux 桌面已支持。
 
-## 检查命令
+## 测试集中管理
 
-宿主测试、专用夹具和验收脚本集中在根目录 `test/`，分层与运行约定见 [测试入口](../test/README.md)。新增或移动测试时同步相对导入、发现配置和活跃文档；独立插件及 vendor 保持各自边界。
+参考 APX 的集中测试目录与显式发现配置，宿主测试源码、固定夹具、测试配置和验收脚本统一放在根 `test/`。分层职责、完整命令和新增规则见 [test/README.md](../test/README.md)，本节仅保留常用入口。`src-ui/`、`src-tauri/src/` 不再放独立测试文件；Rust 用 `#[cfg(test)]` 与 `#[path]` 保持原有子模块和私有访问，自动生成的类型导出测试仍按派生宏流程维护。生产工具留在 `tools/`，测试导入真实实现。独立插件及 vendor 不并入宿主测试树。
+
+`pnpm test` 使用 `test/vitest.config.ts`，仅收集 `test/frontend/`，不再随 Vite 加载生产预览插件。测试输出、覆盖率、缓存和浏览器资料使用当前用户指定的源码外工作盘；本机为 `B:\APMM-next-work`。`pnpm check:layout` 会阻止测试与专用夹具重新散落。纯测试目录重组、文档和 skill 维护不升版。
+
+## 检查命令
 
 | 目标          | 命令                                        |
 | ------------- | ------------------------------------------- |
@@ -137,3 +141,25 @@ PR 描述写清触发条件、行为变化、对应证据和未验证环境。�
 插件源码、测试、锁文件、许可与专属构建工具分别由同级插件项目维护；宿主保留协议、安装、IPC 和集成验收。运行插件专属测试时先进入对应项目根，避免 unittest 相对模块路径和资源定位依赖宿主目录。资产工具与 UI 预览插件均从各自项目根执行 `node tools/build.mjs`，具体参数见对应 README。资产分类同步在资产插件根执行 `python tools/sync-definitions.py`。
 
 宿主第三方声明生成器从 `APMM_CARGO_METADATA` 或 `APMM_REPORT_DIR/verification-cargo-metadata.json` 读取 Cargo metadata，输入必须位于源码外；输出为 `docs/legal/THIRD_PARTY_NOTICES.md`。便携构建的 Python 使用 `APMM_BUILD_PYTHON`，未设置时使用 PATH 中的 `python`，不依赖独立插件虚拟环境。发行包内 `licenses/` 和旧版兼容包的许可路径保持既有协议。
+
+## 换机开发环境
+
+开始前核对 VERSION、Git 状态与已有修改。GitHub 源码压缩包可能没有 .git，此时记录源码摘要，不能把版本号当成提交标识。先查阅[Mod 交互与换机整合](MOD-INTERACTION.md)，再按本机工具链能力选择验证范围。
+
+工作盘由当前用户约定优先决定，不要求机器必须存在 B 盘。本机使用 B:\APMM-next-work 并复用 src-tauri/target-msvc；以下为 cmd.exe 示例，执行前替换为本轮独立目录：
+
+~~~bat
+set "APMM_WORK_DIR=B:\APMM-next-work\your-task"
+set "APMM_REPORT_DIR=%APMM_WORK_DIR%\reports"
+set "APMM_VITE_CACHE_DIR=%APMM_WORK_DIR%\vite-cache"
+set "TEMP=%APMM_WORK_DIR%\temp"
+set "TMP=%TEMP%"
+set "npm_config_cache=%APMM_WORK_DIR%\npm-cache"
+set "CARGO_TARGET_DIR=%CD%\src-tauri\target-msvc"
+mkdir "%TEMP%" "%APMM_REPORT_DIR%"
+pnpm install --frozen-lockfile --store-dir "%APMM_WORK_DIR%\pnpm-store" --virtual-store-dir "%APMM_WORK_DIR%\dependencies\.pnpm"
+pnpm exec tsc --noEmit
+pnpm exec vite build --outDir "%APMM_WORK_DIR%\frontend"
+~~~
+
+pnpm 版本以 package.json 的 packageManager 为准。已有 Node/Rust 工具链可以只读复用；安装、下载和编译缓存应明确指向工作盘。运行 Rust 定向测试前也要设置 APMM_WORK_DIR，使 staging 夹具使用同一隔离目录。GNU 工具链的检查不能替代正式 MSVC 便携构建。若 PowerShell 无法启动，记录具体环境限制，使用等价只读/隔离验证命令；不要为了复现旧机器路径临时占用不存在的盘符。

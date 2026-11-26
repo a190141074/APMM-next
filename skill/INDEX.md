@@ -7,6 +7,7 @@
 | 新会话接手、继续任务 | [SKILL.md](apmm-next-modding/SKILL.md)、[开发指南](../docs/CONTRIBUTING.md)、本地 `reports/` 中对应任务 |
 | 技术框架、职责与文件定位 | [架构](../docs/ARCHITECTURE.md)、[源码导航](../docs/FILE-MAP.md) |
 | 资源库、APX、原图与界面约定 | [界面与数据补充](apmm-next-modding/references/ui-and-data.md)、[迁移兼容](../docs/MIGRATION.md) |
+| 测试集中管理、新测试与入口迁移 | [测试入口](../test/README.md)、[开发指南](../docs/CONTRIBUTING.md) |
 | 开发、Codex 预览、定向验收与构建后空间检查 | [开发指南](../docs/CONTRIBUTING.md)、[验证补充](apmm-next-modding/references/workflows.md) |
 | 推送、CNB/GitHub 令牌、新版本结构与发布 | [发行规范](../docs/RELEASING.md)、[发行补充](apmm-next-modding/references/releases-and-preview.md) |
 | 覆盖更新、助手、启动和增量扫描 | [更新协议](../docs/UPDATING.md)、[更新与启动补充](apmm-next-modding/references/updates-and-startup.md) |

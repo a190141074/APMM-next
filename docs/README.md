@@ -5,7 +5,7 @@
 | 类别 | 唯一正文 |
 | --- | --- |
 | 用户入口 | [项目说明](../README.md)、[安装与更新](UPDATING.md)、[迁移与恢复](MIGRATION.md)、[资源分类与装扮](RESOURCE-CATALOG.md)、[游戏界面预览](UI-PREVIEW.md) |
-| 开发与验证 | [开发指南](CONTRIBUTING.md)、[测试入口](../test/README.md)、[架构与不变量](ARCHITECTURE.md)、[源码导航](FILE-MAP.md) |
+| 开发与验证 | [开发指南](CONTRIBUTING.md)、[测试入口](../test/README.md)、[架构与不变量](ARCHITECTURE.md)、[源码导航](FILE-MAP.md)、[Mod 交互与换机整合](MOD-INTERACTION.md) |
 | 发布与来源 | [发行规范](RELEASING.md)、[参考项目](REFERENCE-PROJECTS.md)、[更新记录](../CHANGELOG.md) |
 | 许可与归属 | [项目许可](../LICENSE.txt)、[归属说明](legal/NOTICE.md)、[第三方声明](legal/THIRD_PARTY_NOTICES.md) |
 | Agent 工作流 | [协作入口](../AGENTS.md)、[skill 索引](../skill/INDEX.md)、[维护版 skill](../skill/apmm-next-modding/SKILL.md) |

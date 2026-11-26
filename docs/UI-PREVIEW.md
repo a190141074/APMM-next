@@ -34,7 +34,7 @@
 定向验证入口：
 
 ```powershell
-node pnpm.cmd test -- test/frontend/core/domain/uiPreview.test.ts test/frontend/modules/uiPreviewHost.test.ts
+pnpm.cmd test -- test/frontend/core/domain/uiPreview.test.ts test/frontend/modules/uiPreviewHost.test.ts
 node --test ../APMM-plugin-ui-preview/tests/runtime.test.mjs
 node --test ../APMM-plugin-ui-preview/tools/build.test.mjs ../APMM-plugin-ui-preview/tools/package.test.mjs
 node tools/cargo.mjs test --lib ui_preview_plugin

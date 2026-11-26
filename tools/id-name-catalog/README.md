@@ -12,11 +12,11 @@ node tools/id-name-catalog/build.mjs
 # 明确写入应用配置，随后调用同级资产工具原有分类同步入口。
 node tools/id-name-catalog/build.mjs --apply
 # 定向配置与再生回归。
-node --test --test-concurrency=1 tools/id-name-catalog/*.test.mjs
+node --test --test-concurrency=1 test/tools/id-name-catalog/*.test.mjs
 ```
 
 可用 `--report B:/APMM-next-work/任务目录/报告.json` 保存机器报告；父目录需预先存在，报告不得进入宿主或独立资产工具源码。
 
 `sections.json` 继续由宿主维护。新增正则须同时兼容 JavaScript、Rust regex 和 Python re，不能引入 Rust 不支持的前瞻。同步副本只由同级 `APMM-plugin-asset-tool/tools/sync-definitions.mjs` 生成，不恢复旧工程的内嵌插件路径。
 
-`fixtures/legacy-identities.json` 是迁移前全部 2,187 条目录记录的稳定字段摘要，只约束旧目录身份与配置状态。真实候选保留由 Rust 的 `workspace_catalog` 定向测试验证，Node 检查不能代替原生 WebView 或实际游戏验收。
+`test/tools/id-name-catalog/fixtures/legacy-identities.json` 是迁移前全部 2,187 条目录记录的稳定字段摘要，只约束旧目录身份与配置状态。真实候选保留由 Rust 的 `workspace_catalog` 定向测试验证，Node 检查不能代替原生 WebView 或实际游戏验收。

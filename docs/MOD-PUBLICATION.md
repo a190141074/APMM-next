@@ -192,7 +192,7 @@ python -X utf8 -B -m unittest discover -s test/workshop -p test_publication.py -
 
 pnpm store/virtual store、Python 虚拟环境和安装缓存也应按开发指南放到源码外。可复用本机已确认的依赖与工具链路径，不必为复现示例重新下载；新增测试、辅助模块与固定夹具进入 `test/`，日志、截图、浏览器 profile、覆盖率和构建产物进入本轮工作盘。每轮实际测试或构建前后按 skill 记录空间占用与余量，不清理其他任务的共用缓存或用户数据。
 
-Rust 定向入口仍是 `pnpm rust:test --lib <模块过滤条件>`，例如 `publication`；Windows 包装器使用 `APMM_RUST_BIN` 与 `APMM_VSDEV` 定位 Rust 和 Visual Studio 环境，先核对 `tools/cargo.mjs` 与本机路径。浏览器交互入口为 `node test/acceptance/verify-mod-interaction-ui.mjs`，它自行启动隔离 Vite 并注入模拟数据，不要求复用当前预览服务。该脚本目前还有 F 盘目录断言和 F 盘空间采样；其他工作盘需要父层先完成脚本可移植性适配，不能只替换环境变量便宣称能够运行。命令的完整条件以测试入口文档和当前脚本为准。
+Rust 定向入口仍是 `pnpm rust:test --lib <模块过滤条件>`，例如 `publication`；Windows 包装器使用 `APMM_RUST_BIN` 与 `APMM_VSDEV` 定位 Rust 和 Visual Studio 环境，先核对 `tools/cargo.mjs` 与本机路径。浏览器交互入口为 `node test/acceptance/verify-mod-interaction-ui.mjs`，它自行启动隔离 Vite 并注入模拟数据，不要求复用当前预览服务。该脚本使用 APMM_WORK_DIR 指定的源码外目录，并对实际工作盘记录空间；需要系统 Chrome。运行前核对本机依赖和工作目录，不将脚本适配视为已完成浏览器验收。命令的完整条件以测试入口文档和当前脚本为准。
 
 ### 交付时逐层填入证据
 

@@ -23,9 +23,9 @@
 
 ## 覆盖更新的验收层级
 
-- `tools/verify-updater.mjs` 使用合成的旧版/新版可执行文件直接测便携助手，覆盖替换成功、启动失败回滚和中断恢复；它不覆盖应用内下载、安装交接或真实 MSI 安装。
-- `tools/verify-update-app.mjs` 启动发行版并通过真实 IPC 执行便携更新。默认夹具从本轮 payload 复制当前版本；跨版本验收需设置 `APMM_UPDATE_BASE_ZIP` 为已核验的较早发行包，再从报告核对 `fromVersion` 与目标版本。独立桌面启动器须在旧程序退出后保持桌面，直到脚本关闭输入管道，让更新助手能在同一桌面启动新版。
-- `tools/verify-msi.ps1` 的管理展开只检查 MSI 内容，不注册或覆盖产品。覆盖升级、UAC 取消和卸载行为需要独立 Windows 安装验收；包展开结果不能代替这些证据。
+- `test/acceptance/verify-updater.mjs` 使用合成的旧版/新版可执行文件直接测便携助手，覆盖替换成功、启动失败回滚和中断恢复；它不覆盖应用内下载、安装交接或真实 MSI 安装。
+- `test/acceptance/verify-update-app.mjs` 启动发行版并通过真实 IPC 执行便携更新。默认夹具从本轮 payload 复制当前版本；跨版本验收需设置 `APMM_UPDATE_BASE_ZIP` 为已核验的较早发行包，再从报告核对 `fromVersion` 与目标版本。独立桌面启动器须在旧程序退出后保持桌面，直到脚本关闭输入管道，让更新助手能在同一桌面启动新版。
+- `test/acceptance/verify-msi.ps1` 的管理展开只检查 MSI 内容，不注册或覆盖产品。覆盖升级、UAC 取消和卸载行为需要独立 Windows 安装验收；包展开结果不能代替这些证据。
 - 分开记录助手事务完成、安装后的文件/身份核验和新版工作区启动确认。任一层通过都不能代替其余层。
 
 ## 先确认真实未响应原因
@@ -58,6 +58,6 @@
 - Codex 预览打开前核对端口占用者的命令行和返回的页面标题。参考项目与 APMM Next 可以同时运行；端口被占用时为当轮预览指定空闲回环端口，并给验收脚本传同一 URL。启动前将浏览器 profile、临时目录和发行输出显式设在 B 盘，避免缺省写入系统盘。
 - 等任务结果前核对真实终态：当前成功状态为 `completed`，不是 `success`。超时先查任务日志与测试断言，不能直接认定应用卡死。
 - 本次相关回归覆盖同大小改图、恢复时间戳、重命名、同摘要不同槽位、坏图与坏缓存、目录移走/替换、扫描中编辑/应用/取消/退出。并核对候选资料、应用状态、预设和原安装/游戏摘要。
-- 入口：Rust `incremental_tests`、原有同步过滤测试、前端 `core/domain/workspace.test.ts`；正式包用 `tools/verify-incremental-native.mjs`，其任务路径仍需显式设置 `APMM_INCREMENTAL_WORK`，不要沿用旧默认目录。启动器须提供原生进程创建时间和窗口响应采样。
+- 入口：Rust `incremental_tests`、原有同步过滤测试、前端 `core/domain/workspace.test.ts`；正式包用 `test/acceptance/verify-incremental-native.mjs`，其任务路径仍需显式设置 `APMM_INCREMENTAL_WORK`，不要沿用旧默认目录。启动器须提供原生进程创建时间和窗口响应采样。
 
 历史证据仅用于定位：2026-11-15 的 0.4.6 隔离验收记录三次暖启动约 1.42 秒，首次约 5.94 秒；1325 次窗口探测最大 4 ms，无变化后台 PNG 重读与解码均为 0。它不为后续 0.4.7 或新修改自动背书。旧报告归档可从 `B:\APMM-next-work\repository-cleanup-20261115` 查找，实际日志和报告存在性必须重新核对。

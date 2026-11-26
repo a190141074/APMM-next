@@ -50,7 +50,7 @@ bundles/*-compat.zip  旧客户端固定集合的兼容入口
 - 当前游戏已移除的历史资源只能保留已核对的旧预览，报告标明来源，不写成重新提取。统计唯一文件数与各包条目数，跨包重复不能当作新增资源。
 - 旧客户端白名单写在旧二进制中；兼容包只刷新它能识别的固定集合。新客户端通过 `preview-manifest-v4.json` 获取完整集合；`preview-manifest.json` 保留旧入口。新旧包复用同一份压缩 WebP 字节，不二次压缩。
 - CNB 与 GitHub 兜底分别读取完整/兼容清单；相同版本号不能掩盖不同集合。保留版本目录完整 URL，不能截为 basename；旧来源不能覆盖较新缓存。
-- 定向验证：Rust `preview_release_artifacts` 和同文件相关测试；`tools/verify-preview-native.mjs` 使用本轮 `APMM_BUILD_REPORT` 与独立 desktop，在新空缓存目录验证实际包安装、覆盖数、缺图和视口解码。先读脚本核对夹具与环境变量，不向正式后端塞假安装状态。
+- 定向验证：Rust `preview_release_artifacts` 和同文件相关测试；`test/acceptance/verify-preview-native.mjs` 使用本轮 `APMM_BUILD_REPORT` 与独立 desktop，在新空缓存目录验证实际包安装、覆盖数、缺图和视口解码。先读脚本核对夹具与环境变量，不向正式后端塞假安装状态。
 
 ## 游戏 UI 预览插件独立发布
 

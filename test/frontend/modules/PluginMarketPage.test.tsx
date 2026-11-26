@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const state = vi.hoisted(() => ({
+  preview: { installed: false, valid: false } as Record<string, unknown>,
+  asset: { installed: false } as Record<string, unknown>,
+}));
+vi.mock("../../../src-ui/core/services/app", () => ({ appService: { native: true } }));
+vi.mock("../../../src-ui/hooks/useApp", () => ({
+  useBackend: (command: string) => ({
+    data: command === "ui_preview_status" ? state.preview : state.asset,
+    isPending: false,
+    isFetching: false,
+  }),
+  useTasks: () => ({ data: [] }),
+  useWorkspace: () => ({ data: { gameDir: null } }),
+  useActions: () => ({ act: vi.fn(), busy: false, notice: "" }),
+}));
+
+import { PluginMarketPage } from "../../../src-ui/modules/PluginMarketPage";
+import { UiPreviewPage } from "../../../src-ui/modules/UiPreviewPage";
+import { labels } from "../../../src-ui/core/domain/resources";
+import type { ExtensionManifest } from "../../../src-ui/core/ipc/generated/ExtensionManifest";
+import { extensionInventoryKey } from "../../../src-ui/hooks/useExtensions";
+
+function render(page: React.ReactNode, manifests: ExtensionManifest[] = []) {
+  const client = new QueryClient();
+  client.setQueryData(extensionInventoryKey, manifests);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>{page}</QueryClientProvider>,
+  );
+}
+
+describe("插件市场与调试入口", () => {
+  beforeEach(() => {
+    state.preview = { installed: false, valid: false };
+    state.asset = { installed: false };
+  });
+
+  it("市场集中展示两种插件的安装与管理入口", () => {
+    const html = render(<PluginMarketPage />);
+    expect(labels.auxiliary).toBe("插件市场");
+    expect(html).toContain("APMM 资产工具");
+    expect(html).toContain("游戏 UI 预览");
+    expect(html).toContain("安装本地 ZIP");
+    expect(html).toContain("下载安装");
+    expect(html).not.toContain("工具操作与管理");
+    expect(html).not.toContain("开始提取");
+    expect(html).not.toContain("检查资源");
+    expect(html).not.toContain("打开预览");
+    expect(html).toContain("tabs-underline");
+  });
+
+  it("按功能分组展示插件并保留卡片式安装入口", () => {
+    const html = render(<PluginMarketPage />);
+    expect(html).toContain('aria-label="资源处理插件"');
+    expect(html).toContain('aria-label="界面预览插件"');
+    expect(html).toContain("下载安装");
+    expect(html).toContain("游戏 UI 预览");
+  });
+  it("已知远端较新时卡片同时显示已装和可用版本及更新状态", () => {
+    state.asset = {
+      installed: true,
+      version: "0.1.0",
+      availableVersion: "0.2.0",
+    };
+    const html = render(<PluginMarketPage />);
+    expect(html).toContain("有更新");
+    expect(html).toContain("0.1.0");
+    expect(html).toContain("0.2.0");
+  });
+  it("远端较旧不将已安装插件标记为有更新", () => {
+    state.asset = {
+      installed: true,
+      version: "0.2.0",
+      availableVersion: "0.1.0",
+    };
+    expect(render(<PluginMarketPage />)).not.toContain("有更新");
+  });
+
+  it("已安装的插件卡片展示元数据与卸载，插件内容由其他页面呈现", () => {
+    state.asset = { installed: true, version: "0.1.0" };
+    state.preview = { installed: true, valid: true };
+    const html = render(<PluginMarketPage />, [
+      {
+        apiVersion: 1,
+        id: "studio.catalog-test",
+        name: "作者插件",
+        author: "独立作者",
+        description: "市场介绍",
+        version: "1.0.0",
+        contributes: {
+          sidebar: [
+            {
+              id: "board",
+              title: "插件侧栏页",
+              description: null,
+              icon: null,
+              blocks: [{ kind: "paragraph", text: "插件页面正文" }],
+            },
+          ],
+          settings: [],
+        },
+      },
+    ]);
+    expect(html).toContain("作者插件");
+    expect(html).toContain("独立作者");
+    expect(html).toContain("卸载插件");
+    expect(html).toContain("导入插件清单");
+    expect(html).not.toContain("插件页面正文");
+    expect(html).not.toContain("开始提取");
+    expect(html).not.toContain("打开预览");
+    expect(html).not.toContain("<iframe");
+  });
+
+  it("未安装时调试页只提供市场入口且不创建预览框架", () => {
+    const html = render(<UiPreviewPage onOpenMarket={() => {}} />);
+    expect(html).toContain("去插件市场");
+    expect(html).toContain("尚未安装预览插件");
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain("安装本地 ZIP");
+    expect(html).not.toContain("卸载插件");
+  });
+
+  it("通过验证后调试页挂载受控 iframe 和主题选择器", () => {
+    state.preview = {
+      installed: true,
+      valid: true,
+      version: "1.0.0",
+      entrypoint:
+        "http://apmm-preview.localhost/0123456789abcdef0123456789abcdef/viewer/index.html",
+    };
+    const html = render(<UiPreviewPage onOpenMarket={() => {}} />);
+    expect(html).toContain("<iframe");
+    expect(html).toContain('sandbox="allow-scripts"');
+    expect(html).toContain('aria-label="预览内容"');
+    expect(html).toContain('class="select-trigger');
+    expect(html).not.toContain("安装本地 ZIP");
+  });
+});

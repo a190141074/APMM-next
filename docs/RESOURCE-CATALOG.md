@@ -42,4 +42,4 @@ node --test --test-concurrency=1 tools/id-name-catalog/*.test.mjs
 
 ## 定向验收
 
-`tools/verify-cosmetics-ui.mjs` 使用完整内置目录和隔离 profile，检查大类、长按、投放、取消、重排、移除、持久化、折叠、减少动画和搜索。Rust 的 `workspace_catalog`、`resource_rules::identity_tests`、`image_drop::tests` 验证目录、身份和导入事务。源码、浏览器、包、原生 WebView 和用户验收分别记录。
+`test/acceptance/verify-cosmetics-ui.mjs` 使用完整内置目录和隔离 profile，检查大类、长按、投放、取消、重排、移除、持久化、折叠、减少动画和搜索。Rust 的 `workspace_catalog`、`resource_rules::identity_tests`、`image_drop::tests` 验证目录、身份和导入事务。源码、浏览器、包、原生 WebView 和用户验收分别记录。

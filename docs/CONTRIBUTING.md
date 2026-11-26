@@ -64,12 +64,14 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 
 ## 检查命令
 
+宿主测试、专用夹具和验收脚本集中在根目录 `test/`，分层与运行约定见 [测试入口](../test/README.md)。新增或移动测试时同步相对导入、发现配置和活跃文档；独立插件及 vendor 保持各自边界。
+
 | 目标          | 命令                                        |
 | ------------- | ------------------------------------------- |
 | 目录结构      | `pnpm check:layout`                         |
 | TypeScript    | `pnpm typecheck`                            |
 | 前端规则      | `pnpm test`                                 |
-| 浏览器交互    | 启动 Vite 后 `node tools/verify-ui.mjs`     |
+| 浏览器交互    | 启动 Vite 后 `node test/acceptance/verify-ui.mjs`     |
 | IPC 命令生成  | `node tools/sync-ipc.mjs`                   |
 | Rust 类型导出 | `node tools/cargo.mjs test export_bindings` |
 | Rust 静态检查 | `pnpm rust:check`                           |
@@ -77,8 +79,8 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 | Rust 格式     | `node tools/cargo.mjs fmt -- --check`       |
 | 便携 ZIP      | `pnpm build:portable`                       |
 | 资产插件      | 资产插件项目根执行 `node tools/build.mjs`               |
-| 真实 IPC 集成 | 构建后 `node tools/verify-native.mjs`       |
-| 独立更新助手  | 构建后 `node tools/verify-updater.mjs`      |
+| 真实 IPC 集成 | 构建后 `node test/acceptance/verify-native.mjs`       |
+| 独立更新助手  | 构建后 `node test/acceptance/verify-updater.mjs`      |
 | UI 预览插件   | 见 [插件使用与定向验证](UI-PREVIEW.md) |
 
 资产工具的源码测试先进入 `../APMM-plugin-asset-tool/`，使用 `.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -t .`，设置 `PYTHONPATH=src`。依赖使用该项目 `requirements.lock`；分类由宿主 `config/sections.json` 同步生成到插件资源目录，在资产插件项目根执行 `python tools/sync-definitions.py`，不独立编辑生成副本。
@@ -91,16 +93,16 @@ Windows 原生外拖、凭据、游戏路径检测和更新助手仍有平台专
 
 ### 工坊与无服务器投稿的定向验证
 
-工坊双视图与封面资料使用 `node tools/verify-workshop-cards-ui.mjs` 定向验收；默认预览端口为 1435，可通过 `APMM_UI_URL` 指定。其可复用夹具位于 `tools/workshop-ui-fixture.mjs`，不进入正式后端。`verify-workshop-native.mjs` 验证发行副本的真实封面替换、资料导出恢复和预览界面。两者证据分别记录，不以浏览器夹具证明原生文件选择器。
+工坊双视图与封面资料使用 `node test/acceptance/verify-workshop-cards-ui.mjs` 定向验收；默认预览端口为 1435，可通过 `APMM_UI_URL` 指定。其可复用夹具位于 `test/acceptance/workshop-ui-fixture.mjs`，不进入正式后端。`verify-workshop-native.mjs` 验证发行副本的真实封面替换、资料导出恢复和预览界面。两者证据分别记录，不以浏览器夹具证明原生文件选择器。
 
 默认投稿流程是本地导出、人工收稿，维护者流程见 `workshop-service/README.md`。不要要求部署可选 HTTP 服务才能使用作者模式。
 
-- 浏览器：启动 Vite 后，设置 `APMM_UI_URL` 为对应回环地址，再运行 `node tools/verify-workshop-ui.mjs`。
+- 浏览器：启动 Vite 后，设置 `APMM_UI_URL` 为对应回环地址，再运行 `node test/acceptance/verify-workshop-ui.mjs`。
 - Rust：使用新的 `ASTRAL_DEV_DATA_DIR` 独立目录，运行 `node tools/cargo.mjs test --lib author -- --test-threads=1 --include-ignored`。工坊测试同理使用 `workshop` 过滤；跨语言用例还需本轮 `APMM_INTEROP_FIXTURE`。
 - 离线链：Rust 测试可通过 `APMM_WORKSHOP_EXPORT_FIXTURE` 输出投稿包；Python 测试读取它，并将 v1/v2 目录位置写入 `APMM_INTEROP_FIXTURE`。这些变量必须指向 B 盘任务目录。
-- 维护工具：在固定 Python 3.12 环境设置 `PYTHONPATH=workshop-service` 和 B 盘 `APMM_WORK_DIR`，运行 `python -m unittest discover -s workshop-service/tests -p test_local.py`。
+- 维护工具：在固定 Python 3.12 环境设置 `PYTHONPATH=workshop-service` 和 B 盘 `APMM_WORK_DIR`，运行 `python -m unittest discover -s test/workshop -p test_local.py`。
 - 隔离构建：先确认本轮目标版本并完成版本同步，再设置 `APMM_DIST_DIR` 与 `APMM_BUILD_REPORT` 为新的 B 盘任务路径，执行 `pnpm.cmd build:portable`。未发布或隔离验证不免除新功能交付的版本递增，不覆盖既有 ZIP 和报告。核对新包清单、包名、构建报告与启动快照的版本；旧包及旧验收保留真实版本。
-- 原生：`node tools/verify-workshop-native.mjs` 读取 `APMM_BUILD_REPORT` 及 `APMM_WORKSHOP_EXPORT_FIXTURE`，启动 B 盘发行副本验证真实 IPC，退出时关闭本次副本。
+- 原生：`node test/acceptance/verify-workshop-native.mjs` 读取 `APMM_BUILD_REPORT` 及 `APMM_WORKSHOP_EXPORT_FIXTURE`，启动 B 盘发行副本验证真实 IPC，退出时关闭本次副本。
 
 工坊原生验收还需显式设置 `APMM_BACKGROUND_LAUNCHER` 为已验证的独立 Windows desktop 启动器、`APMM_TEST_PYTHON` 为对应 Python。未配置时直接停止，避免弹出原生窗口。构建报告版本必须与当前 `VERSION` 一致；运行前核对发行副本的清单摘要。两项工坊卡片验收可用 `APMM_WORKSHOP_WORK` 指定 B 盘证据目录，默认目录跟随当前版本。
 
@@ -120,7 +122,7 @@ PR 描述写清触发条件、行为变化、对应证据和未验证环境。�
 
 `APMM_DIST_DIR` 是本轮版本的产物根目录；标准包写入 `windows-x86_64/`，旧版专用包写入 `compatibility/`。`APMM_REPORT_DIR` 保存构建和验收 JSON。默认目录分别为工作盘的 `releases/<版本>/` 与 `reports/<版本>/`，每次重建使用新的隔离目录。构建报告记录程序输入摘要，构建期间输入变化会停止交付。
 
-所有原生验收用 `APMM_BUILD_REPORT` 指定本轮便携构建；发行派生与 MSI 验收用 `APMM_DISTRIBUTIONS_REPORT` 指定本轮报告。详细流程见 [发行与预览资源](RELEASING.md)。原图预览由 `tools/build-preview-bundles.py` 构建，真实安装协议用 Rust 的 `preview_release_artifacts` 过滤验证；发行 WebView 用 `tools/verify-preview-native.mjs` 配合独立桌面启动器验收。
+所有原生验收用 `APMM_BUILD_REPORT` 指定本轮便携构建；发行派生与 MSI 验收用 `APMM_DISTRIBUTIONS_REPORT` 指定本轮报告。详细流程见 [发行与预览资源](RELEASING.md)。原图预览由 `tools/build-preview-bundles.py` 构建，真实安装协议用 Rust 的 `preview_release_artifacts` 过滤验证；发行 WebView 用 `test/acceptance/verify-preview-native.mjs` 配合独立桌面启动器验收。
 
 公开 docs 维护稳定指南与展示截图。源码清单由 `tools/source-inventory.py` 输出到工作盘报告目录。
 

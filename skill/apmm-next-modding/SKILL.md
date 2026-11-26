@@ -21,6 +21,7 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 | --- | --- |
 | 技术框架、文件职责、运行时资产结构 | `docs/ARCHITECTURE.md`、`docs/FILE-MAP.md` |
 | 外部参考项目、GitHub 链接、本地地址与采用范围 | `docs/REFERENCE-PROJECTS.md` |
+| 测试组织、新增测试、夹具与验收入口迁移 | `test/README.md`、`docs/CONTRIBUTING.md` |
 | 环境、预览、AI 自测、用户验收与报告 | `docs/CONTRIBUTING.md`、`references/workflows.md` |
 | 更新器、升级与启动 | `docs/UPDATING.md`、`references/updates-and-startup.md` |
 | 版本目录、包、清单、压缩预览、CNB/GitHub 发布 | `docs/RELEASING.md`、`references/releases-and-preview.md` |
@@ -44,7 +45,9 @@ skill 负责路由、操作边界和反复出现的易错点；工程已有 Mark
 
 版本规则：独立应用功能或修复准备交付时默认递增 PATCH；用户指定值优先；同轮修改和重试共用一个目标版本。文档、skill、发行工具维护不升版。升版不能替代重新构建，报告保留源码摘要、实际包版本、大小和 SHA-256。
 
-目录规则：临时工作、浏览器 profile、报告和构建放 `B:\APMM-next-work`；复用 `src-tauri/target-msvc`，不默认写 C 盘、不清理共用缓存或用户资料。区分 Vault、游戏 `modimg`、原图、缩略图、下载预览和各平台 APX 目录，按架构文档及代码确定所有权。
+目录规则：宿主测试源码、专用夹具、验证脚本与测试配置集中在根 `test/`，详细分层和命令见 `test/README.md`。新增或移动时同步相对导入、测试发现和活跃文档；Rust 使用 cfg/path 子模块接线保留私有访问，不能为迁移扩大生产可见性。独立插件及 vendor 维护边界不变。
+
+临时工作、浏览器 profile、报告和构建放 `B:\APMM-next-work`；复用 `src-tauri/target-msvc`，不默认写 C 盘、不清理共用缓存或用户资料。区分 Vault、游戏 `modimg`、原图、缩略图、下载预览和各平台 APX 目录，按架构文档及代码确定所有权。
 
 ## 操作和授权
 

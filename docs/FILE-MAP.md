@@ -31,7 +31,7 @@
 
 总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 展开候选，`ResourceCandidateRow.tsx` 展示原版、候选及 outimg 定位，`ResourceGroupCard.tsx` 展示完整实体的大卡片与角色横向紧凑卡，`core/domain/resourcePresentation.ts` 统一六档尺寸与偏好读取，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
 
-软件更新由 `UpdateSettings.tsx` 展示检查、安装入口和进度，`hooks/useStartup.ts` 管理默认开启的定时检查与持续提醒，`core/services/softwareUpdate.ts` 串联后台下载终态、收据版本复核与既有安装命令。`modules/PreviewDownloadPrompt.tsx` 读取本地缓存状态并提供缺少预览图时的启动提示，开关由工作区设置持久化。`tools/verify-preview-prompt-ui.mjs` 使用隔离浏览器资料验收下载提醒与 outimg 定位，不执行真实下载。`tools/verify-six-comments-ui.mjs` 验收六项界面批注，不执行真实安装。
+软件更新由 `UpdateSettings.tsx` 展示检查、安装入口和进度，`hooks/useStartup.ts` 管理默认开启的定时检查与持续提醒，`core/services/softwareUpdate.ts` 串联后台下载终态、收据版本复核与既有安装命令。`modules/PreviewDownloadPrompt.tsx` 读取本地缓存状态并提供缺少预览图时的启动提示，开关由工作区设置持久化。`test/acceptance/verify-preview-prompt-ui.mjs` 使用隔离浏览器资料验收下载提醒与 outimg 定位，不执行真实下载。`test/acceptance/verify-six-comments-ui.mjs` 验收六项界面批注，不执行真实安装。
 
 `UiPreviewPage.tsx` 处理预览和来源选择，安装后通过侧栏进入，也保留 `DebugPage.tsx` 的调试入口。`UiPreviewFrame.tsx` 维护隔离消息桥，`uiPreviewHost.ts` 准备单页只读快照，`core/domain/uiPreview.ts` 校验入口、消息与素材地址。查看器运行代码位于 `../APMM-plugin-ui-preview/viewer/`，随独立插件分发。使用与数据位置见 [游戏界面预览](UI-PREVIEW.md)。
 
@@ -41,7 +41,7 @@
 
 预设创建任务由 `task_dispatch.rs` 转发至 `presets.rs` 的后台观察与保存流程；`preset_domain.rs` 复用已校验观察，`preset_capture_tests.rs` 覆盖同槽候选、实际冲突及取消。`tasks.rs` 在同一任务锁内处理取消和进入提交，避免取消已接受后仍写入。
 
-浏览器模拟集中于 `core/ipc/mockAuthor.ts`、`mockPackages.ts`、`mockTasks.ts`；`previewDialogs.ts` 提供当前库图片和示例包选择，不写入用户文件。`tools/verify-browser-comments-ui.mjs` 验证可批注交互，`verify-browser-comments-native.mjs` 与独立夹具模块验证 B 盘发行副本的真实协议。
+浏览器模拟集中于 `core/ipc/mockAuthor.ts`、`mockPackages.ts`、`mockTasks.ts`；`previewDialogs.ts` 提供当前库图片和示例包选择，不写入用户文件。`test/acceptance/verify-browser-comments-ui.mjs` 验证可批注交互，`verify-browser-comments-native.mjs` 与独立夹具模块验证 B 盘发行副本的真实协议。
 
 `config/catalog-evidence/` 保存脱敏来源表、具名纹理目录和证据状态；`tools/id-name-catalog/` 提供只读预演、明确写入和回归。`resource_rules.rs` 以目录身份为先，提取映射只补未知槽位。前端 `core/domain/resourceMatching.ts` 与 `dropImport.ts` 共用分级唯一匹配，只有后端未识别的 PNG 才接入。
 

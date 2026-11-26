@@ -9,7 +9,7 @@
     "build": "node tools/check-layout.mjs && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "check:layout": "node tools/check-layout.mjs",
-    "test": "vitest run",
+    "test": "vitest run --config test/vitest.config.ts",
     "tauri:dev": "node tools/cargo.mjs dev",
     "rust:check": "node tools/cargo.mjs check",
     "rust:test": "node tools/cargo.mjs test",

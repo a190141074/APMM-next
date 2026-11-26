@@ -26,12 +26,12 @@ Linux 准备和 GTK/WebKitGTK 依赖按 docs/CONTRIBUTING.md；目前已有记�
 |---|---|
 | 前端类型 | `pnpm.cmd typecheck` |
 | 前端纯规则 | `pnpm.cmd exec vitest run <测试文件> -t <相关用例>` |
-| UI 与目录操作 | 启动 Vite 后 `node tools/verify-about-apx-ui.mjs` |
-| 紧凑资源页与任务浮窗 | `node tools/verify-compact-ui.mjs` |
-| 卡面列表与布局切换 | `node tools/verify-resource-list-ui.mjs` |
-| 总览版本卡与入场动画 | `node tools/verify-overview-ui.mjs` |
-| 工坊卡片与双视图 | `node tools/verify-workshop-cards-ui.mjs` |
-| 其他资源交互 | `node tools/verify-ui.mjs` |
+| UI 与目录操作 | 启动 Vite 后 `node test/acceptance/verify-about-apx-ui.mjs` |
+| 紧凑资源页与任务浮窗 | `node test/acceptance/verify-compact-ui.mjs` |
+| 卡面列表与布局切换 | `node test/acceptance/verify-resource-list-ui.mjs` |
+| 总览版本卡与入场动画 | `node test/acceptance/verify-overview-ui.mjs` |
+| 工坊卡片与双视图 | `node test/acceptance/verify-workshop-cards-ui.mjs` |
+| 其他资源交互 | `node test/acceptance/verify-ui.mjs` |
 | Rust 静态检查 | `node tools/cargo.mjs check`（脚本当前检查 all-targets） |
 | 平台目录迁移与隔离 | `node tools/cargo.mjs test --lib apx_directories` |
 | 其他 Rust 领域 | `node tools/cargo.mjs test --lib <相关过滤词>` |
@@ -39,12 +39,12 @@ Linux 准备和 GTK/WebKitGTK 依赖按 docs/CONTRIBUTING.md；目前已有记�
 | DTO 类型 | `node tools/cargo.mjs test export_bindings`，可缩小至相关生成用例 |
 | 格式 | Prettier 检查改动前端文件；Rust 用 `node tools/cargo.mjs fmt -- --check`，继承的无关格式差异不引发全仓重写 |
 | 第三方许可 | `node tools/third-party-notices.mjs` |
-| 原生 IPC | 检查隔离路径和夹具后，构建副本运行 `node tools/verify-native.mjs` |
-| 原生 APX 状态与缓存 | 同上，`node tools/verify-apx-runtime.mjs` |
-| 更新助手 | 同上，`node tools/verify-updater.mjs` |
-| 启动与增量扫描 | 按 `updates-and-startup.md` 核对夹具和启动器后，`node tools/verify-incremental-native.mjs` |
+| 原生 IPC | 检查隔离路径和夹具后，构建副本运行 `node test/acceptance/verify-native.mjs` |
+| 原生 APX 状态与缓存 | 同上，`node test/acceptance/verify-apx-runtime.mjs` |
+| 更新助手 | 同上，`node test/acceptance/verify-updater.mjs` |
+| 启动与增量扫描 | 按 `updates-and-startup.md` 核对夹具和启动器后，`node test/acceptance/verify-incremental-native.mjs` |
 | 压缩预览的真实安装 | `node tools/cargo.mjs test --lib preview_release_artifacts`，包路径按测试读取的环境变量配置 |
-| 正式包预览显示 | 构建报告与独立桌面配置后，`node tools/verify-preview-native.mjs` |
+| 正式包预览显示 | 构建报告与独立桌面配置后，`node test/acceptance/verify-preview-native.mjs` |
 
 只验证本次改动及必要调用链；不要默认重跑全套无关测试。报告过滤掉的测试数量，既有警告和新失败分开说明。
 
@@ -78,7 +78,7 @@ pnpm.cmd run dev -- --host 127.0.0.1 --port 1421
 
 先确认预览数据入口存在 `library.json` 和 `vault/`。本机 `B:\APMM-next-work\dev-data` 若只有 Vault，可在启动 APMM 前设置 `APMM_PREVIEW_DATA_DIR='D:\MOD\APMM-next\APMM-next\data'`，只读已安装应用的资源库；不得为了预览改写该数据目录。新机器按真实安装或隔离夹具位置选择入口，根页面成功不能代替 `/__workspace` 成功。
 
-预设、作者草稿与包导入导出可在浏览器中模拟，模拟文件选择器提供当前库图片和明确的示例包，刷新页面后清空业务状态。定向验收使用 `node tools/verify-browser-comments-ui.mjs`；发行副本的真实任务与作者/包协议使用 `node tools/verify-browser-comments-native.mjs`，需要本轮构建报告和独立桌面启动器。浏览器版本与补丁安装状态的示例不作为原生安装证据。
+预设、作者草稿与包导入导出可在浏览器中模拟，模拟文件选择器提供当前库图片和明确的示例包，刷新页面后清空业务状态。定向验收使用 `node test/acceptance/verify-browser-comments-ui.mjs`；发行副本的真实任务与作者/包协议使用 `node test/acceptance/verify-browser-comments-native.mjs`，需要本轮构建报告和独立桌面启动器。浏览器版本与补丁安装状态的示例不作为原生安装证据。
 
 原生验收默认使用独立 Windows desktop；运行前读对应脚本，显式设置它要求的 `APMM_BACKGROUND_LAUNCHER`、`APMM_TEST_PYTHON` 与隔离目录。缺少配置不回退为可见测试窗口。只有用户明确要求展示的应用/预览才保持可见。
 

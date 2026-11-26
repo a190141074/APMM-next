@@ -41,5 +41,5 @@
 APMM 的原生集成验收在独立发行副本中检查导入、导航、保存、重启、升级和卸载。脚本需要当前版本的 `APMM_BUILD_REPORT`，并用 `APMM_BACKGROUND_LAUNCHER`、`APMM_TEST_PYTHON` 启动隔离 Windows 桌面。可选的 `APMM_ASSET_TOOL_ZIP` 增加现有资产工具的真实安装、入口注册与卸载验证。
 
 ```powershell
-node tools/verify-plugin-extensions-native.mjs
+node test/acceptance/verify-plugin-extensions-native.mjs
 ```

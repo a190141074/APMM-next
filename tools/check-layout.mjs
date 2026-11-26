@@ -2,11 +2,12 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkTestPlacement } from "./layout-rules.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rootMarkdown = new Set(["README.md", "AGENTS.md", "CHANGELOG.md"]);
 const retiredDirectories = new Set(["plugins", "dist", "src", "verification"]);
-const issues = [];
+const issues = checkTestPlacement(root);
 
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   if (entry.isDirectory() && retiredDirectories.has(entry.name)) {
@@ -22,6 +23,8 @@ for (const entry of readdirSync(root, { withFileTypes: true })) {
 }
 
 for (const relative of [
+  "test/README.md",
+  "test/vitest.config.ts",
   "docs/README.md",
   "docs/CONTRIBUTING.md",
   "docs/legal/NOTICE.md",

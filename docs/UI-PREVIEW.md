@@ -34,10 +34,10 @@
 定向验证入口：
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src-ui/core/domain/uiPreview.test.ts src-ui/modules/uiPreviewHost.test.ts
+node pnpm.cmd test -- test/frontend/core/domain/uiPreview.test.ts test/frontend/modules/uiPreviewHost.test.ts
 node --test ../APMM-plugin-ui-preview/tests/runtime.test.mjs
 node --test ../APMM-plugin-ui-preview/tools/build.test.mjs ../APMM-plugin-ui-preview/tools/package.test.mjs
 node tools/cargo.mjs test --lib ui_preview_plugin
 ```
 
-正式便携包构建后，配置 `APMM_BUILD_REPORT`、`APMM_UI_PREVIEW_ZIP`、`APMM_UI_PREVIEW_PAYLOAD`、`APMM_BACKGROUND_LAUNCHER` 和 `APMM_TEST_PYTHON`，运行 `node tools/verify-ui-preview-native.mjs`。该流程在 B 盘副本与独立 Windows 桌面验证真实安装、隔离画布、离线切页、来源快照和卸载。记录的 JS heap、DOM 或加载资源数量与整个应用的进程内存不同，性能结论须标明具体测量口径。
+正式便携包构建后，配置 `APMM_BUILD_REPORT`、`APMM_UI_PREVIEW_ZIP`、`APMM_UI_PREVIEW_PAYLOAD`、`APMM_BACKGROUND_LAUNCHER` 和 `APMM_TEST_PYTHON`，运行 `node test/acceptance/verify-ui-preview-native.mjs`。该流程在 B 盘副本与独立 Windows 桌面验证真实安装、隔离画布、离线切页、来源快照和卸载。记录的 JS heap、DOM 或加载资源数量与整个应用的进程内存不同，性能结论须标明具体测量口径。

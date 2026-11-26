@@ -59,7 +59,7 @@ releases/<版本>/
 
 1. 以 `VERSION` 定版，按开发指南同步主程序配置和对应 `CHANGELOG.md` 标题。锁定本轮提交与输入摘要。在工作盘给 `APMM_DIST_DIR` 和 `APMM_REPORT_DIR` 分配新目录，执行 `node tools/build-portable.mjs`。
 2. `APMM_BUILD_REPORT` 指向本轮便携构建报告，执行 `node tools/build-distributions.mjs`，派生 MSI 与兼容包。它核对输入摘要及 MSI 使用的二进制，拒绝混用旧构建。
-3. 执行 `tools/verify-release.py`、`tools/verify-distributions.py`。MSI 可用 `tools/verify-msi.ps1` 在独立目录管理展开，不注册安装。原生界面验收使用独立 Windows desktop。
+3. 执行 `test/acceptance/verify-release.py`、`test/acceptance/verify-distributions.py`。MSI 可用 `test/acceptance/verify-msi.ps1` 在独立目录管理展开，不注册安装。原生界面验收使用独立 Windows desktop。
 4. 核对源码审计、包内版本与白名单、安装身份、许可、隔离运行、实际字节数与 SHA-256。签名状态以实际证据为准，资产插件签名独立于主程序和 MSI。
 
 ## 准备与上线
@@ -72,7 +72,7 @@ python -X utf8 -B tools/prepare-release-assets.py --assets-repo <CNB资产仓> -
 
 预览有内容更新或目标渠道缺少该预览版本时，增加 `--previews <已审核预览构建的public目录>`；若只补发预览，增加 `--previews-only`，不提供 `--distributions`，可选 `--github-dir` 只生成预览附件 staging。预览专用模式不得生成或提交应用包及应用更新清单。预览构建固定为 WebP 有损编码 `lossless=False, quality=50, method=4`，不缩放；Pillow 未显式设置的 `alpha_quality` 使用默认值 100，编码后还会逐像素校验 alpha 通道与原图一致。来源记录和发行准备校验须证明编码参数正确。同一预览版本补齐另一渠道时复用审核过的同一批字节。检查本地 `publication-plan.json` 所列文件、阶段和目标。`remoteApplied: false` 表示只准备了本地文件。
 
-1. CNB 资产仓按阶段显式暂存。先推版本目录及校验文件，必要时一并推预览 ZIP。每个阶段用 `Push-Cnb.ps1 -Repository Assets -Checkout <资产仓> -Commit <本阶段完整SHA>` 预检，获授权后加 `-Execute` 推送。用 `python -X utf8 -B tools/verify-cnb-publication.py --plan <publication-plan.json> --stage <编号>` 逐文件核对公网字节数和摘要，见到 `ALL_OK` 再进入下一阶段。编号从 1 起，按计划 `cnb.stages` 的顺序取值。再提交与核验预览清单，保留历史直链及原字节。
+1. CNB 资产仓按阶段显式暂存。先推版本目录及校验文件，必要时一并推预览 ZIP。每个阶段用 `Push-Cnb.ps1 -Repository Assets -Checkout <资产仓> -Commit <本阶段完整SHA>` 预检，获授权后加 `-Execute` 推送。用 `python -X utf8 -B test/acceptance/verify-cnb-publication.py --plan <publication-plan.json> --stage <编号>` 逐文件核对公网字节数和摘要，见到 `ALL_OK` 再进入下一阶段。编号从 1 起，按计划 `cnb.stages` 的顺序取值。再提交与核验预览清单，保留历史直链及原字节。
 2. GitHub 应用草稿从 `application/v<版本>/` 取四类包、`SHA256SUMS.txt`、`update-manifest-v2.json` 和 `update-manifest.json`。将 `RELEASE-NOTES.md` 内容填入发布说明。新版清单使用同标签的 GitHub 附件地址。旧版清单沿用已验证的 CNB 桥接入口，0.3.39 测试版兼容包独立下载。
 3. GitHub 预览草稿从 `previews/preview-v<N>/` 按计划取完整和兼容 ZIP、两份预览清单及摘要。新版和旧版清单分别指向对应集合。需要补齐预览时，先公开并核验该预览 Release，再公开应用 Release。
 4. 使用 `tools/Upload-GitHubReleaseAssets.ps1` 和 `publication-plan.json` 完成 GitHub 发行。脚本通过 PowerShell 调用 GitHub REST API，创建草稿、上传附件、公开与核验均可在终端完成。

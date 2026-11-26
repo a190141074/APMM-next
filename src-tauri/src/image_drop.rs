@@ -111,5 +111,5 @@ pub(super) fn apply_first(
 }
 
 #[cfg(test)]
-#[path = "image_drop_tests.rs"]
+#[path = "../../test/rust/image_drop_tests.rs"]
 mod tests;

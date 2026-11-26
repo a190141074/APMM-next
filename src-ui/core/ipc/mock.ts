@@ -1,3 +1,4 @@
+import { mockPublication } from "./mockPublication";
 import { mockManagement } from "./mockManagement";
 import { mockAuthor } from "./mockAuthor";
 import { mockPackages } from "./mockPackages";
@@ -49,6 +50,8 @@ export async function mockCall<T>(
     }
     return structuredClone(demo) as T;
   }
+  const publication = await mockPublication(command, args, demo);
+  if (publication.handled) return publication.value as T;
   const management = mockManagement(command, args, demo);
   if (management.handled) return management.value as T;
   for (const handler of [mockAuthor, mockPackages, mockTasks]) {

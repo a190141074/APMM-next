@@ -69,6 +69,7 @@ export function AuthorEditor({
       <div className="author-toolbar">
         <button
           className="button"
+          disabled={busy || session.saving}
           onClick={() =>
             void act(async () => {
               await session.flush();
@@ -95,6 +96,10 @@ export function AuthorEditor({
       <fieldset disabled={busy} className="author-editor-fields">
         <AuthorMetadataFields
           value={draft.metadata}
+          inUseIds={(draft.metadataOnly
+            ? [...draft.files, ...(published?.files || [])]
+            : draft.files
+          ).map((file) => file.partId)}
           onChange={(metadata) => session.edit((d) => ({ ...d, metadata }))}
         />
         <label className="check">
@@ -176,8 +181,41 @@ export function AuthorEditor({
                   })(),
                 ]}
               />
+              <ThemedSelect
+                className="publication-file-part"
+                label={`${file.sourceName} 所属子包`}
+                value={file.partId || ""}
+                disabled={draft.metadataOnly}
+                onValueChange={(partId) =>
+                  session.edit((d) => ({
+                    ...d,
+                    files: d.files.map((f) =>
+                      f.id === file.id ? { ...f, partId } : f,
+                    ),
+                  }))
+                }
+                options={[
+                  { value: "", label: "主包" },
+                  ...(draft.metadata.parts || []).map((part) => ({
+                    value: part.id,
+                    label: part.title || part.id,
+                  })),
+                  ...(file.partId &&
+                  !(draft.metadata.parts || []).some(
+                    (part) => part.id === file.partId,
+                  )
+                    ? [
+                        {
+                          value: file.partId,
+                          label: "未匹配子包：" + file.partId,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               <button
                 className="text-button"
+                disabled={draft.metadataOnly}
                 onClick={() =>
                   session.edit((d) => ({
                     ...d,
@@ -210,7 +248,7 @@ export function AuthorEditor({
           onClick={() =>
             void act(async () => {
               await session.flush();
-              const next = await authorService.preflight(draft.id);
+              const next = await authorService.preflight(session.current().id);
               session.accept(next.draft);
               setPreviewPublished(
                 published ? structuredClone(published) : null,
@@ -223,7 +261,13 @@ export function AuthorEditor({
         </button>
       </div>
       {path && (
-        <Modal open title="解析本地来源" onClose={() => setPath("")}>
+        <Modal
+          open
+          title="解析本地来源"
+          onClose={() => {
+            if (!busy && !session.saving) setPath("");
+          }}
+        >
           <div className="wizard-body">
             <p>{path.split(/[\\/]/).pop()}</p>
             {!imageSource && (
@@ -263,7 +307,9 @@ export function AuthorEditor({
           open
           wide
           title="从本地库选择资源"
-          onClose={() => setLibrary(false)}
+          onClose={() => {
+            if (!busy && !session.saving) setLibrary(false);
+          }}
         >
           <div className="wizard-body">
             <HierarchicalSelection
@@ -312,7 +358,14 @@ export function AuthorEditor({
         </Modal>
       )}
       {preview && (
-        <Modal open wide title="确认投稿快照" onClose={() => setPreview(null)}>
+        <Modal
+          open
+          wide
+          title="确认投稿快照"
+          onClose={() => {
+            if (!busy && !session.saving) setPreview(null);
+          }}
+        >
           <div className="wizard-body">
             <AuthorCardPreview
               draft={preview.draft}

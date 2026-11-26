@@ -29,6 +29,8 @@ pub(crate) struct WorkFile {
     pub(crate) source_name: String,
     #[serde(default)]
     pub(crate) canonical: String,
+    #[serde(default)]
+    pub(crate) part_id: String,
     pub(crate) sha256: String,
     #[ts(type = "number")]
     pub(crate) bytes: u64,
@@ -68,6 +70,12 @@ pub(crate) struct Work {
     pub(crate) published_id: Option<String>,
     pub(crate) title: String,
     pub(crate) description: String,
+    #[serde(default)]
+    pub(crate) readme: String,
+    #[serde(default)]
+    pub(crate) parts: Vec<crate::publication::PublicationPart>,
+    #[serde(default)]
+    pub(crate) images: Vec<WorkFile>,
     pub(crate) category: String,
     #[serde(default)]
     pub(crate) tags: Vec<WorkTag>,

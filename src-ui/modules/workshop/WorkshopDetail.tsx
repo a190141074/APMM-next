@@ -6,6 +6,8 @@ import { Badge, Modal } from "../../shared/Ui";
 import { workStatus, workStatusLabel } from "../../core/domain/workshop";
 import { WorkshopActions } from "./WorkshopActions";
 import { WorkshopImage } from "./WorkshopImage";
+import { PublicationDetails } from "../../shared/PublicationDetails";
+import { PublicationResources } from "../author/PublicationResources";
 import { WorkDate, WorkTags } from "./WorkCard";
 
 export function WorkshopDetail({
@@ -26,6 +28,12 @@ export function WorkshopDetail({
   const [removing, setRemoving] = useState(false);
   const [linkError, setLinkError] = useState("");
   const work = item.work;
+  const previews = [
+    ...new Set([
+      ...(work.previews || []),
+      ...(work.images || []).map((image) => image.name),
+    ]),
+  ].filter((name) => name && name !== work.cover);
   const links = (urls: string[] | undefined, label: string) =>
     urls?.map((url, index) => (
       <button
@@ -108,7 +116,15 @@ export function WorkshopDetail({
               {work.gameVersion && (
                 <p className="muted">适用游戏版本：{work.gameVersion}</p>
               )}
-              <p className="preserve-lines">{work.description}</p>
+              <PublicationDetails
+                info={{
+                  title: work.title,
+                  description: work.description,
+                  readme: work.readme || "",
+                  parts: work.parts || [],
+                  images: [],
+                }}
+              />
               {work.changeNote && (
                 <>
                   <h3>本次更新</h3>
@@ -117,34 +133,24 @@ export function WorkshopDetail({
               )}
             </div>
           </div>
-          {!!work.previews.length && (
+          {!!previews.length && (
             <section>
               <h3>附图</h3>
               <div className="work-detail-previews">
-                {[...new Set(work.previews)]
-                  .filter((name) => name && name !== work.cover)
-                  .map((name, index) => (
-                    <WorkshopImage
-                      zoom
-                      key={name}
-                      id={work.id}
-                      name={name}
-                      title={`${work.title} 附图 ${index + 1}`}
-                      revision={work.revision}
-                    />
-                  ))}
+                {previews.map((name, index) => (
+                  <WorkshopImage
+                    zoom
+                    key={name}
+                    id={work.id}
+                    name={name}
+                    title={`${work.title} 附图 ${index + 1}`}
+                    revision={work.revision}
+                  />
+                ))}
               </div>
             </section>
           )}
-          <section>
-            <h3>资源范围</h3>
-            {work.files.map((file) => (
-              <div className="credit-row" key={file.name}>
-                <span>{file.sourceName || file.name}</span>
-                <small>{file.resource?.resourceName || file.canonical}</small>
-              </div>
-            ))}
-          </section>
+          <PublicationResources parts={work.parts || []} files={work.files} />
           <section>
             <h3>版本记录</h3>
             {work.history.length ? (

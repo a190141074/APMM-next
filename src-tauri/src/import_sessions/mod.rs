@@ -8,6 +8,8 @@ pub(crate) use store::{regular, Store};
 pub(crate) use commands::*;
 pub(crate) use execute::execute;
 #[cfg(test)]
+#[path = "../../../test/rust/import_sessions/tests.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../../test/rust/import_sessions/payload_tests.rs"]
 mod payload_tests;

@@ -56,7 +56,7 @@ fn index_names(
     names
 }
 #[cfg(test)]
-#[path = "resource_rule_identity_tests.rs"]
+#[path = "../../test/rust/resource_rule_identity_tests.rs"]
 mod identity_tests;
 pub fn reload_catalog_names() {
     *official_names().lock().unwrap() = read_names();
@@ -137,24 +137,5 @@ pub(crate) fn view_category(section: &str) -> String {
     }
 }
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn preserve_special_assets() {
-        for name in [
-            "UT_Relic_50075_1",
-            "UT_Relic_Attack",
-            "cursor_up",
-            "cursor_down",
-            "UT_HandCard_20006_sfw",
-        ] {
-            assert_eq!(parse_filename(name).unwrap().canonical, name)
-        }
-        assert_eq!(
-            parse_filename("UT_Hero_ProfilePhoto_1001")
-                .unwrap()
-                .section_key,
-            "monster_profile"
-        );
-    }
-}
+#[path = "../../test/rust/resource_rules/tests.rs"]
+mod tests;

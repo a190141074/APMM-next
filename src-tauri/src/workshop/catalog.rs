@@ -85,6 +85,7 @@ pub(super) fn resource_for_file(lib: &Library, file: &WorkFile) -> Option<Worksh
         preview_url: None,
         provenance: None,
         manual_classification: false,
+        ..Default::default()
     };
     let meta = localize_package_meta(lib, meta);
     Some(WorkshopResource {
@@ -192,6 +193,7 @@ pub(super) fn validate_manifest(manifest: &Manifest) -> Result<(), String> {
     let mut ids = HashSet::new();
     let mut published_ids = HashSet::new();
     for work in &manifest.works {
+        publication::validate(work)?;
         attribution::validate(
             &work.author,
             &work.artist,
@@ -352,29 +354,7 @@ pub(crate) async fn workshop_image(id: String, name: String) -> Result<String, S
             .into_iter()
             .find(|work| work.id == id)
             .ok_or("作品不存在")?;
-        if name != work.cover && !work.previews.contains(&name) {
-            return Err("图片不在作品清单中".into());
-        }
-        let cache = data_dir().join("cache/workshop");
-        ensure_dir(&cache).map_err(|e| e.to_string())?;
-        let key = sha256_bytes(format!("{base}/{name}:{}", work.revision).as_bytes());
-        let path = cache.join(format!("{key}.png"));
-        let bytes = match fs::read(&path) {
-            Ok(bytes) if validate_png(&bytes).is_ok() => bytes,
-            _ => {
-                let bytes = read_http(&format!("{base}/{name}"), 2 * 1024 * 1024)?;
-                validate_png(&bytes)?;
-                let pending = cache.join(format!("{key}-{}.pending", uuid::Uuid::new_v4()));
-                fs::write(&pending, &bytes).map_err(|e| e.to_string())?;
-                if let Err(error) = fs::rename(&pending, &path) {
-                    let _ = fs::remove_file(&pending);
-                    if !path.exists() {
-                        return Err(error.to_string());
-                    }
-                }
-                bytes
-            }
-        };
+        let bytes = publication::read_image(&base, &work, &name)?;
         Ok(format!(
             "data:image/png;base64,{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)

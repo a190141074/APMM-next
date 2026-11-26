@@ -20,6 +20,7 @@ export function previewCandidates(workspace: WorkspaceSnapshot) {
         ...slotOfResource(resource),
         sourceName: file.sourceName,
         hash: file.hash,
+        provenance: file.info?.provenance ? structuredClone(file.info.provenance) : undefined,
         previewUrl: file.path,
         entityName: resource.entityName,
         sectionName: resource.sectionLabel,

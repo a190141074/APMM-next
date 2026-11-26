@@ -18,6 +18,10 @@ pub struct Provenance {
     pub source_url: String,
     #[serde(default)]
     pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publication: Option<crate::publication::PublicationInfo>,
+    #[serde(default)]
+    pub part_id: String,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +48,10 @@ impl CandidateInfo {
             if target.trim().is_empty() {
                 *target = source.clone();
             }
+        }
+        if self.provenance.publication.is_none() {
+            self.provenance.publication = incoming.provenance.publication.clone();
+            self.provenance.part_id = incoming.provenance.part_id.clone();
         }
         for (target, source) in [
             (

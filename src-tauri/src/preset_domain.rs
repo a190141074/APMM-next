@@ -364,5 +364,5 @@ pub(crate) fn apply_with(
 }
 
 #[cfg(test)]
-#[path = "preset_capture_tests.rs"]
+#[path = "../../test/rust/preset_capture_tests.rs"]
 mod capture_tests;

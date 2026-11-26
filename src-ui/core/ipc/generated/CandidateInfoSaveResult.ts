@@ -2,12 +2,15 @@
 import type { CandidateInfo } from "./CandidateInfo";
 import type { CandidateInfoConflict } from "./CandidateInfoConflict";
 
-export type CandidateInfoSaveResult = { saved: boolean,
-/**
- * 冲突时是当前库值，成功时是已提交值，供下一次保存绑定新基线。
- */
-info: CandidateInfo,
-/**
- * 保留草稿冲突字段，同时纳入未冲突的外部更新，避免选边后覆盖其他字段。
- */
-proposed: CandidateInfo, conflicts: Array<CandidateInfoConflict>, };
+export type CandidateInfoSaveResult = {
+  saved: boolean;
+  /**
+   * 冲突时是当前库值，成功时是已提交值，供下一次保存绑定新基线。
+   */
+  info: CandidateInfo;
+  /**
+   * 保留草稿冲突字段，同时纳入未冲突的外部更新，避免选边后覆盖其他字段。
+   */
+  proposed: CandidateInfo;
+  conflicts: Array<CandidateInfoConflict>;
+};

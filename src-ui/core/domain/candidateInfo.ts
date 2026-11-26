@@ -21,6 +21,8 @@ export function normalizedCandidateInfo(
       artistUrls: [],
       sourceUrl: "",
       version: "",
+      publication: null,
+      partId: "",
       ...info?.provenance,
     },
     note: info?.note || "",

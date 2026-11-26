@@ -3,6 +3,7 @@ use crate::*;
 pub(crate) mod cover;
 pub(crate) mod credentials;
 pub(crate) mod offline;
+mod publication;
 pub(crate) mod remote;
 pub(crate) mod snapshot;
 pub(crate) mod sources;
@@ -13,9 +14,18 @@ use store::*;
 use types::SubmissionSnapshot;
 pub(crate) use types::*;
 #[cfg(test)]
+#[path = "../../test/rust/author/cover_tests.rs"]
 mod cover_tests;
 #[cfg(test)]
+#[path = "../../test/rust/author/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../test/rust/author/publication_tests.rs"]
+mod publication_tests;
+#[cfg(test)]
+#[path = "../../test/rust/author/publication_roundtrip_tests.rs"]
+mod publication_roundtrip_tests;
 
 pub(super) fn checked_id(id: &str) -> Result<(), String> {
     uuid::Uuid::parse_str(id)

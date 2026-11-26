@@ -15,6 +15,7 @@ pub(super) fn file(name: String, canonical: String, bytes: &[u8]) -> Result<Auth
         id: uuid::Uuid::new_v4().to_string(),
         source_name: name,
         canonical,
+        part_id: String::new(),
         sha256: put_blob(bytes)?,
         bytes: bytes.len() as u64,
     })
@@ -70,7 +71,7 @@ pub(super) fn png_zip(path: &Path) -> Result<Vec<AuthorFile>, String> {
         .map(|(name, canonical, bytes)| file(name, canonical, &bytes))
         .collect()
 }
-fn attach(id: &str, files: Vec<AuthorFile>, images: bool) -> Result<AuthorDraft, String> {
+fn attach(id: &str, files: Vec<AuthorFile>, images: bool, provenance: Vec<crate::management_types::Provenance>) -> Result<AuthorDraft, String> {
     let _guard = lock()?;
     let mut state = load()?;
     let draft = draft_mut(&mut state, id)?;
@@ -93,6 +94,7 @@ fn attach(id: &str, files: Vec<AuthorFile>, images: bool) -> Result<AuthorDraft,
         }
         draft.files.extend(files);
     }
+    publication::reuse(draft, &provenance)?;
     touch(draft);
     let result = draft.clone();
     save(&state)?;
@@ -110,6 +112,7 @@ pub(crate) async fn author_add_source(
     checked_id(&id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let path = Path::new(&path);
+        let mut provenance = Vec::new();
         let files = if preview {
             vec![cover::prepare(path)?]
         } else if path
@@ -122,7 +125,11 @@ pub(crate) async fn author_add_source(
                     let canonical = parse_filename(&format!("{}.png", meta.canonical))
                         .map(|p| p.canonical)
                         .unwrap_or_default();
-                    file(meta.source_name, canonical, &bytes)
+                    let origin = meta.provenance.unwrap_or_default();
+                    let mut added = file(meta.source_name, canonical, &bytes)?;
+                    added.part_id = origin.part_id.clone();
+                    provenance.push(origin);
+                    Ok::<AuthorFile, String>(added)
                 })
                 .collect::<Result<Vec<_>, _>>()?
         } else if path
@@ -151,7 +158,7 @@ pub(crate) async fn author_add_source(
                 &fs::read(path).map_err(|_| "资源读取失败")?,
             )?]
         };
-        attach(&id, files, preview)
+        attach(&id, files, preview, provenance)
     })
     .await
     .map_err(|_| "解析任务中断")?
@@ -174,6 +181,7 @@ pub(crate) async fn author_add_library(
         let _guard = mutation.lock().map_err(|_| "资源库锁不可用")?;
         let lib = load_library();
         let mut files = Vec::new();
+        let mut provenance = Vec::new();
         let mut total = 0u64;
         let selected = selection
             .map(|items| {
@@ -202,7 +210,7 @@ pub(crate) async fn author_add_library(
             if sha256_bytes(&bytes) != entry.hash {
                 return Err("资源已变化，请刷新资源库".into());
             }
-            files.push(file(
+            let mut added = file(
                 entry.source_name.clone(),
                 if parse_filename(&format!("{canonical}.png")).is_some() {
                     canonical.to_string()
@@ -210,9 +218,12 @@ pub(crate) async fn author_add_library(
                     String::new()
                 },
                 &bytes,
-            )?);
+            )?;
+            added.part_id = entry.info.provenance.part_id.clone();
+            provenance.push(entry.info.provenance.clone());
+            files.push(added);
         }
-        attach(&id, files, false)
+        attach(&id, files, false, provenance)
     })
     .await
     .map_err(|_| "库资源读取中断")?
@@ -254,6 +265,8 @@ pub(crate) fn author_image(sha256: String) -> Result<String, String> {
         return Err("图片超过预览限制".into());
     }
     let bytes = fs::read(path).map_err(|_| "图片读取失败")?;
+    if sha256_bytes(&bytes) != sha256 { return Err("草稿图片摘要不符".into()); }
+    crate::workshop::validate_png(&bytes)?;
     Ok(format!(
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)

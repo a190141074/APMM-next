@@ -381,4 +381,5 @@ fn remove_owned_plugin_files(directory: &Path, manifest: &PreviewManifest) {
 }
 
 #[cfg(test)]
+#[path = "../../../test/rust/ui_preview_plugin/tests.rs"]
 mod tests;

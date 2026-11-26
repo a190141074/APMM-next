@@ -342,7 +342,7 @@ pub(crate) struct Settings {
 }
 
 #[cfg(test)]
-#[path = "update_interval_tests.rs"]
+#[path = "../../test/rust/update_interval_tests.rs"]
 mod update_interval_tests;
 
 /// 分钟间隔沿用旧版最长三十天范围，非法输入回落到六十分钟。
@@ -386,19 +386,8 @@ pub(crate) fn default_true() -> bool {
 }
 
 #[cfg(test)]
-mod preview_download_prompt_tests {
-    use super::Settings;
-
-    #[test]
-    fn old_settings_default_to_prompt_and_allow_disabling_it() {
-        let old: Settings = serde_json::from_str("{}").expect("旧设置可读取");
-        assert!(old.preview_download_prompt);
-
-        let disabled: Settings =
-            serde_json::from_str(r#"{"previewDownloadPrompt":false}"#).expect("新设置可读取");
-        assert!(!disabled.preview_download_prompt);
-    }
-}
+#[path = "../../test/rust/storage/preview_download_prompt_tests.rs"]
+mod preview_download_prompt_tests;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]

@@ -16,6 +16,10 @@ pub(crate) struct AuthorMetadata {
     #[serde(default)]
     pub source_url: String,
     pub description: String,
+    #[serde(default)]
+    pub readme: String,
+    #[serde(default)]
+    pub parts: Vec<crate::publication::PublicationPart>,
     pub category: String,
     pub tags: Vec<String>,
     pub version: String,
@@ -33,6 +37,8 @@ impl From<&crate::workshop::Work> for AuthorMetadata {
             artist_urls: work.artist_urls.clone(),
             source_url: work.source_url.clone(),
             description: work.description.clone(),
+            readme: work.readme.clone(),
+            parts: work.parts.clone(),
             category: work.category.clone(),
             tags: work.tags.iter().map(|tag| tag.name.clone()).collect(),
             version: work.version.clone(),
@@ -49,6 +55,8 @@ pub(crate) struct AuthorFile {
     pub id: String,
     pub source_name: String,
     pub canonical: String,
+    #[serde(default)]
+    pub part_id: String,
     pub sha256: String,
     #[ts(type = "number")]
     pub bytes: u64,

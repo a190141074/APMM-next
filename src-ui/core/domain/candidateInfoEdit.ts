@@ -8,13 +8,12 @@ import { errorText } from "./resources";
 
 export const candidateInfoLabels: Record<CandidateInfoField, string> = {
   author: "作者", authorUrls: "作者链接", artist: "画师", artistUrls: "画师链接",
-  sourceUrl: "来源链接", version: "版本", note: "备注",
+  sourceUrl: "来源链接", version: "版本", note: "备注", publication: "作品资料与子包归属",
 };
 
 function copy(value: CandidateInfo): CandidateInfo {
   const info = normalizedCandidateInfo(value);
-  return { ...info, provenance: { ...info.provenance,
-    authorUrls: [...info.provenance.authorUrls], artistUrls: [...info.provenance.artistUrls] } };
+  return structuredClone(info);
 }
 
 export type CandidateInfoEditState = {
@@ -30,6 +29,11 @@ export type CandidateInfoEditState = {
 function chosen(info: CandidateInfo, field: CandidateInfoField, values: string[]): CandidateInfo {
   const result = copy(info);
   if (field === "note") result.note = values[0] || "";
+  else if (field === "publication") {
+    const [publication, partId] = JSON.parse(values[0] || '[null,""]');
+    result.provenance.publication = publication;
+    result.provenance.partId = partId;
+  }
   else if (field === "authorUrls" || field === "artistUrls") result.provenance[field] = [...values];
   else result.provenance[field] = values[0] || "";
   return result;

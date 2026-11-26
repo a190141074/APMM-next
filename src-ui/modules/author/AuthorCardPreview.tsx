@@ -8,6 +8,8 @@ import {
   type WorkshopLayout,
 } from "../workshop/WorkCard";
 import { WorkshopImage } from "../workshop/WorkshopImage";
+import { PublicationDetails } from "../../shared/PublicationDetails";
+import { PublicationResources } from "./PublicationResources";
 import { AuthorImage } from "./AuthorImage";
 
 export function AuthorCardPreview({
@@ -49,6 +51,32 @@ export function AuthorCardPreview({
           }
         />
       </div>
+      <PublicationDetails
+        info={{
+          title: meta.title,
+          description: meta.description,
+          readme: meta.readme || "",
+          parts: meta.parts || [],
+          images: [],
+        }}
+      />
+      {draft.images.length > 1 && (
+        <div className="publication-images">
+          {draft.images.slice(1).map((image, index) => (
+            <AuthorImage
+              key={image.id}
+              hash={image.sha256}
+              label={`附图 ${index + 1}`}
+            />
+          ))}
+        </div>
+      )}
+      <PublicationResources
+        parts={meta.parts || []}
+        files={
+          draft.metadataOnly ? published?.files || draft.files : draft.files
+        }
+      />
     </section>
   );
 }

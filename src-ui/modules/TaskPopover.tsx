@@ -6,6 +6,7 @@ import { useActions } from "../hooks/useApp";
 import { Badge } from "../shared/Ui";
 import {
   CheckCircle2,
+  AlertTriangle,
   LoaderCircle,
   XCircle,
   PauseCircle,
@@ -14,6 +15,11 @@ import {
 } from "lucide-react";
 import { bytes } from "../core/domain/resources";
 import { activeTask } from "../core/domain/tasks";
+import {
+  describeTaskResult,
+  taskStatusFeedback,
+} from "../core/domain/taskResults";
+import { TaskResultDetails, TaskStageFeedback } from "./TaskResultDetails";
 export function TaskPopover({
   open,
   onOpenChange,
@@ -84,112 +90,128 @@ export function TaskPopover({
               </div>
             ) : (
               <div className="task-list">
-                {tasks.map((t) => (
-                  <article className="task-card" key={t.id}>
-                    <div className={`task-icon ${t.status}`}>
-                      {activeTask(t) ? (
-                        <LoaderCircle className="spin" />
-                      ) : t.status === "completed" ? (
-                        <CheckCircle2 />
-                      ) : t.status === "paused" ? (
-                        <PauseCircle />
-                      ) : (
-                        <XCircle />
-                      )}
-                    </div>
-                    <div className="task-body">
-                      <div className="section-heading">
-                        <h3>{t.title}</h3>
-                        <Badge tone={t.status === "completed" ? "success" : ""}>
-                          {
-                            (
-                              {
-                                running: "进行中",
-                                completed: "已完成",
-                                failed: "失败",
-                                cancelled: "已取消",
-                                queued: "排队中",
-                                paused: "已暂停",
-                              } as Record<string, string>
-                            )[t.status]
-                          }
-                        </Badge>
+                {tasks.map((t) => {
+                  const result = describeTaskResult(t);
+                  const feedback = taskStatusFeedback(t, result);
+                  return (
+                    <article className="task-card" key={t.id}>
+                      <div
+                        className={`task-icon ${t.status} task-feedback-${feedback.tone}`}
+                        aria-hidden="true"
+                      >
+                        {activeTask(t) ? (
+                          <LoaderCircle className="spin" />
+                        ) : t.status === "completed" &&
+                          ["danger", "warning"].includes(feedback.tone) ? (
+                          <AlertTriangle />
+                        ) : t.status === "completed" &&
+                          feedback.tone === "neutral" ? (
+                          <ListTodo />
+                        ) : t.status === "completed" ? (
+                          <CheckCircle2 />
+                        ) : t.status === "paused" ? (
+                          <PauseCircle />
+                        ) : (
+                          <XCircle />
+                        )}
                       </div>
-                      <p>{t.message}</p>
-                      {t.status === "running" && (
-                        <progress
-                          max={t.total || 100}
-                          value={t.total ? t.done : undefined}
-                        />
-                      )}
-                      <small>
-                        {t.total
-                          ? `${t.done.toFixed(0)} / ${t.total.toFixed(0)}`
-                          : t.phase}
-                      </small>
-                      {!!t.speed && t.status === "running" && (
-                        <small> · {bytes(t.speed)}/s</small>
-                      )}
-                      {!!t.result && t.status !== "running" && (
-                        <details>
-                          <summary>查看处理结果</summary>
-                          <pre>{JSON.stringify(t.result, null, 2)}</pre>
-                        </details>
-                      )}
-                    </div>
-                    <div className="task-controls">
-                      {t.canCancel && (
-                        <button
-                          className="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              () => api.cancel(t.id),
-                              "已请求取消，正在等待安全检查点。",
-                            )
-                          }
-                        >
-                          取消
-                        </button>
-                      )}
-                      {t.canCancel &&
-                        t.status === "running" &&
-                        [
-                          "preview",
-                          "apx-cache",
-                          "update-download",
-                          "aux-install",
-                        ].includes(t.kind) && (
+                      <div className="task-body">
+                        <div className="section-heading">
+                          <h3>{t.title}</h3>
+                          <Badge
+                            tone={
+                              feedback.tone === "neutral" ? "" : feedback.tone
+                            }
+                          >
+                            {feedback.label}
+                          </Badge>
+                        </div>
+                        <p>{t.message}</p>
+                        {t.status === "running" && (
+                          <progress
+                            aria-label={t.title + "任务进度"}
+                            max={
+                              typeof t.total === "number" &&
+                              Number.isFinite(t.total) &&
+                              t.total > 0
+                                ? t.total
+                                : undefined
+                            }
+                            value={
+                              typeof t.total === "number" &&
+                              Number.isFinite(t.total) &&
+                              t.total > 0 &&
+                              Number.isFinite(t.done) &&
+                              t.done >= 0
+                                ? t.done
+                                : undefined
+                            }
+                          />
+                        )}
+                        <TaskStageFeedback task={t} />
+                        {typeof t.speed === "number" &&
+                          Number.isFinite(t.speed) &&
+                          t.speed > 0 &&
+                          t.status === "running" && (
+                            <small> · {bytes(t.speed)}/s</small>
+                          )}
+                        <TaskResultDetails task={t} result={result} />
+                      </div>
+                      <div className="task-controls">
+                        {t.canCancel && (
                           <button
                             className="button"
                             disabled={busy}
                             onClick={() =>
                               void act(
-                                () => api.command(IPC.task_pause, { id: t.id }),
-                                "正在暂停，已下载内容将保留",
+                                () => api.cancel(t.id),
+                                "已请求取消，正在等待安全检查点。",
                               )
                             }
                           >
-                            暂停
+                            取消
                           </button>
                         )}
-                      {t.canRetry && (
-                        <button
-                          className="button primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              () => api.command(IPC.task_retry, { id: t.id }),
-                              "重试任务已加入队列",
-                            )
-                          }
-                        >
-                          {t.status === "paused" ? "继续" : "重试"}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
+                        {t.canCancel &&
+                          t.status === "running" &&
+                          [
+                            "preview",
+                            "apx-cache",
+                            "update-download",
+                            "aux-install",
+                          ].includes(t.kind) && (
+                            <button
+                              className="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void act(
+                                  () =>
+                                    api.command(IPC.task_pause, { id: t.id }),
+                                  "正在暂停，已下载内容将保留",
+                                )
+                              }
+                            >
+                              暂停
+                            </button>
+                          )}
+                        {t.canRetry && (
+                          <button
+                            className="button primary"
+                            disabled={busy}
+                            onClick={() =>
+                              void act(
+                                () => api.command(IPC.task_retry, { id: t.id }),
+                                "重试任务已加入队列",
+                              )
+                            }
+                          >
+                            {t.status === "paused" ? "继续" : "重试"}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

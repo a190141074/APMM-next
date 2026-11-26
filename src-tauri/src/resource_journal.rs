@@ -3,6 +3,7 @@ use crate::*;
 mod paths;
 mod recovery;
 #[cfg(test)]
+#[path = "../../test/rust/resource_journal/tests.rs"]
 mod tests;
 use paths::*;
 

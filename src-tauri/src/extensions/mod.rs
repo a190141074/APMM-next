@@ -53,4 +53,5 @@ pub(crate) async fn extension_save_setting(
 }
 
 #[cfg(test)]
+#[path = "../../../test/rust/extensions/tests.rs"]
 mod tests;

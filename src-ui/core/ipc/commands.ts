@@ -105,6 +105,8 @@ export const IPC = {
   "preview_clear": "preview_clear",
   "preview_download": "preview_download",
   "preview_status": "preview_status",
+  "publication_add_image": "publication_add_image",
+  "publication_image": "publication_image",
   "quick_export": "quick_export",
   "reconcile": "reconcile",
   "remove_file": "remove_file",

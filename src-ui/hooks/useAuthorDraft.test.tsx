@@ -1,5 +1,10 @@
 // 草稿会话验证真实的保存顺序、迟到响应和重新进入时的修订刷新。
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { rememberPreviewPublicationImage } from "../core/ipc/mockPublication";
+import { mockAuthor } from "../core/ipc/mockAuthor";
+import { IPC } from "../core/ipc/commands";
+import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
+import type { AuthorPreview } from "../core/ipc/generated/AuthorPreview";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AuthorDraft } from "../core/ipc/generated/AuthorDraft";
 
@@ -13,7 +18,10 @@ vi.mock("react", async (load) => ({
   useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
 }));
 
-import { useAuthorDraft, deleteAuthorDraft } from "./useAuthorDraft";
+import {
+  useAuthorDraft,
+  deleteAuthorDraft,
+} from "./useAuthorDraft";
 
 function draft(id: string, revision = 0, title = "初始名称"): AuthorDraft {
   return {
@@ -32,6 +40,8 @@ function draft(id: string, revision = 0, title = "初始名称"): AuthorDraft {
       artistUrls: [],
       sourceUrl: "",
       description: "",
+      readme: "",
+      parts: [],
       version: "1",
       gameVersion: "",
       category: "",
@@ -52,6 +62,133 @@ function enter(initial: AuthorDraft) {
 }
 
 describe("作者草稿会话", () => {
+  it("复用来源作品资料与共享图片缓存，保留资源子包归属", () => {
+    const imageHash = "b".repeat(64);
+    rememberPreviewPublicationImage(imageHash, "preview://publication-cover");
+    const workspace = {
+      resources: [
+        {
+          canonical: "card",
+          applicationSlot: "card",
+          files: [
+            {
+              path: "/reused.png",
+              hash: "c".repeat(64),
+              sourceName: "复用卡面.png",
+              info: {
+                provenance: {
+                  author: "作者",
+                  artist: "",
+                  authorUrls: [],
+                  artistUrls: [],
+                  sourceUrl: "",
+                  version: "2",
+                  partId: "cards",
+                  publication: {
+                    title: "来源作品",
+                    description: "简介",
+                    readme: "来源使用说明",
+                    parts: [
+                      {
+                        id: "cards",
+                        title: "卡面",
+                        description: "子包说明",
+                        parentId: "",
+                      },
+                    ],
+                    images: [
+                      { name: "封面.png", sha256: imageHash, bytes: 12 },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as WorkspaceSnapshot;
+    const call = <T,>(command: string, args: Record<string, unknown> = {}) =>
+      mockAuthor(command, args, workspace).value as T;
+    const created = call<AuthorDraft>(IPC.author_new);
+    const reused = call<AuthorDraft>(IPC.author_add_library, {
+      id: created.id,
+      paths: ["/reused.png"],
+    });
+    expect(reused.metadata).toMatchObject({
+      title: "来源作品",
+      readme: "来源使用说明",
+      author: "作者",
+      version: "2",
+    });
+    expect(reused.files[0].partId).toBe("cards");
+    expect(reused.metadata.parts[0].id).toBe("cards");
+    expect(
+      call<string>(IPC.author_image, { sha256: reused.images[0].sha256 }),
+    ).toBe("preview://publication-cover");
+    const removedPart = structuredClone(reused);
+    removedPart.metadata.parts = [];
+    expect(() => call(IPC.author_save, { draft: removedPart })).toThrow(
+      "资源所归属的子包不存在",
+    );
+    expect(call<{ drafts: AuthorDraft[] }>(IPC.author_state).drafts[0]).toEqual(
+      reused,
+    );
+  });
+
+  it("缺失来源附图时拒绝整体复用，不留下部分资料或文件", () => {
+    const workspace = {
+      resources: [
+        {
+          canonical: "card",
+          applicationSlot: "card",
+          files: [
+            {
+              path: "/unavailable.png",
+              hash: "d".repeat(64),
+              sourceName: "卡面.png",
+              info: {
+                provenance: {
+                  author: "作者",
+                  artist: "",
+                  authorUrls: [],
+                  artistUrls: [],
+                  sourceUrl: "",
+                  version: "1",
+                  partId: "",
+                  publication: {
+                    title: "不可用来源",
+                    description: "简介",
+                    readme: "说明",
+                    parts: [],
+                    images: [
+                      {
+                        name: "缺失附图.png",
+                        sha256: "e".repeat(64),
+                        bytes: 1,
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as WorkspaceSnapshot;
+    const call = <T,>(command: string, args: Record<string, unknown> = {}) =>
+      mockAuthor(command, args, workspace).value as T;
+    const created = call<AuthorDraft>(IPC.author_new);
+    expect(() =>
+      call(IPC.author_add_library, {
+        id: created.id,
+        paths: ["/unavailable.png"],
+      }),
+    ).toThrow("来源作品图片暂不可用");
+    expect(call<{ drafts: AuthorDraft[] }>(IPC.author_state).drafts[0]).toEqual(
+      created,
+    );
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     backend.save.mockReset();
@@ -62,6 +199,87 @@ describe("作者草稿会话", () => {
     }));
   });
   afterEach(() => vi.useRealTimers());
+
+  it("编辑说明和归属后立即预检，等待保存并冻结真实已保存版本供导出", async () => {
+    const workspace = {
+      resources: [
+        {
+          canonical: "card",
+          applicationSlot: "card",
+          files: [
+            { path: "/card.png", hash: "a".repeat(64), sourceName: "卡面.png" },
+          ],
+        },
+      ],
+    } as WorkspaceSnapshot;
+    const call = <T,>(command: string, args: Record<string, unknown> = {}) =>
+      mockAuthor(command, args, workspace).value as T;
+    const created = call<AuthorDraft>(IPC.author_new);
+    const withFile = call<AuthorDraft>(IPC.author_add_library, {
+      id: created.id,
+      paths: ["/card.png"],
+    });
+    expect(created.metadata).toMatchObject({ readme: "", parts: [] });
+    expect(withFile.files[0].partId).toBe("");
+    let release: (() => void) | undefined;
+    let firstSave = true;
+    backend.save.mockImplementation(async (value: AuthorDraft) => {
+      if (firstSave) {
+        firstSave = false;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return call<AuthorDraft>(IPC.author_save, { draft: value });
+    });
+    const session = enter(withFile);
+    session.edit((value) => ({
+      ...value,
+      metadata: {
+        ...value.metadata,
+        title: "新作品",
+        description: "简介",
+        version: "1",
+        readme: "第一版说明",
+        parts: [{ id: "stable", title: "贴图", description: "", parentId: "" }],
+      },
+      files: value.files.map((file) => ({ ...file, partId: "stable" })),
+    }));
+    const waiting = session.flush();
+    session.edit((value) => ({
+      ...value,
+      metadata: {
+        ...value.metadata,
+        readme: "已保存说明 <b>纯文本</b>",
+        parts: value.metadata.parts.map((part) => ({
+          ...part,
+          title: "改名后的贴图",
+        })),
+      },
+    }));
+    release!();
+    // flush 继续保存新输入，预检不能读取第一次提交或尚未落盘的表单。
+    await waiting;
+    const snapshot = call<AuthorPreview>(IPC.author_preflight, {
+      id: session.current().id,
+    });
+    expect(snapshot.draft.metadata.readme).toBe("已保存说明 <b>纯文本</b>");
+    expect(snapshot.draft.metadata.parts[0]).toMatchObject({
+      id: "stable",
+      title: "改名后的贴图",
+    });
+    expect(snapshot.draft.files[0].partId).toBe("stable");
+    session.edit((value) => ({
+      ...value,
+      metadata: { ...value.metadata, readme: "预检后继续编辑" },
+    }));
+    call(IPC.author_export, { id: snapshot.id, destination: "/export.zip" });
+    expect(snapshot.draft.metadata.readme).toBe("已保存说明 <b>纯文本</b>");
+    expect(
+      call<{ receipts: unknown[] }>(IPC.author_state).receipts,
+    ).toHaveLength(1);
+    await deleteAuthorDraft(session.current().id);
+  });
 
   it("再次进入已保存草稿时读取较新的后端修订", () => {
     enter(draft("reopen-refresh", 1));

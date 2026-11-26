@@ -17,6 +17,8 @@ import { PackageSelection } from "./PackageSelection";
 import { addResult, type Summary } from "../core/domain/packageResults";
 import { appService } from "../core/services/app";
 import { SessionImportDialog } from "./SessionImportDialog";
+import { PackagePublicationDetails } from "./PackagePublicationDetails";
+import { refreshImportSelection } from "../core/domain/importConflicts";
 
 export function PackageDialog(props: Parameters<typeof LegacyPackageDialog>[0] & { resumeSessionId?: string; dropMode?: boolean }) {
   if (props.mode === "import" && appService.native) return <SessionImportDialog {...props} />;
@@ -58,6 +60,8 @@ function LegacyPackageDialog({
     errors: [],
   });
   const [processing, setProcessing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const locked = busy || reviewing;
   useEffect(() => {
     abort.current = new AbortController();
     void api
@@ -136,6 +140,32 @@ function LegacyPackageDialog({
       );
       setStep(1);
     }, "识别完成");
+  }
+  async function reviewSelection(_next: Set<string>) {
+    if (locked || mode !== "import") throw new Error("当前操作尚未结束");
+    setReviewing(true);
+    try {
+      await refreshImportSelection(_next, async () => {
+        const nextRows: any[] = queue.current
+          ? (await api.command(IPC.package_import_queue_preview, { args: { queueId: queue.current } })).files
+          : [];
+        const images = rows.filter((row) => row.path);
+        if (images.length) {
+          const checked = await api.command(IPC.images_inspect, { paths: images.map((row) => row.path), target });
+          nextRows.push(...checked.map((row: any) => {
+            const previous = images.find((old) => old.path === row.path);
+            const stable = { ...row, id: previous?.id || row.id };
+            if (!previous?.target || row.status === "error") return stable;
+            const assigned = previous.target.temporary ? null : (workspace.data?.resources || []).find((resource) =>
+              resource.entityId === previous.target.heroId && resource.section === previous.target.sectionKey && resource.canonical === previous.target.canonical);
+            if (assigned === undefined) throw new Error("所选部位已变化，请重新识别文件");
+            return classifyImageRow(stable, assigned);
+          }));
+        }
+        await workspace.refetch({ throwOnError: true });
+        setRows(nextRows);
+      }, setSelected);
+    } finally { setReviewing(false); }
   }
   async function runTask(kind: string, args: Record<string, unknown>) {
     const id = await api.task(
@@ -245,7 +275,7 @@ function LegacyPackageDialog({
     }, "处理结果已刷新");
   }
   const close = () => {
-    if (!busy && !processing) onClose();
+    if (!locked && !processing) onClose();
   };
   return (
     <Modal
@@ -376,7 +406,7 @@ function LegacyPackageDialog({
           <div className="dialog-footer">
             <button
               className="button primary"
-              disabled={busy || (mode === "import" && !paths.length)}
+              disabled={locked || (mode === "import" && !paths.length)}
               onClick={() => void inspect()}
             >
               下一步 <ArrowRight size={16} />
@@ -391,6 +421,7 @@ function LegacyPackageDialog({
             </strong>
             <button
               className="text-button"
+              disabled={locked}
               onClick={() =>
                 setSelected(
                   selected.size
@@ -406,8 +437,12 @@ function LegacyPackageDialog({
               全选 / 清空
             </button>
           </div>
+          <PackagePublicationDetails rows={rows} selected={selected} />
           <PackageSelection
             rows={rows}
+            contextRows={rows}
+            disabled={locked}
+            onReview={mode === "import" ? reviewSelection : undefined}
             selected={selected}
             onSelect={setSelected}
             resources={workspace.data?.resources || []}
@@ -421,6 +456,7 @@ function LegacyPackageDialog({
           <label className="check-field">
             <input
               type="checkbox"
+              disabled={locked}
               checked={apply}
               onChange={(e) => setApply(e.target.checked)}
             />
@@ -431,14 +467,14 @@ function LegacyPackageDialog({
           <div className="dialog-footer">
             <button
               className="button"
-              disabled={busy}
+              disabled={locked}
               onClick={() => setStep(0)}
             >
               上一步
             </button>
             <button
               className="button primary"
-              disabled={busy || !selected.size}
+              disabled={locked || !selected.size}
               onClick={() => void commit()}
             >
               {mode === "export" ? "开始导出" : "确认导入"}

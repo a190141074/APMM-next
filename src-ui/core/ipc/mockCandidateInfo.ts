@@ -4,9 +4,9 @@ import type { CandidateInfoField } from "./generated/CandidateInfoField";
 import type { CandidateInfoSaveResult } from "./generated/CandidateInfoSaveResult";
 import { normalizedCandidateInfo } from "../domain/candidateInfo";
 
-const fields: CandidateInfoField[] = ["author", "authorUrls", "artist", "artistUrls", "sourceUrl", "version", "note"];
+const fields: CandidateInfoField[] = ["author", "authorUrls", "artist", "artistUrls", "sourceUrl", "version", "note", "publication"];
 function normalized(info: CandidateInfo): CandidateInfo {
-  const value = normalizedCandidateInfo(info);
+  const value = structuredClone(normalizedCandidateInfo(info));
   return { ...value, provenance: { ...value.provenance,
     authorUrls: value.provenance.authorUrls.map((v) => v.trim()).filter(Boolean),
     artistUrls: value.provenance.artistUrls.map((v) => v.trim()).filter(Boolean),
@@ -14,11 +14,16 @@ function normalized(info: CandidateInfo): CandidateInfo {
   } };
 }
 function values(info: CandidateInfo, field: CandidateInfoField): string[] {
+  if (field === "publication") return [JSON.stringify([info.provenance.publication, info.provenance.partId])];
   const value = field === "note" ? info.note : info.provenance[field];
   return Array.isArray(value) ? [...value] : [value];
 }
 function set(info: CandidateInfo, field: CandidateInfoField, value: string[]) {
   if (field === "note") info.note = value[0] || "";
+  else if (field === "publication") {
+    const [publication, partId] = JSON.parse(value[0] || '[null,""]');
+    info.provenance.publication = publication; info.provenance.partId = partId;
+  }
   else if (field === "authorUrls" || field === "artistUrls") info.provenance[field] = [...value];
   else info.provenance[field] = value[0] || "";
 }

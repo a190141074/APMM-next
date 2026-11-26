@@ -157,5 +157,5 @@ pub(crate) async fn migration_status() -> Result<MigrationStatus, String> {
 }
 
 #[cfg(test)]
-#[path = "migration_detection_tests.rs"]
+#[path = "../../test/rust/migration_detection_tests.rs"]
 mod tests;

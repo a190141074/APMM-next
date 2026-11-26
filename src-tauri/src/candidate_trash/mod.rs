@@ -164,4 +164,5 @@ pub(crate) fn candidate_trash_retry_cleanup(
     retry_cleanup_at(&data_dir(), &vault_dir(), &lib, &id)
 }
 #[cfg(test)]
+#[path = "../../../test/rust/candidate_trash/tests.rs"]
 mod tests;

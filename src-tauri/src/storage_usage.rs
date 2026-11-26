@@ -383,5 +383,5 @@ pub(crate) async fn storage_location_reveal(category: String) -> Result<(), Stri
 }
 
 #[cfg(test)]
-#[path = "storage_usage_tests.rs"]
+#[path = "../../test/rust/storage_usage_tests.rs"]
 mod tests;

@@ -1,15 +1,122 @@
 // 作者预览仅在当前页面维护草稿、图片引用与导出记录，不写入本地作者目录。
+import {
+  previewPublicationImage,
+  rememberPreviewPublicationImage,
+} from "./mockPublication";
+import type { Provenance } from "./generated/Provenance";
 import { IPC } from "./commands";
 import type { AuthorDraft } from "./generated/AuthorDraft";
 import type { AuthorFile } from "./generated/AuthorFile";
 import type { AuthorState } from "./generated/AuthorState";
 import type { AuthorPreview } from "./generated/AuthorPreview";
+import type { PublicationPart } from "./generated/PublicationPart";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
 
 const states = new WeakMap<WorkspaceSnapshot, AuthorState>();
-const images = new Map<string, string>();
 const previews = new WeakMap<WorkspaceSnapshot, Map<string, AuthorPreview>>();
 const exported = new WeakMap<WorkspaceSnapshot, Set<string>>();
+
+// 与公开资料契约一致，保存时就检查结构和归属；预检仍从已保存状态读取。
+function validatePublication(
+  draft: AuthorDraft,
+  inheritedFiles: AuthorFile[] | { partId: string }[] = [],
+) {
+  const { metadata, files, images } = draft;
+  const parts: PublicationPart[] = metadata.parts || [];
+  const size = (text: string) => new TextEncoder().encode(text).length;
+  if (size(metadata.readme || "") > 32768)
+    throw Error("使用说明最多 32768 UTF-8 字节");
+  if (size(JSON.stringify(metadata)) > 256 * 1024)
+    throw Error("作品资料超过 256 KiB");
+  if (images.length > 7) throw Error("最多一张封面和六张附图");
+  if (parts.length > 32) throw Error("最多支持 32 个子包");
+  const ids = new Set<string>();
+  for (const part of parts) {
+    if (
+      !/^[A-Za-z0-9_-]{1,64}$/.test(part.id) ||
+      ids.has(part.id) ||
+      !part.title.trim() ||
+      [...part.title].length > 120 ||
+      size(part.description) > 2048
+    )
+      throw Error("子包编号、标题或说明无效，编号不能重复");
+    ids.add(part.id);
+  }
+  for (const part of parts) {
+    let cursor = part;
+    const visited = new Set<string>();
+    while (cursor.parentId) {
+      if (visited.has(cursor.id)) throw Error("子包层级不能形成循环");
+      visited.add(cursor.id);
+      const parent = parts.find((p) => p.id === cursor.parentId);
+      if (!parent) throw Error("子包的上级不存在");
+      cursor = parent;
+    }
+  }
+  if (
+    [...files, ...inheritedFiles].some(
+      (file) => file.partId && !ids.has(file.partId),
+    )
+  )
+    throw Error("资源所归属的子包不存在，请先重新分配资源");
+  if (images.some((image) => image.partId || image.canonical))
+    throw Error("作品图片附件不能归属载荷槽位或子包");
+  if (
+    new Set([...files, ...images].map((file) => file.id)).size !==
+    files.length + images.length
+  )
+    throw Error("草稿文件不能重复引用");
+}
+
+// 多个来源的非空资料必须一致；先检查临时草稿，再整体接纳，失败不留下半次修改。
+function reusePublication(row: AuthorDraft, sources: Provenance[]) {
+  const metadata = row.metadata;
+  for (const key of [
+    "author",
+    "artist",
+    "sourceUrl",
+    "version",
+    "authorUrls",
+    "artistUrls",
+  ] as const) {
+    const values = sources
+      .map((source) => source[key])
+      .filter((value) => value?.length);
+    if (new Set(values.map((value) => JSON.stringify(value))).size > 1)
+      throw Error("所选资源的署名或版本资料冲突，请分开复用");
+    if (!metadata[key].length && values.length)
+      (metadata as any)[key] = structuredClone(values[0]);
+  }
+  const publications = sources
+    .map((source) => source.publication)
+    .filter((value) => value != null);
+  if (new Set(publications.map((value) => JSON.stringify(value))).size > 1)
+    throw Error("所选资源来自不同作品资料，请分开复用");
+  const info = publications[0];
+  if (!info) return;
+  if (
+    metadata.parts.length &&
+    info.parts.length &&
+    JSON.stringify(metadata.parts) !== JSON.stringify(info.parts)
+  )
+    throw Error("来源子包树与草稿不同，请使用空白草稿复用");
+  for (const key of ["title", "description", "readme"] as const)
+    if (!metadata[key].trim()) metadata[key] = info[key];
+  if (!metadata.parts.length) metadata.parts = structuredClone(info.parts);
+  if (!row.images.length)
+    row.images = info.images.map((image) => {
+      if (!previewPublicationImage(image.sha256))
+        throw Error("来源作品图片暂不可用");
+      return {
+        id: crypto.randomUUID(),
+        sourceName: image.name,
+        sha256: image.sha256,
+        bytes: image.bytes,
+        canonical: "",
+        partId: "",
+      };
+    });
+}
 
 /** 草稿修订与删除遵守桌面协议，避免演示流程掩盖迟到保存问题。 */
 export function mockAuthor(
@@ -61,7 +168,7 @@ export function mockAuthor(
         throw Error(
           selection ? "所选文件及槽位已不在资源库中" : "请从预览资源库选择图片",
         );
-      images.set(file.hash, path);
+      rememberPreviewPublicationImage(file.hash, path);
       return {
         id: crypto.randomUUID(),
         sourceName: previewImage ? "preview.png" : file.sourceName,
@@ -69,11 +176,19 @@ export function mockAuthor(
           previewImage || !resource.applicationSlot ? "" : resource.canonical,
         sha256: file.hash,
         bytes: 0,
+        partId: previewImage ? "" : file.info?.provenance.partId || "",
       };
     });
   const preflight = () => {
     const value = draft();
     const meta = value.metadata;
+    validatePublication(
+      value,
+      value.metadataOnly
+        ? state!.works.find((work) => work.id === value.workId)?.published
+            ?.files || []
+        : [],
+    );
     if (!meta.title.trim() || !meta.description.trim() || !meta.version.trim())
       throw Error("请补全名称、简介、版本，并检查资料长度");
     if (
@@ -181,6 +296,8 @@ export function mockAuthor(
         artistUrls: [],
         sourceUrl: "",
         description: "",
+        readme: "",
+        parts: [],
         category: "",
         tags: [],
         version: "",
@@ -201,7 +318,9 @@ export function mockAuthor(
           keyof typeof row.metadata
         >) {
           if (key !== "tags" && key !== "changeNote")
-            (row.metadata as any)[key] = structuredClone(published[key]);
+            (row.metadata as any)[key] = structuredClone(
+              published[key] ?? row.metadata[key],
+            );
         }
         row.metadata.tags = published.tags.map((tag) => tag.name);
         row.metadataOnly = true;
@@ -217,11 +336,13 @@ export function mockAuthor(
     if (row.revision !== args.draft.revision)
       throw Error("草稿修订已改变，请重新加载");
     const input = args.draft as AuthorDraft;
-    if (
-      new TextEncoder().encode(JSON.stringify(input.metadata)).length >
-      32 * 1024
-    )
-      throw Error("作品资料过长");
+    validatePublication(
+      input,
+      input.metadataOnly
+        ? state.works.find((work) => work.id === input.workId)?.published
+            ?.files || []
+        : [],
+    );
     for (const file of input.files) {
       if (!row.files.some((current) => current.id === file.id))
         throw Error("草稿文件不存在");
@@ -251,6 +372,7 @@ export function mockAuthor(
       .map((file) => ({
         ...file,
         canonical: input.files.find((next) => next.id === file.id)!.canonical,
+        partId: input.files.find((next) => next.id === file.id)!.partId || "",
       }));
     row.images = retainedImages;
     value = touched(row);
@@ -277,12 +399,30 @@ export function mockAuthor(
       args.selection,
       command === IPC.author_add_library,
     );
-    const target = args.preview ? row.images : row.files;
+    const next = structuredClone(row);
+    if (!args.preview) {
+      const sources: Provenance[] = paths.flatMap(
+        (path: string, index: number) => {
+          const canonical = args.selection?.[index]?.canonical;
+          const file = workspace.resources
+            .filter(
+              (resource) => !args.selection || resource.canonical === canonical,
+            )
+            .flatMap((resource) => resource.files)
+            .find((file) => file.path === path);
+          return file?.info?.provenance ? [file.info.provenance] : [];
+        },
+      );
+      reusePublication(next, sources);
+    }
+    const target = args.preview ? next.images : next.files;
     if (target.length + added.length > (args.preview ? 7 : 512))
       throw Error(
         args.preview ? "最多一张封面和六张附图" : "草稿资源数或大小超限",
       );
     target.push(...added);
+    validatePublication(next);
+    Object.assign(row, next);
     value = touched(row);
   } else if (command === IPC.author_set_cover) {
     const row = draft();
@@ -291,7 +431,7 @@ export function mockAuthor(
     row.images = [...files([args.path], true), ...row.images.slice(1)];
     value = touched(row);
   } else if (command === IPC.author_image) {
-    value = images.get(args.sha256);
+    value = previewPublicationImage(args.sha256);
     if (!value) throw Error("预览图片不存在");
   } else if (command === IPC.author_preflight) value = preflight();
   else if (command === IPC.author_export) {

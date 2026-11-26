@@ -78,6 +78,10 @@ pub(crate) fn candidate_info_set(
     {
         return Err("信息内容过长".into());
     }
+    crate::publication::validate_provenance(&info.provenance)?;
+    if let Some(publication) = &info.provenance.publication {
+        for image in &publication.images { crate::publication::read_image(image)?; }
+    }
     let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
     let mut lib = load_library();
     let file = file_mut(
@@ -87,6 +91,7 @@ pub(crate) fn candidate_info_set(
     )?;
     let result = info_merge::merge_info(&base, &file.info, &info);
     if !result.saved { return Ok(result); }
+    crate::publication::validate_provenance(&result.info.provenance)?;
     file.info = result.info.clone();
     save_library(&lib)?;
     Ok(result)

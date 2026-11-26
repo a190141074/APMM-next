@@ -13,6 +13,7 @@ pub(super) fn read(id: &str) -> Result<SubmissionSnapshot, String> {
     .map_err(|_| "投稿快照无效".into())
 }
 fn validate(draft: &AuthorDraft) -> Result<(), String> {
+    publication::validate(draft)?;
     let meta = &draft.metadata;
     crate::workshop::attribution::validate(
         &meta.author,
@@ -69,15 +70,20 @@ fn validate(draft: &AuthorDraft) -> Result<(), String> {
     Ok(())
 }
 fn wire_file(file: &AuthorFile, image: bool) -> serde_json::Value {
-    json!({"name":format!("{}.png", file.id),"sourceName":file.source_name,"canonical":if image {""} else {&file.canonical},"sha256":file.sha256,"bytes":file.bytes})
+    json!({"name":format!("{}.png", file.id),"sourceName":file.source_name,"canonical":if image {""} else {&file.canonical},"partId":if image {""} else {&file.part_id},"sha256":file.sha256,"bytes":file.bytes})
 }
 pub(super) fn create(draft: AuthorDraft, work: &AuthorWork) -> Result<SubmissionSnapshot, String> {
     validate(&draft)?;
     if draft.metadata_only && work.published.is_none() {
         return Err("作品发布后才可仅更新资料".into());
     }
+    if draft.metadata_only {
+        for file in &work.published.as_ref().ok_or("作品尚未发布")?.files {
+            crate::publication::validate_part_id(&file.part_id, &draft.metadata.parts)?;
+        }
+    }
     let identity =
-        serde_json::to_vec(&json!({"draft":draft,"baseRevision":work.revision,"format":2}))
+        serde_json::to_vec(&json!({"draft":draft,"baseRevision":work.revision,"format":3}))
             .map_err(|_| "快照编码失败")?;
     let hash = Sha256::digest(identity);
     let mut id_bytes = [0; 16];
@@ -129,9 +135,13 @@ pub(super) fn create(draft: AuthorDraft, work: &AuthorWork) -> Result<Submission
         .compression_method(zip::CompressionMethod::Deflated);
     zip.start_file("submission.json", options)
         .map_err(|_| "投稿包写入失败")?;
-    zip.write_all(&serde_json::to_vec(&json!({"schema":1,"workId":work.id,"submissionId":id,"metadata":draft.metadata,"metadataOnly":draft.metadata_only,"baseRevision":work.revision,
+    let submission = serde_json::to_vec(&json!({"schema":1,"workId":work.id,"submissionId":id,"metadata":draft.metadata,"metadataOnly":draft.metadata_only,"baseRevision":work.revision,
         "files":if draft.metadata_only {vec![]} else {draft.files.iter().map(|file| wire_file(file,false)).collect::<Vec<_>>()},
-        "images":draft.images.iter().map(|file| wire_file(file,true)).collect::<Vec<_>>() })).map_err(|_| "投稿资料编码失败")?).map_err(|_| "投稿资料写入失败")?;
+        "images":draft.images.iter().map(|file| wire_file(file,true)).collect::<Vec<_>>() })).map_err(|_| "投稿资料编码失败")?;
+    if submission.len() > publication::MAX_SUBMISSION_BYTES {
+        return Err("投稿资料超过 1 MiB".into());
+    }
+    zip.write_all(&submission).map_err(|_| "投稿资料写入失败")?;
     let content = if draft.metadata_only {
         &[][..]
     } else {

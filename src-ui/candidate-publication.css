@@ -1,0 +1,27 @@
+.candidate-publication-editor { display: grid; gap: 12px; margin-block: 12px; min-width: 0; }
+.candidate-publication-editor details > summary { cursor: pointer; padding-block: 8px; }
+.candidate-publication-editor details > .field { margin-block: 10px; }
+.candidate-publication-editor textarea { min-height: 80px; resize: vertical; }
+.candidate-publication-editor small { color: var(--muted); }
+.publication-image-editor { display: grid; gap: 8px; margin-block: 12px; }
+.publication-image-order { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.publication-image-order > span { flex: 1 1 160px; overflow-wrap: anywhere; }
+.package-publications { display: grid; gap: 12px; margin-block: 10px 18px; }
+.package-publications > details { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.package-publications summary { cursor: pointer; overflow-wrap: anywhere; }
+
+/* PackagePublicationDetails：仅追加本组件的展示样式，保留候选编辑器与包级基础样式。 */
+.package-publication-details { min-width: 0; }
+.package-publication-panel { min-width: 0; }
+.package-publication-panel > summary { line-height: 1.6; }
+.package-publication-credits { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
+.package-publication-credits dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.package-publication-credits ul { list-style: none; margin: 0; padding: 0; }
+.package-publication-counts { list-style: none; padding: 0; display: grid; gap: 10px; }
+.package-publication-counts > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; overflow-wrap: anywhere; }
+.package-publication-counts > li > span:first-child { flex: 1 1 200px; min-width: 0; }
+.package-publication-counts button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
+.package-publication-files { margin-top: 12px; }
+.package-publication-files > ul { padding-left: 20px; }
+.package-publication-files li { display: grid; gap: 4px; margin-block: 12px; overflow-wrap: anywhere; }
+.package-publication-files button { justify-self: start; }

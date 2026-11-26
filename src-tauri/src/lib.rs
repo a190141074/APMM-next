@@ -48,12 +48,14 @@ mod file_verification;
 mod image_drop;
 mod helper_process;
 #[cfg(test)]
+#[path = "../../test/rust/incremental_tests.rs"]
 mod incremental_tests;
 mod installation;
 mod import_sessions;
 mod library;
 mod logs;
 mod management_types;
+mod publication;
 mod migration_journal;
 mod migration_merge;
 mod migration_detection;
@@ -118,6 +120,7 @@ mod mod_preview_session;
 mod mod_preview_snapshot;
 mod mod_preview_source;
 #[cfg(test)]
+#[path = "../../test/rust/mod_preview_tests.rs"]
 mod mod_preview_tests;
 pub(crate) use preview_engine::*;
 
@@ -284,6 +287,8 @@ pub fn run() {
         author::cover::author_set_cover,
         author::sources::author_add_library,
         author::sources::author_image,
+        publication::assets::publication_image,
+        publication::assets::publication_add_image,
         author::credentials::author_backup,
         author::credentials::author_restore,
         author::snapshot::author_preflight,
@@ -305,7 +310,7 @@ fn not_found() -> tauri::http::Response<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[path = "legacy_tests.rs"]
+#[path = "../../test/rust/legacy_tests.rs"]
 mod tests;
 
 mod dto;
@@ -325,10 +330,13 @@ mod resource_transaction;
 mod task_dispatch;
 
 #[cfg(test)]
+#[path = "../../test/rust/management_tests.rs"]
 mod management_tests;
 
 #[cfg(test)]
+#[path = "../../test/rust/sync_management_tests.rs"]
 mod sync_management_tests;
 
 #[cfg(test)]
+#[path = "../../test/rust/preview_release_tests.rs"]
 mod preview_release_tests;

@@ -8,7 +8,7 @@ import warnings
 import zipfile
 from pathlib import Path
 from PIL import Image
-from .models import Submission, MAX_EXPANDED, MAX_IMAGE, MAX_ARCHIVE, MAX_UPLOAD
+from .models import Submission, MAX_EXPANDED, MAX_IMAGE, MAX_ARCHIVE, MAX_UPLOAD, MAX_SUBMISSION_JSON
 
 Image.MAX_IMAGE_PIXELS = 64 * 1024 * 1024
 
@@ -56,9 +56,13 @@ def inspect(archive: Path, output: Path, allowed: set[str]) -> Submission:
                 raise ValueError("ZIP 路径、重复条目或加密方式无效")
             names.add(entry.filename.casefold())
         info = source.getinfo("submission.json")
-        if info.file_size > 64 * 1024:
+        if info.file_size > MAX_SUBMISSION_JSON:
             raise ValueError("投稿资料超限")
-        submission = Submission.model_validate(unique_json(source.read(info)))
+        with source.open(info) as stream:
+            data = stream.read(MAX_SUBMISSION_JSON + 1)
+        if len(data) > MAX_SUBMISSION_JSON:
+            raise ValueError("投稿资料超限")
+        submission = Submission.model_validate(unique_json(data))
         if submission.metadataOnly != (len(submission.files) == 0):
             raise ValueError("资料更新和内容更新的文件范围不匹配")
         entries = submission.files + submission.images
@@ -71,7 +75,7 @@ def inspect(archive: Path, output: Path, allowed: set[str]) -> Submission:
             is_content = entry in submission.files
             if is_content and not classified(entry.canonical, allowed):
                 raise ValueError("资源尚未完成受支持的分类")
-            if not is_content and (entry.canonical or entry.bytes > MAX_IMAGE):
+            if not is_content and (entry.canonical or entry.partId or entry.bytes > MAX_IMAGE):
                 raise ValueError("预览图片无效")
             if source.getinfo(entry.name).file_size != entry.bytes:
                 raise ValueError("文件大小不符")

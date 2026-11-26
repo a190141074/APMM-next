@@ -53,6 +53,16 @@ pub(super) fn apply_transaction(
     stage: &Path,
     apply_files: &[String],
 ) -> Result<(Library, usize), String> {
+    let publication = publication::info(work);
+    apply_with_publication(work, paths, old, stage, apply_files, &publication)
+}
+
+fn apply_with_publication(
+    work: &Work, paths: &[PathBuf], old: &Library, stage: &Path, apply_files: &[String],
+    publication: &crate::publication::PublicationInfo,
+) -> Result<(Library, usize), String> {
+    crate::publication::validate_info(publication)?;
+    for image in &publication.images { crate::publication::read_image(image)?; }
     let mut lib = old.clone();
     let previous = old.workshop.get(&work.id).cloned();
     let mut created = Vec::new();
@@ -159,6 +169,16 @@ pub(super) fn apply_transaction(
                     rel_path: rel,
                 });
             }
+            let incoming_info = publication::candidate(work, meta, publication)?;
+            let resource = get_resource(&mut lib, &category_of(&parsed.section_key),
+                &parsed.hero_id, &parsed.section_key, &parsed.canonical);
+            let mut assigned = false;
+            for candidate in resource.files.iter_mut().filter(|file| Some(&file.hash) == imported.hash.as_ref()) {
+                candidate.info.fill_empty(&incoming_info);
+                crate::publication::validate_provenance(&candidate.info.provenance)?;
+                assigned = true;
+            }
+            if !assigned { return Err("安装候选资料写入失败".into()); }
             if imported.duplicate && !target_existed {
                 let _ = fs::remove_file(&target);
             }
@@ -236,6 +256,7 @@ pub(crate) async fn workshop_install(
         if plan::fingerprint(&work)? != request.work_fingerprint {
             return Err("作品已更新，请重新检查".into());
         }
+        let publication = publication::prepare(&base, &work)?;
         let archive = cache_archive(&base, &work, &app)?;
         let stage = crate::staging::create("workshop-install")?;
         let result = (|| {
@@ -251,7 +272,7 @@ pub(crate) async fn workshop_install(
             crate::tasks::checkpoint(&app)?;
             crate::tasks::commit_phase(&app)?;
             let (updated, count) =
-                apply_transaction(&work, &paths, &original, &stage, &request.apply_files)?;
+                apply_with_publication(&work, &paths, &original, &stage, &request.apply_files, &publication)?;
             let remaining = all_rels(&updated);
             for rel in all_rels(&original).difference(&remaining) {
                 let _ = fs::remove_file(vault_dir().join(rel));

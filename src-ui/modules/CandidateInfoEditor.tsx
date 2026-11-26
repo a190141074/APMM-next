@@ -6,7 +6,18 @@ import type { CandidateInfoField } from "../core/ipc/generated/CandidateInfoFiel
 import type { CandidateInfoConflict } from "../core/ipc/generated/CandidateInfoConflict";
 import { candidateInfoLabels, createCandidateInfoSession } from "../core/domain/candidateInfoEdit";
 import { candidateInfoService, type CandidateInfoIdentity } from "../core/services/candidateInfo";
+import { CandidatePublicationEditor } from "./CandidatePublicationEditor";
+import { PublicationDetails } from "../shared/PublicationDetails";
+import type { PublicationInfo } from "../core/ipc/generated/PublicationInfo";
 import { CandidateCreditsFields } from "../shared/CandidateCreditsFields";
+
+function ConflictValue({ field, values }: { field: CandidateInfoField; values: string[] }) {
+  if (field === "publication") {
+    const [info, partId] = JSON.parse(values[0] || '[null,""]') as [PublicationInfo | null, string];
+    return info ? <PublicationDetails info={info} partId={partId} /> : <p>（没有作品资料）</p>;
+  }
+  return <pre>{values.length ? values.join("\n") : "（空）"}</pre>;
+}
 
 export function CandidateInfoConflicts({ conflicts, choose }: {
   conflicts: CandidateInfoConflict[];
@@ -18,8 +29,8 @@ export function CandidateInfoConflicts({ conflicts, choose }: {
     <p>本次保存尚未写入。请选择冲突字段要保留的内容，再保存一次。</p>
     {conflicts.map((entry) => <div key={entry.field}>
       <strong>{candidateInfoLabels[entry.field]}</strong>
-      <p>当前内容</p><pre>{entry.current.length ? entry.current.join("\n") : "（空）"}</pre>
-      <p>我的草稿</p><pre>{entry.proposed.length ? entry.proposed.join("\n") : "（空）"}</pre>
+      <p>当前内容</p><ConflictValue field={entry.field} values={entry.current} />
+      <p>我的草稿</p><ConflictValue field={entry.field} values={entry.proposed} />
       <div className="action-row">
         <button className="button" onClick={() => choose(entry.field, "current")}>{"采用当前" + candidateInfoLabels[entry.field]}</button>
         <button className="button" onClick={() => choose(entry.field, "proposed")}>{"采用草稿" + candidateInfoLabels[entry.field]}</button>
@@ -36,6 +47,7 @@ export function CandidateInfoEditor({ initial, args, disabled, onOpen, onBusyCha
   onBusyChange: (busy: boolean) => void;
 }) {
   const client = useQueryClient();
+  const [imageBusy, setImageBusy] = useState(false);
   const [session] = useState(() => createCandidateInfoSession(initial, async (base, draft) => {
     onBusyChange(true);
     try {
@@ -45,10 +57,12 @@ export function CandidateInfoEditor({ initial, args, disabled, onOpen, onBusyCha
     } finally { onBusyChange(false); }
   }));
   const state = useSyncExternalStore(session.subscribe, session.read, session.read);
+  const locked = disabled || state.busy || imageBusy || state.conflicts.length > 0;
   return <>
-    <CandidateCreditsFields info={state.draft} onChange={session.setDraft} disabled={disabled || state.busy || state.conflicts.length > 0} onOpen={onOpen} />
+    <CandidateCreditsFields info={state.draft} onChange={session.setDraft} disabled={locked} onOpen={onOpen} />
+    <CandidatePublicationEditor info={state.draft} onChange={session.setDraft} disabled={locked} onBusyChange={(busy) => { setImageBusy(busy); onBusyChange(busy); }} />
     <CandidateInfoConflicts conflicts={state.conflicts} choose={session.choose} />
-    <div className="action-row"><button className="button" disabled={disabled || state.busy || state.conflicts.length > 0} onClick={() => void session.save()}>保存信息</button></div>
+    <div className="action-row"><button className="button" disabled={locked} onClick={() => void session.save()}>保存信息</button></div>
     {(state.error || state.saved) && <p role="status">{state.error || "信息已保存"}</p>}
   </>;
 }

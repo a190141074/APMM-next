@@ -5,11 +5,20 @@ use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 mod archive;
 pub(crate) mod attribution;
 #[cfg(test)]
+#[path = "../../test/rust/workshop/behavior_tests.rs"]
 mod behavior_tests;
 mod catalog;
 mod install;
 mod plan;
+mod publication;
 #[cfg(test)]
+#[path = "../../test/rust/workshop/publication_tests.rs"]
+mod publication_tests;
+#[cfg(test)]
+#[path = "../../test/rust/workshop/publication_roundtrip_tests.rs"]
+mod publication_roundtrip_tests;
+#[cfg(test)]
+#[path = "../../test/rust/workshop/tests.rs"]
 mod tests;
 mod types;
 pub(crate) use archive::validate_png;

@@ -62,7 +62,9 @@ export function ResourceFileActions({
     <Modal
       open
       wide
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       title="模组信息"
       className="mod-info-modal"
     >

@@ -50,10 +50,10 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     let mut bytes = Vec::new();
     zip.by_name("submission.json")
         .map_err(|_| "缺少投稿资料")?
-        .take(65537)
+        .take(publication::MAX_SUBMISSION_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "投稿资料读取失败")?;
-    if bytes.len() > 65536 {
+    if bytes.len() > publication::MAX_SUBMISSION_BYTES {
         return Err("投稿资料过长".into());
     }
     let package: Package = serde_json::from_slice(&bytes).map_err(|_| "投稿资料无效")?;
@@ -69,6 +69,14 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     {
         return Err("投稿资源范围无效".into());
     }
+    let declared_draft = AuthorDraft {
+        metadata: package.metadata.clone(),
+        files: Vec::new(), images: Vec::new(), ..Default::default()
+    };
+    publication::validate(&declared_draft)?;
+    for file in &package.files {
+        crate::publication::validate_part_id(&file.part_id, &package.metadata.parts)?;
+    }
     if let Some(work) = &package.work_id {
         checked_id(work)?;
     }
@@ -82,7 +90,7 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
             if !declared.insert(file.name.to_lowercase())
                 || !crate::workshop::safe_source(file.source())
                 || (!image && !sources::classified(&file.canonical))
-                || (image && (!file.canonical.is_empty() || file.bytes > 2 * 1024 * 1024))
+                || (image && (!file.canonical.is_empty() || !file.part_id.is_empty() || file.bytes > 2 * 1024 * 1024))
             {
                 return Err("投稿资源声明无效".into());
             }
@@ -110,13 +118,14 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     let draft = draft_mut(&mut state, id)?;
     if !draft.files.is_empty()
         || !draft.images.is_empty()
-        || !draft.metadata.title.is_empty()
+        || draft.metadata != AuthorMetadata::default()
         || draft.work_id.is_some()
     {
         return Err("请在空白新草稿中恢复投稿包".into());
     }
     for (image, file, bytes) in payloads {
-        let restored = sources::file(file.source().to_string(), file.canonical.clone(), &bytes)?;
+        let mut restored = sources::file(file.source().to_string(), file.canonical.clone(), &bytes)?;
+        restored.part_id = file.part_id.clone();
         if image {
             draft.images.push(restored);
         } else {
@@ -126,6 +135,7 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     draft.metadata = package.metadata;
     draft.metadata_only = package.metadata_only;
     draft.work_id = package.work_id;
+    publication::validate(draft)?;
     touch(draft);
     let result = draft.clone();
     if let Some(work_id) = &result.work_id {

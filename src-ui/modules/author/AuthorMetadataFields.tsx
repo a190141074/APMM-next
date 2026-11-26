@@ -1,14 +1,18 @@
 // 作品资料与标签编辑；保留署名换行，公开链接在离开输入框时清理空项。
 import { useState } from "react";
+import { PublicationPartsEditor } from "../../shared/PublicationPartsEditor";
 import type { AuthorMetadata } from "../../core/ipc/generated/AuthorMetadata";
 
 export function AuthorMetadataFields({
   value,
   onChange,
+  inUseIds,
 }: {
   value: AuthorMetadata;
+  inUseIds?: Iterable<string>;
   onChange: (next: AuthorMetadata) => void;
 }) {
+  const [readmeError, setReadmeError] = useState("");
   const [tag, setTag] = useState("");
   const [error, setError] = useState("");
   const fields = [
@@ -104,6 +108,35 @@ export function AuthorMetadataFields({
           />
         </label>
       ))}
+      <div className="wide-field">
+        <label className="field">
+          使用说明（纯文本）
+          <textarea
+            aria-label="使用说明（纯文本）"
+            value={value.readme || ""}
+            onChange={(e) => {
+              if (new TextEncoder().encode(e.target.value).length > 32768) {
+                setReadmeError(
+                  "使用说明最多 32768 UTF-8 字节，本次输入未写入。",
+                );
+                return;
+              }
+              setReadmeError("");
+              onChange({ ...value, readme: e.target.value });
+            }}
+          />
+          <small>
+            {new TextEncoder().encode(value.readme || "").length} / 32768 UTF-8
+            字节
+          </small>
+        </label>
+        {readmeError && <p role="alert">{readmeError}</p>}
+        <PublicationPartsEditor
+          parts={value.parts || []}
+          inUseIds={inUseIds}
+          onChange={(parts) => onChange({ ...value, parts })}
+        />
+      </div>
       <div className="author-tag-editor">
         <label className="field" htmlFor="author-tag-input">
           标签

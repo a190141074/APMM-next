@@ -15,6 +15,10 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::Emitter;
+#[path = "packages/publication_metadata.rs"]
+mod publication_metadata;
+#[path = "packages/attachments.rs"]
+mod attachments;
 #[path = "package_session.rs"]
 mod session_persistence;
 pub(crate) use session_persistence::{restore_queue as restore_session_queue, save_queue as save_session_queue};
@@ -38,13 +42,14 @@ pub(crate) const PACKAGE_KDF_MAX_MEMORY_KIB: u32 = 131_072;
 pub(crate) const PACKAGE_KDF_MAX_ITERATIONS: u32 = 8;
 pub(crate) const PACKAGE_KDF_MAX_PARALLELISM: u32 = 4;
 pub(crate) const PACKAGE_MAX_FILES: usize = 10_000;
+pub(crate) const PACKAGE_MAX_MANIFEST_BYTES: usize = 16 * 1024 * 1024;
 pub(crate) const PACKAGE_MAX_BYTES: usize = 1024 * 1024 * 1024;
 pub(crate) const PACKAGE_MIN_VOLUME_BYTES: u64 = 16 * 1024 * 1024;
 pub(crate) const PACKAGE_DEFAULT_VOLUME_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const PACKAGE_V3_HEADER_LEN: usize = 68;
 pub(crate) const PACKAGE_CHUNK_BYTES: usize = 8 * 1024 * 1024;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackageFileMeta {
     pub(crate) category: String,
@@ -76,6 +81,8 @@ pub(crate) struct PackageFileMeta {
     pub(crate) preview_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) provenance: Option<crate::management_types::Provenance>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) publication_ref: String,
     #[serde(default)]
     pub(crate) manual_classification: bool,
 }
@@ -87,13 +94,17 @@ pub(crate) struct PackageApplicationState {
     enabled_resources: Vec<PackageSelection>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackageManifest {
     format_version: u8,
     app_version: String,
     created_at: u64,
     files: Vec<PackageFileMeta>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    publications: publication_metadata::Publications,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<attachments::PackageAttachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     application_state: Option<PackageApplicationState>,
 }
@@ -140,7 +151,9 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
             category_order: 0,
             preview_url: None,
             provenance: meta.provenance.clone(),
+        publication_ref: meta.publication_ref.clone(),
             manual_classification: meta.manual_classification,
+            ..Default::default()
         };
     }
     let valid = section_defs().iter().any(|section| {
@@ -175,7 +188,9 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
         category_order: 3,
         preview_url: None,
         provenance: meta.provenance.clone(),
+            publication_ref: meta.publication_ref.clone(),
         manual_classification: meta.manual_classification,
+        ..Default::default()
     }
 }
 
@@ -647,7 +662,7 @@ fn unpack_package_v3_bounded(
                 staged_bytes = staged_bytes
                     .checked_add(plain.len() as u64)
                     .ok_or("分卷大小溢出")?;
-                if staged_bytes > limit.saturating_add(1024 * 1024) {
+                if staged_bytes > limit.saturating_add(PACKAGE_MAX_MANIFEST_BYTES as u64).saturating_add(4 * 1024 * 1024) {
                     return Err("分卷暂存超过投稿上限".into());
                 }
                 zip_out.write_all(&plain).map_err(|e| e.to_string())?;
@@ -660,23 +675,7 @@ fn unpack_package_v3_bounded(
         drop(zip_out);
         let mut zip = zip::ZipArchive::new(fs::File::open(&zip_path).map_err(|e| e.to_string())?)
             .map_err(|e| format!("加密包内容无效：{}", e))?;
-        if zip.len() > file_limit + 1 {
-            return Err("加密包文件数超过上限".into());
-        }
-        let mut manifest_text = String::new();
-        zip.by_name("manifest.json")
-            .map_err(|_| "加密包缺少 manifest.json".to_string())?
-            .take(1_048_577)
-            .read_to_string(&mut manifest_text)
-            .map_err(|e| e.to_string())?;
-        if manifest_text.len() > 1_048_576 {
-            return Err("manifest 过大".into());
-        }
-        let manifest: PackageManifest =
-            serde_json::from_str(&manifest_text).map_err(|e| e.to_string())?;
-        if manifest.format_version != 3 || manifest.files.len() > file_limit {
-            return Err("不支持的分卷包版本或文件数".into());
-        }
+        let manifest = attachments::read_manifest(&mut zip, &[3], file_limit)?;
         let mut paths = Vec::with_capacity(manifest.files.len());
         let mut expanded = 0u64;
         for (index, meta) in manifest.files.iter().enumerate() {
@@ -708,6 +707,7 @@ fn unpack_package_v3_bounded(
             }
             paths.push(output);
         }
+        attachments::store(&mut zip, &manifest, expanded, limit)?;
         Ok((manifest, paths))
     })();
     let _ = fs::remove_file(&zip_path);
@@ -1002,20 +1002,7 @@ fn package_contents_bounded(
     }
     let mut zip =
         zip::ZipArchive::new(Cursor::new(plain)).map_err(|e| format!("加密包内容无效：{}", e))?;
-    if zip.len() > file_limit + 1 {
-        return Err("加密包文件数超过上限".into());
-    }
-    let mut manifest_text = String::new();
-    zip.by_name("manifest.json")
-        .map_err(|_| "加密包缺少 manifest.json".to_string())?
-        .take(1_048_576)
-        .read_to_string(&mut manifest_text)
-        .map_err(|e| e.to_string())?;
-    let manifest: PackageManifest =
-        serde_json::from_str(&manifest_text).map_err(|e| format!("manifest 无效：{}", e))?;
-    if !matches!(manifest.format_version, 1 | 2) || manifest.files.len() > file_limit {
-        return Err("不支持的加密包版本或文件数".into());
-    }
+    let manifest = attachments::read_manifest(&mut zip, &[1, 2], file_limit)?;
     let mut data = Vec::with_capacity(manifest.files.len());
     let mut total = 0usize;
     for file in &manifest.files {
@@ -1039,6 +1026,7 @@ fn package_contents_bounded(
         }
         data.push(bytes);
     }
+    attachments::store(&mut zip, &manifest, total as u64, limit as u64)?;
     Ok((manifest, data))
 }
 
@@ -1166,6 +1154,7 @@ pub(crate) fn package_export_candidates() -> Vec<PackageFileMeta> {
                             preview_url: Some(stored_path.to_string_lossy().to_string()),
                             provenance: Some(file.info.provenance.clone()),
                             manual_classification: file.classification.manual,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1215,6 +1204,7 @@ pub(crate) fn package_export_blocking(
         created_at: unix_now(),
         files: Vec::new(),
         application_state: None,
+        ..Default::default()
     };
     let mut payloads: Vec<(String, PathBuf)> = Vec::new();
     let mut seen_records = HashSet::new();
@@ -1274,6 +1264,7 @@ pub(crate) fn package_export_blocking(
             preview_url: None,
             provenance: Some(entry.info.provenance.clone()),
             manual_classification: entry.classification.manual,
+            ..Default::default()
         };
         manifest.files.push(localize_package_meta(&lib, meta));
         if args.include_application_state && is_enabled {
@@ -1294,6 +1285,19 @@ pub(crate) fn package_export_blocking(
             enabled_resources: selected_state,
         });
     }
+    let attachment_sources = attachments::prepare(&mut manifest)?;
+    let manifest_bytes = attachments::encoded_manifest(&manifest)?;
+    let attachment_bytes = attachment_sources.iter().try_fold(0u64, |sum, (_, image)| {
+        crate::publication::read_image(image)?;
+        sum.checked_add(image.bytes).ok_or_else(|| "附件总大小溢出".to_string())
+    })?;
+    let payload_sizes: HashMap<_, _> = payloads.iter().map(|(hash, source)| {
+        fs::metadata(source).map(|meta| (hash.to_ascii_lowercase(), meta.len())).map_err(|e| e.to_string())
+    }).collect::<Result<_, _>>()?;
+    let _expanded_bytes = manifest.files.iter().try_fold(attachment_bytes, |sum, file| {
+        let bytes = payload_sizes.get(&file.hash.to_ascii_lowercase()).ok_or("缺少导出载荷")?;
+        sum.checked_add(*bytes).ok_or("导出总大小溢出")
+    })?;
     let mut target = PathBuf::from(args.destination);
     if target
         .extension()
@@ -1314,7 +1318,7 @@ pub(crate) fn package_export_blocking(
             .checked_add(len)
             .ok_or_else(|| "导出总大小溢出".to_string())
     })?;
-    let required = source_bytes
+    let required = source_bytes.saturating_add(attachment_bytes).saturating_add(manifest_bytes.len() as u64)
         .saturating_mul(2)
         .saturating_add(64 * 1024 * 1024);
     if package_available_space(parent)? < required {
@@ -1327,7 +1331,7 @@ pub(crate) fn package_export_blocking(
         .compression_method(zip::CompressionMethod::Deflated);
     zip.start_file("manifest.json", options)
         .map_err(|e| e.to_string())?;
-    zip.write_all(&serde_json::to_vec(&manifest).map_err(|e| e.to_string())?)
+    zip.write_all(&manifest_bytes)
         .map_err(|e| e.to_string())?;
     let unique_payload_count = payloads.len();
     for (hash, source) in payloads {
@@ -1339,6 +1343,11 @@ pub(crate) fn package_export_blocking(
             &mut zip,
         )
         .map_err(|e| e.to_string())?;
+    }
+    for (attachment, image) in attachment_sources {
+        crate::tasks::checkpoint(&app)?;
+        zip.start_file(&attachment.path, options).map_err(|e| e.to_string())?;
+        zip.write_all(&crate::publication::read_image(&image)?).map_err(|e| e.to_string())?;
     }
     zip.finish().map_err(|e| e.to_string())?;
     let _ = app.emit(
@@ -2495,345 +2504,9 @@ pub(crate) async fn package_import_commit(
 }
 
 #[cfg(test)]
-mod v3_tests {
-    use super::*;
+#[path = "../../test/rust/packages/v3_tests.rs"]
+mod v3_tests;
 
-    #[test]
-    fn historical_v1_and_v2_headers_remain_readable() {
-        let password = "legacy-fixture";
-        let salt = [7u8; 16];
-        let nonce = [9u8; 12];
-        let key = package_key(
-            password,
-            &salt,
-            PACKAGE_V1_KDF_MEMORY_KIB,
-            PACKAGE_V1_KDF_ITERATIONS,
-            1,
-        )
-        .unwrap();
-        let mut v1 = Vec::from(PACKAGE_MAGIC_V1.as_slice());
-        v1.extend_from_slice(&salt);
-        v1.extend_from_slice(&nonce);
-        let cipher = Aes256Gcm::new_from_slice(&key)
-            .unwrap()
-            .encrypt(
-                Nonce::from_slice(&nonce),
-                Payload {
-                    msg: b"historical payload",
-                    aad: &v1,
-                },
-            )
-            .unwrap();
-        v1.extend_from_slice(&cipher);
-        assert_eq!(
-            decrypt_package(&v1, password).unwrap(),
-            b"historical payload"
-        );
-        assert!(decrypt_package(&v1, "wrong").is_err());
-        let v2 = encrypt_package(b"historical payload", password).unwrap();
-        assert_eq!(&v2[..8], PACKAGE_MAGIC_V2);
-        assert_eq!(
-            decrypt_package(&v2, password).unwrap(),
-            b"historical payload"
-        );
-    }
-
-    #[test]
-    fn legacy_same_name_items_reserve_distinct_paths_and_keep_hashes() {
-        let root = crate::staging::root().join(format!(
-            "astral-package-path-test-{}-{}",
-            std::process::id(),
-            new_queue_id()
-        ));
-        let vault = root.join("vault");
-        fs::create_dir_all(&root).unwrap();
-        let payloads = [
-            b"first payload".as_slice(),
-            b"second payload".as_slice(),
-            b"third payload".as_slice(),
-        ];
-        let mut reserved = HashSet::new();
-        let mut planned = Vec::new();
-        for payload in payloads {
-            let hash = sha256_bytes(payload);
-            let meta = PackageFileMeta {
-                category: "cards".into(),
-                entity_id: "10007".into(),
-                section_key: "hand_card".into(),
-                canonical: "UT_HandCard_10007".into(),
-                hash,
-                ext: ".png".into(),
-                source_name: "UT_HandCard_10007.png".into(),
-                storage_name: None,
-                was_enabled: false,
-                entity_name: String::new(),
-                section_name: String::new(),
-                resource_name: String::new(),
-                category_name: String::new(),
-                category_order: 1,
-                preview_url: None,
-                provenance: None,
-                manual_classification: false,
-            };
-            planned.push((
-                reserve_package_vault_path(&vault, &meta, &mut reserved).unwrap(),
-                payload,
-            ));
-        }
-        let destinations: HashSet<PathBuf> =
-            planned.iter().map(|((path, _), _)| path.clone()).collect();
-        assert_eq!(destinations.len(), 3);
-        for ((path, _), payload) in planned {
-            fs::write(&path, payload).unwrap();
-            assert_eq!(sha256_file(&path).unwrap(), sha256_bytes(payload));
-        }
-        let _ = crate::staging::remove(root);
-    }
-
-    #[test]
-    fn package_import_path_allocation_preserves_existing_vault_file() {
-        let root = crate::staging::root().join(format!(
-            "astral-package-existing-path-test-{}-{}",
-            std::process::id(),
-            new_queue_id()
-        ));
-        let vault = root.join("vault");
-        let target_dir = vault.join("cards").join("10007").join("hand_card");
-        fs::create_dir_all(&target_dir).unwrap();
-        let existing = target_dir.join("UT_HandCard_10007.png");
-        fs::write(&existing, b"existing user data").unwrap();
-        let existing_hash = sha256_file(&existing).unwrap();
-        let meta = PackageFileMeta {
-            category: "cards".into(),
-            entity_id: "10007".into(),
-            section_key: "hand_card".into(),
-            canonical: "UT_HandCard_10007".into(),
-            hash: sha256_bytes(b"incoming payload"),
-            ext: ".png".into(),
-            source_name: "UT_HandCard_10007.png".into(),
-            storage_name: None,
-            was_enabled: false,
-            entity_name: String::new(),
-            section_name: String::new(),
-            resource_name: String::new(),
-            category_name: String::new(),
-            category_order: 1,
-            preview_url: None,
-            provenance: None,
-            manual_classification: false,
-        };
-        let (destination, _) =
-            reserve_package_vault_path(&vault, &meta, &mut HashSet::new()).unwrap();
-        assert_ne!(destination, existing);
-        assert_eq!(sha256_file(&existing).unwrap(), existing_hash);
-        let _ = crate::staging::remove(root);
-    }
-
-    #[test]
-    fn package_storage_name_is_portable_and_legacy_name_falls_back() {
-        let mut meta = PackageFileMeta {
-            category: "cards".into(),
-            entity_id: "10007".into(),
-            section_key: "hand_card".into(),
-            canonical: "UT_HandCard_10007".into(),
-            hash: "a".repeat(64),
-            ext: ".png".into(),
-            source_name: "UT_HandCard_10007.png".into(),
-            storage_name: Some("cards/10007/UT_HandCard_10007_a1b2c3d4.png".into()),
-            was_enabled: false,
-            entity_name: String::new(),
-            section_name: String::new(),
-            resource_name: String::new(),
-            category_name: String::new(),
-            category_order: 1,
-            preview_url: None,
-            provenance: None,
-            manual_classification: false,
-        };
-        assert_eq!(
-            package_storage_name(&meta),
-            "UT_HandCard_10007_a1b2c3d4.png"
-        );
-        meta.storage_name = None;
-        assert_eq!(package_storage_name(&meta), "UT_HandCard_10007.png");
-    }
-
-    #[test]
-    #[ignore = "requires ASTRAL_TEST_10007_DIR pointing at the three source PNGs"]
-    fn real_10007_pngs_survive_encrypted_roundtrip_and_legacy_path_allocation() {
-        let source_dir = PathBuf::from(
-            std::env::var_os("ASTRAL_TEST_10007_DIR").expect("set ASTRAL_TEST_10007_DIR"),
-        );
-        let names = [
-            "UT_HandCard_10007.png",
-            "UT_HandCard_10007_542e6fbe.png",
-            "UT_HandCard_10007_dbf36345.png",
-        ];
-        let root = crate::staging::root().join(format!(
-            "astral-10007-roundtrip-{}-{}",
-            std::process::id(),
-            new_queue_id()
-        ));
-        fs::create_dir_all(&root).unwrap();
-        let zip_path = root.join("source.zip");
-        let target = root.join("10007.apmod");
-        let mut payloads = Vec::new();
-        let mut files = Vec::new();
-        for name in names {
-            let bytes = fs::read(source_dir.join(name)).unwrap();
-            let hash = sha256_bytes(&bytes);
-            payloads.push((hash.clone(), bytes));
-            files.push(PackageFileMeta {
-                category: "cards".into(),
-                entity_id: "10007".into(),
-                section_key: "hand_card".into(),
-                canonical: "UT_HandCard_10007".into(),
-                hash,
-                ext: ".png".into(),
-                source_name: "UT_HandCard_10007.png".into(),
-                storage_name: Some(name.into()),
-                was_enabled: false,
-                entity_name: String::new(),
-                section_name: String::new(),
-                resource_name: String::new(),
-                category_name: String::new(),
-                category_order: 1,
-                preview_url: None,
-                provenance: None,
-                manual_classification: false,
-            });
-        }
-        let manifest = PackageManifest {
-            format_version: 3,
-            app_version: "test".into(),
-            created_at: 0,
-            files,
-            application_state: None,
-        };
-        let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
-        let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored);
-        zip.start_file("manifest.json", options).unwrap();
-        zip.write_all(&serde_json::to_vec(&manifest).unwrap())
-            .unwrap();
-        for (hash, bytes) in &payloads {
-            zip.start_file(format!("payload/{hash}"), options).unwrap();
-            zip.write_all(bytes).unwrap();
-        }
-        zip.finish().unwrap();
-
-        let volumes = write_package_v3(
-            &zip_path,
-            &target,
-            "roundtrip-test",
-            64 * 1024 * 1024,
-            (8192, 1, 1),
-        )
-        .unwrap();
-        let (roundtrip, extracted) =
-            unpack_package_v3(&volumes[0], "roundtrip-test", &root.join("unpacked")).unwrap();
-        assert_eq!(
-            roundtrip
-                .files
-                .iter()
-                .map(|meta| meta.storage_name.as_deref().unwrap())
-                .collect::<Vec<_>>(),
-            names
-        );
-        for (path, meta) in extracted.iter().zip(&roundtrip.files) {
-            assert_eq!(sha256_file(path).unwrap(), meta.hash);
-        }
-
-        let vault = root.join("vault");
-        let mut reserved = HashSet::new();
-        let destinations: Vec<PathBuf> = roundtrip
-            .files
-            .iter()
-            .map(|source| {
-                let mut legacy = source.clone();
-                legacy.storage_name = None;
-                reserve_package_vault_path(&vault, &legacy, &mut reserved)
-                    .unwrap()
-                    .0
-            })
-            .collect();
-        assert_eq!(
-            destinations.iter().collect::<HashSet<_>>().len(),
-            names.len()
-        );
-        for ((destination, source), expected) in
-            destinations.iter().zip(&extracted).zip(&roundtrip.files)
-        {
-            fs::copy(source, destination).unwrap();
-            assert_eq!(sha256_file(destination).unwrap(), expected.hash);
-        }
-        let _ = crate::staging::remove(root);
-    }
-
-    #[test]
-    fn split_roundtrip_and_reject_missing_or_damaged_volume() {
-        let root = crate::staging::root().join(format!("astral-v3-test-{}", new_queue_id()));
-        fs::create_dir_all(&root).unwrap();
-        let zip_path = root.join("source.zip");
-        let payload = root.join("source.png");
-        let mut bytes = vec![0u8; 18 * 1024 * 1024];
-        let mut state = 0x1234_5678u32;
-        for byte in &mut bytes {
-            state ^= state << 13;
-            state ^= state >> 17;
-            state ^= state << 5;
-            *byte = state as u8;
-        }
-        fs::write(&payload, &bytes).unwrap();
-        let hash = sha256_file(&payload).unwrap();
-        let meta = PackageFileMeta {
-            category: "heroes".into(),
-            entity_id: "112".into(),
-            section_key: "avatars".into(),
-            canonical: "test".into(),
-            hash: hash.clone(),
-            ext: ".png".into(),
-            source_name: "test.png".into(),
-            was_enabled: false,
-            storage_name: Some("test.png".into()),
-            entity_name: String::new(),
-            section_name: String::new(),
-            resource_name: String::new(),
-            category_name: String::new(),
-            category_order: 0,
-            preview_url: None,
-            provenance: None,
-            manual_classification: false,
-        };
-        let manifest = PackageManifest {
-            format_version: 3,
-            app_version: "test".into(),
-            created_at: 0,
-            files: vec![meta],
-            application_state: None,
-        };
-        let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
-        let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored);
-        zip.start_file("manifest.json", options).unwrap();
-        zip.write_all(&serde_json::to_vec(&manifest).unwrap())
-            .unwrap();
-        zip.start_file(format!("payload/{}", hash), options)
-            .unwrap();
-        zip.write_all(&bytes).unwrap();
-        zip.finish().unwrap();
-        drop(bytes);
-        let target = root.join("example.apmod");
-        let volumes =
-            write_package_v3(&zip_path, &target, "secret", 16 * 1024 * 1024, (8192, 1, 1)).unwrap();
-        assert!(volumes.len() >= 2);
-        let (read_manifest, paths) =
-            unpack_package_v3(&volumes[0], "secret", &root.join("ok")).unwrap();
-        assert_eq!(read_manifest.files.len(), 1);
-        assert_eq!(sha256_file(&paths[0]).unwrap(), hash);
-        assert!(unpack_package_v3(&volumes[0], "wrong", &root.join("wrong")).is_err());
-        fs::remove_file(volumes.last().unwrap()).unwrap();
-        assert!(unpack_package_v3(&volumes[0], "secret", &root.join("missing")).is_err());
-        let _ = crate::staging::remove(root);
-    }
-}
+#[cfg(test)]
+#[path = "../../test/rust/packages/publication_tests.rs"]
+mod publication_tests;

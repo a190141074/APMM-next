@@ -1,6 +1,14 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  // 预览 IPC 模块在导入时读取浏览器存储并检测宿主环境。
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+});
+afterAll(() => vi.unstubAllGlobals());
+
 vi.mock("../core/services/candidateInfo", () => ({ candidateInfoService: { save: vi.fn() } }));
 import { CandidateInfoConflicts } from "./CandidateInfoEditor";
 

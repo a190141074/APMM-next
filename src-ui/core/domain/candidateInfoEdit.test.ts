@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizedCandidateInfo } from "./candidateInfo";
+import { mockCandidateInfo } from "../ipc/mockCandidateInfo";
 import { createCandidateInfoSession } from "./candidateInfoEdit";
 
 function info(author = "初始作者", note = "初始备注") {
@@ -83,4 +84,24 @@ describe("候选元数据编辑会话", () => {
     finish({ saved: true, info: info(), proposed: info(), conflicts: [] });
     expect(await first).toBe(true);
   });
+  it("作品树和当前子包归属共同选边，说明图与本机备注保持独立", async () => {
+    const publication = (id: string) => ({ title: "作品", description: "简介", readme: "说明", parts: [{ id, title: id, description: "", parentId: "" }], images: [{ name: "封面.png", sha256: "a".repeat(64), bytes: 99 }] });
+    const initial = info();
+    initial.provenance.publication = publication("base"); initial.provenance.partId = "base";
+    const current = structuredClone(initial); current.provenance.publication = publication("live"); current.provenance.partId = "live";
+    const draft = structuredClone(initial); draft.provenance.publication = publication("draft"); draft.provenance.partId = "draft"; draft.note = "本机说明不分享";
+    const session = createCandidateInfoSession(initial, async (base, value) => mockCandidateInfo(base, current, value));
+    initial.provenance.publication.readme = "外部原对象变化";
+    expect(session.read().base.provenance.publication?.readme).toBe("说明");
+    session.setDraft(draft);
+    expect(await session.save()).toBe(false);
+    expect(session.read().conflicts.map(conflict => conflict.field)).toEqual(["publication"]);
+    session.choose("publication", "current");
+    expect(session.read().draft.provenance.partId).toBe("live");
+    expect(session.read().draft.provenance.publication?.parts[0].id).toBe("live");
+    expect(session.read().draft.note).toBe("本机说明不分享");
+    expect(await session.save()).toBe(true);
+    expect(session.read().draft.provenance.publication?.images[0].sha256).toBe("a".repeat(64));
+  });
+
 });

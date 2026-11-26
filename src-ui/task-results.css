@@ -1,0 +1,90 @@
+/* 仅作用于任务小窗；不改变全局卡片、滚动与动效规则。 */
+.task-popover .task-stage-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.task-popover .task-stage-feedback small {
+  opacity: 0.65;
+}
+.task-popover .task-result {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.task-popover .task-result-heading {
+  display: block;
+  margin-bottom: 6px;
+}
+.task-popover .task-result-danger .task-result-heading,
+.task-popover .task-result-item-heading span {
+  font-weight: 600;
+}
+.task-popover .task-result p {
+  margin: 5px 0;
+  font-size: inherit;
+}
+.task-popover .task-result dl {
+  margin: 6px 0;
+}
+.task-popover .task-result dl > div {
+  display: flex;
+  gap: 8px;
+  margin: 3px 0;
+}
+.task-popover .task-result dt {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+.task-popover .task-result dd {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.task-popover .task-result summary {
+  cursor: pointer;
+  padding-block: 5px;
+}
+.task-popover .task-result summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.task-popover .task-result-items ol {
+  padding-left: 18px;
+  margin: 4px 0;
+}
+.task-popover .task-result-items li {
+  margin-bottom: 10px;
+}
+.task-popover .task-result-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.task-popover .task-result-item-phase {
+  margin-top: 4px;
+  opacity: 0.75;
+}
+.task-popover .task-result-diagnostic pre {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-popover .task-icon.task-feedback-danger {
+  color: var(--danger, #dc5b65);
+}
+.task-popover .task-icon.task-feedback-warning {
+  color: var(--warning, #b87920);
+}
+
+.task-popover .task-icon.completed.task-feedback-neutral {
+  color: inherit;
+}

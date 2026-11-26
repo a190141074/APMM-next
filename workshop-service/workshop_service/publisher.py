@@ -8,7 +8,8 @@ import time
 import zipfile
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from .inspection import digest, inspect
+from .inspection import digest, inspect, png
+from .models import File, Submission, MAX_IMAGE, validate_part_references
 
 def encoded(value):
     return json.dumps(value,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode()
@@ -48,6 +49,45 @@ def catalog(public: Path,key):
         raise ValueError("已有目录格式无效")
     return value["works"]
 
+def image_record(public: Path, data: bytes, source_name: str):
+    if len(data) > MAX_IMAGE:
+        raise ValueError("预览图片超限")
+    png(data)
+    name, sha, size = immutable(public, data, ".png")
+    return File(name=name, sourceName=source_name, canonical="", partId="",
+                sha256=sha, bytes=size).model_dump()
+
+
+def retained_images(public: Path, previous):
+    """空图片更新保留旧画廊，并为旧目录补齐真实的图片描述。"""
+    previous = previous or {}
+    records = previous.get("images") or []
+    gallery = [*([previous["cover"]] if previous.get("cover") else []), *previous.get("previews", [])]
+    if records:
+        if gallery and [image["name"] for image in records] != gallery:
+            raise ValueError("已有图片清单与画廊不一致")
+    else:
+        records = [{"name": name, "sourceName": name} for name in gallery]
+    if len(records) > 7:
+        raise ValueError("已有画廊图片超限")
+    images = []
+    for record in records:
+        name = record["name"]
+        if Path(name).name != name or ".." in name or ":" in name or "\\" in name:
+            raise ValueError("已有图片路径无效")
+        source = public / name
+        if source.is_symlink() or source.stat().st_size > MAX_IMAGE:
+            raise ValueError("已有图片无效或超限")
+        data = source.read_bytes()
+        if record.get("canonical", "") or record.get("partId", ""):
+            raise ValueError("展示图片不能指定资源槽位或子包")
+        if (("sha256" in record and hashlib.sha256(data).hexdigest() != record["sha256"])
+                or ("bytes" in record and len(data) != record["bytes"])):
+            raise ValueError("已有图片摘要或大小不符")
+        images.append(image_record(public, data, record["sourceName"]))
+    return images
+
+
 def build(public: Path, stage: Path, intent, archive: Path, key: Ed25519PrivateKey, allowed: set[str]):
     public.mkdir(parents=True,exist_ok=True)
     works=catalog(public,key)
@@ -58,7 +98,7 @@ def build(public: Path, stage: Path, intent, archive: Path, key: Ed25519PrivateK
         if digest(archive)!=intent["snapshotHash"]:
             raise ValueError("待审包与批准摘要不符")
         meta=inspect(archive,stage,allowed)
-        if meta.model_dump()!=intent["submission"]:
+        if meta.model_dump()!=Submission.model_validate(intent["submission"]).model_dump():
             raise ValueError("待审资料与发布交接不符")
         previous=intent["published"]
         # 重试复用已签名的同一修订，避免发布时间变化导致重复目录提交。
@@ -69,14 +109,20 @@ def build(public: Path, stage: Path, intent, archive: Path, key: Ed25519PrivateK
             work={**(previous or {}),**meta.metadata.model_dump(),"id":intent["workId"],"submissionId":intent["id"],
                   "publishedId":None,"revision":intent["revision"],"updatedAt":int(time.time()),
                   "tags":[{"name":tag,"highlight":False} for tag in meta.metadata.tags]}
+            # 资料更新沿用旧资源；先检查最终归属，禁止删除子包后留下悬空资源。
+            files = ([{**file, "partId": file.get("partId", "")} for file in work.get("files", [])]
+                     if meta.metadataOnly else [file.model_dump() for file in meta.files])
+            validate_part_references(meta.metadata.parts, (file["partId"] for file in files))
+            work["files"] = files
             if not meta.metadataOnly:
                 name,sha,size=immutable(public,(stage/"content.zip").read_bytes(),".zip")
-                work.update(archive=name,sha256=sha,bytes=size,files=[file.model_dump() for file in meta.files])
+                work.update(archive=name,sha256=sha,bytes=size)
             if meta.images:
-                images=[immutable(public,(stage/file.name).read_bytes(),".png")[0] for file in meta.images]
-                work.update(cover=images[0],previews=images[1:])
+                images=[image_record(public,(stage/file.name).read_bytes(),file.sourceName) for file in meta.images]
             else:
-                work.setdefault("cover","");work.setdefault("previews",[])
+                images=retained_images(public,previous)
+            work.update(images=images, cover=images[0]["name"] if images else "",
+                        previews=[image["name"] for image in images[1:]])
             history=list((previous or {}).get("history",[]))[-19:]
             if previous:
                 history.append({"version":previous["version"],"changeNote":previous.get("changeNote",""),"publishedAt":previous.get("updatedAt",0)})

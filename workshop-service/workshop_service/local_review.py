@@ -74,7 +74,8 @@ def prepare(review: Path, evidence_file: Path, current: Path, output: Path, key,
     # 仅复制签名目录声明的资源，避免把现有仓库内的私有文件带入待发布目录。
     names = set()
     for work in works:
-        names.update([work["archive"], *([work["cover"]] if work.get("cover") else []), *work.get("previews", [])])
+        names.update([work["archive"], *([work["cover"]] if work.get("cover") else []), *work.get("previews", []),
+                      *(image["name"] for image in work.get("images", []))])
     names.update(name for name in ("manifest-v2.json", "manifest.json", "manifest.sig") if (current / name).exists())
     for name in names:
         if Path(name).name != name or ".." in name or ":" in name or "\\" in name:

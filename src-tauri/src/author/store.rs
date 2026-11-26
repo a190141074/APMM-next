@@ -117,13 +117,7 @@ pub(crate) fn author_save(draft: AuthorDraft) -> Result<AuthorDraft, String> {
     if draft.revision != current.revision {
         return Err("草稿已更新，请重新载入".into());
     }
-    if serde_json::to_vec(&draft.metadata)
-        .map_err(|_| "资料无效")?
-        .len()
-        > 32 * 1024
-    {
-        return Err("作品资料过长".into());
-    }
+    publication::validate(&draft)?;
     for file in &draft.files {
         if !current.files.iter().any(|f| f.id == file.id) {
             return Err("草稿文件不存在".into());
@@ -145,6 +139,7 @@ pub(crate) fn author_save(draft: AuthorDraft) -> Result<AuthorDraft, String> {
             .unwrap()
             .canonical
             .clone();
+        file.part_id = draft.files.iter().find(|f| f.id == file.id).unwrap().part_id.clone();
     }
     let mut images = Vec::new();
     for image in draft.images {
@@ -164,6 +159,7 @@ pub(crate) fn author_save(draft: AuthorDraft) -> Result<AuthorDraft, String> {
         return Err("最多一张封面和六张附图".into());
     }
     current.images = images;
+    publication::validate(current)?;
     touch(current);
     let result = current.clone();
     save(&state)?;

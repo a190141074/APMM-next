@@ -60,6 +60,10 @@ bundles/*-compat.zip  旧客户端固定集合的兼容入口
 
 “推送”只同步同一 SHA 到 CNB 与 GitHub 源码 `main`。从远端读取分支和标签，因为本地 tracking ref 可能过期。先核对待提交文件、源码审计和提交范围，向用户列出 SHA、目标与影响。敏感操作只在当前对话明确授权对应目标后执行；skill、历史报告不构成授权。使用快进和明确 refspec；遇到分叉、冲突、既有标签指向不同提交时保留已完成结果并停在冲突目标。
 
+先用 `git rev-parse <待推提交>` 获取完整 SHA，并验证其对象类型为 `commit`；把这个结果作为两端唯一目标，不手工转录或在重试时创建新提交。每个目标都核对 `git ls-remote --symref <remote> HEAD` 和 `git ls-remote --heads <remote> refs/heads/main`，确认默认分支与目标 ref。分别推送明确的 `<完整SHA>:refs/heads/main`。每端推送后立即重新读取该 ref；只有 CNB 与 GitHub 都精确指向目标 SHA，任务才算完成。跟踪分支、本地推送成功提示、dry-run 或网页显示均不能替代双端 ref 回读。
+
+遇到连接重置或超时，先重新读取目标 ref。如果仍是旧 SHA，在当前授权内用同一 SHA 和 refspec 重试，最多额外重试两次；不要因短暂网络失败就把后续渠道标成已推，也不要把首次失败当成最终失败。重试耗尽后，准确报告已完成渠道、未完成渠道及最后观察到的 ref，保留提交以便继续。用户反馈页面没有变化时，立即重新读取两个远端 ref 并对照提交；若 ref 已匹配，说明 Git 远端已更新并区分页面缓存，若不匹配则继续完成获授权的推送。
+
 CNB 源码 `cnb` 指向 `astral-weird-egg/APMM-next`；独立的资产仓 checkout 以 `origin` 指向 `astral-weird-egg/astral-party-mod-manager-assets`。CNB 通过 HTTPS Git 使用用户名 `cnb`，密码从受控凭据文件读取。当前本机入口为 `B:\APMM-next-work\credentials\cnb-token.txt`。参照 [CNB Git 访问文档](https://docs.cnb.cool/zh/guide/git-access.html)。
 
 按 [Push-Cnb.ps1](../scripts/Push-Cnb.ps1) 的参数使用 CNB 推送辅助脚本。`-Repository Source|Assets` 和 `-Checkout <仓库绝对路径>` 必填。`-Commit <40位 SHA>` 用于分支，`-Tag v<版本>` 用于版本标签，两者互斥。默认只读引用与快进预检；`-ProbeAuth` 另外使用凭据进行 Git dry-run；得到本次授权后才加 `-Execute`。认证头只在 Git 子进程传递，关闭终端/GCM 交互。公网能读到引用不代表有推送权限，dry-run 也不执行真正推送时的服务端写入规则。

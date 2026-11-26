@@ -42,7 +42,9 @@ pub(super) fn read_session_assets(session_id: &str) -> Result<Arc<ModSessionAsse
     }
     let generation = {
         let cache = session_cache().lock().map_err(|_| "Mod 预览缓存不可用")?;
-        if let Some(session) = cache.get(|value| value.id == session_id) { return Ok(session); }
+        if let Some(session) = cache.get(|value| value.id == session_id) {
+            return Ok(session);
+        }
         cache.generation()
     };
     let root = data_dir().join("assets/mod-previews");

@@ -1,4 +1,5 @@
 // 诊断仅保留有界的描述数据，不读取访问器，也不调用输入对象的方法。
+// Modified by OpenAI Codex — 2026-11-26
 const MAX_OUTPUT = 16384;
 const MAX_TEXT = 65536;
 const TRUNCATED = "[Truncated]";
@@ -42,7 +43,7 @@ function redactLayer(text: string): string {
       '$1"' + REDACTED + '"',
     )
     .replace(
-      /(["']?\b(?:password|passwd|pwd|[a-z0-9_-]{0,96}(?:token|secret|credential|cookie)|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|signing[-_ ]?key)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^,;&}\]\r\n]*)/gi,
+      /(["']?\b[a-z0-9_-]{0,96}(?:password|passwd|pwd|token|secret|credential|cookie|authorization|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|signing[-_ ]?key)[a-z0-9_-]{0,96}["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^,;&}\]\r\n]*)/gi,
       '$1"' + REDACTED + '"',
     );
 }

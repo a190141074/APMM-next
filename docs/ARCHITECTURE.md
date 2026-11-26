@@ -1,5 +1,7 @@
 # 架构与不变量
 
+导入会话、候选回收和启动故障壳的操作契约见[导入、回收与启动恢复](RECOVERY-AND-IMPORT.md)。启动预检先于任何普通资源库加载，恢复顺序为迁移事务、资源事务、候选回收、Vault 布局迁移；故障状态暂停普通 IPC、图片协议、任务恢复与目录监听。
+
 桌面程序使用 Rust 和 Tauri 2，Windows 上由 WebView2 承载界面。前端使用 React、TypeScript、Vite、Tailwind CSS、Radix UI 和 TanStack Query，经 Tauri IPC 调用后端。pnpm 管理前端依赖，Cargo 管理 Rust 依赖，Python 用于可选资产工具、工坊维护与部分验收脚本。版本和依赖以 `package.json`、`src-tauri/Cargo.toml`、`VERSION` 及各自锁文件为准。
 
 ```text

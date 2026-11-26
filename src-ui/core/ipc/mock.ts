@@ -3,6 +3,11 @@ import { mockManagement } from "./mockManagement";
 import { mockAuthor } from "./mockAuthor";
 import { mockPackages } from "./mockPackages";
 import { mockTasks } from "./mockTasks";
+import { mockPlugins } from "./mockPlugins";
+import { mockApx } from "./mockApx";
+import { mockWorkshop } from "./mockWorkshop";
+import { mockImportSessions } from "./mockImportSessions";
+import { loadPreviewWorkspace } from "./mockPreviewSamples";
 import { IPC } from "./commands";
 import { version as appVersion } from "../../../package.json";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
@@ -42,10 +47,7 @@ export async function mockCall<T>(
   if (command === IPC.workspace_snapshot) {
     if (!loaded) {
       const response = await fetch("/__workspace");
-      if (!response.ok) throw Error("本地预览目录读取失败");
-      const snapshot = await response.json();
-      demo.resources = snapshot.resources;
-      demo.gameDir = snapshot.gameDir;
+      await loadPreviewWorkspace(response, demo);
       loaded = true;
     }
     return structuredClone(demo) as T;
@@ -54,13 +56,18 @@ export async function mockCall<T>(
   if (publication.handled) return publication.value as T;
   const management = mockManagement(command, args, demo);
   if (management.handled) return management.value as T;
-  for (const handler of [mockAuthor, mockPackages, mockTasks]) {
+  for (const handler of [
+    mockPlugins,
+    mockApx,
+    mockWorkshop,
+    mockImportSessions,
+    mockAuthor,
+    mockPackages,
+    mockTasks,
+  ]) {
     const result = handler(command, args, demo);
     if (result.handled) return result.value as T;
   }
-  if (command === IPC.extension_list) return [] as T;
-  if (command === IPC.ui_preview_status)
-    return { installed: false, valid: false } as T;
   if (command === IPC.resources_apply) {
     const items = args.items as ResourceAction[];
     if (!items.length) throw new Error("请选择资源");
@@ -112,36 +119,6 @@ export async function mockCall<T>(
       );
     return demo.settings as T;
   }
-  if (command === IPC.workshop_list)
-    return {
-      available: false,
-      message: "浏览器预览使用演示数据，桌面应用连接真实工坊。",
-      works: [],
-    } as T;
-  if (command === IPC.auxiliary_status)
-    return {
-      installed: false,
-      version: null,
-      availableVersion: "0.2.0",
-      bytes: 0,
-      message: "按需安装，主程序不包含工具运行时。",
-    } as T;
-  if (command === IPC.plugin_status)
-    return {
-      platform: args.platform || "CN_STEAM",
-      platformName: "Steam 国服",
-      platformLabel: "Steam 国服",
-      remoteVersion: "1.0.0",
-      remoteGeneratedAt: "2026-11-21 21:00:00 +08:00",
-      remoteGameVersion: "预览示例",
-      localPluginVersion: "1.0.0",
-      totalFiles: 2,
-      installedFiles: 2,
-      warning: "浏览器预览：补丁版本与安装状态为示例，桌面版检查实际文件。",
-      files: [],
-      installed: false,
-      updateAvailable: false,
-    } as T;
   if (command === IPC.preview_status)
     return {
       installed: true,

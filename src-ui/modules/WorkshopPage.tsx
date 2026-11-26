@@ -22,6 +22,7 @@ import {
 import { WorkshopActions } from "./workshop/WorkshopActions";
 import { WorkshopDetail } from "./workshop/WorkshopDetail";
 import { IPC } from "../core/ipc/commands";
+import { appService } from "../core/services/app";
 export function WorkshopPage({ onImport }: { onImport: () => void }) {
   const q = useQuery({
     queryKey: [IPC.workshop_list],
@@ -70,6 +71,11 @@ export function WorkshopPage({ onImport }: { onImport: () => void }) {
           刷新
         </button>
       </div>
+      {!appService.native && (
+        <p className="inline-notice" role="status">
+          浏览器模拟：示例作品引用当前页图片，获取、更新和移除只影响当前页，刷新后清空；不会下载作品或写入游戏。
+        </p>
+      )}
       {q.isPending ? (
         <Loading />
       ) : unavailable ? (

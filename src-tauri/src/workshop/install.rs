@@ -58,11 +58,17 @@ pub(super) fn apply_transaction(
 }
 
 fn apply_with_publication(
-    work: &Work, paths: &[PathBuf], old: &Library, stage: &Path, apply_files: &[String],
+    work: &Work,
+    paths: &[PathBuf],
+    old: &Library,
+    stage: &Path,
+    apply_files: &[String],
     publication: &crate::publication::PublicationInfo,
 ) -> Result<(Library, usize), String> {
     crate::publication::validate_info(publication)?;
-    for image in &publication.images { crate::publication::read_image(image)?; }
+    for image in &publication.images {
+        crate::publication::read_image(image)?;
+    }
     let mut lib = old.clone();
     let previous = old.workshop.get(&work.id).cloned();
     let mut created = Vec::new();
@@ -170,15 +176,26 @@ fn apply_with_publication(
                 });
             }
             let incoming_info = publication::candidate(work, meta, publication)?;
-            let resource = get_resource(&mut lib, &category_of(&parsed.section_key),
-                &parsed.hero_id, &parsed.section_key, &parsed.canonical);
+            let resource = get_resource(
+                &mut lib,
+                &category_of(&parsed.section_key),
+                &parsed.hero_id,
+                &parsed.section_key,
+                &parsed.canonical,
+            );
             let mut assigned = false;
-            for candidate in resource.files.iter_mut().filter(|file| Some(&file.hash) == imported.hash.as_ref()) {
+            for candidate in resource
+                .files
+                .iter_mut()
+                .filter(|file| Some(&file.hash) == imported.hash.as_ref())
+            {
                 candidate.info.fill_empty(&incoming_info);
                 crate::publication::validate_provenance(&candidate.info.provenance)?;
                 assigned = true;
             }
-            if !assigned { return Err("安装候选资料写入失败".into()); }
+            if !assigned {
+                return Err("安装候选资料写入失败".into());
+            }
             if imported.duplicate && !target_existed {
                 let _ = fs::remove_file(&target);
             }
@@ -271,8 +288,14 @@ pub(crate) async fn workshop_install(
             plan::validate(&request, &plan::build(current, &original)?)?;
             crate::tasks::checkpoint(&app)?;
             crate::tasks::commit_phase(&app)?;
-            let (updated, count) =
-                apply_with_publication(&work, &paths, &original, &stage, &request.apply_files, &publication)?;
+            let (updated, count) = apply_with_publication(
+                &work,
+                &paths,
+                &original,
+                &stage,
+                &request.apply_files,
+                &publication,
+            )?;
             let remaining = all_rels(&updated);
             for rel in all_rels(&original).difference(&remaining) {
                 let _ = fs::remove_file(vault_dir().join(rel));

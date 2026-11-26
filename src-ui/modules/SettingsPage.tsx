@@ -1,3 +1,4 @@
+// 修改日期：2026-11-27。维护分类接入候选回收与只读占用总览。
 import { useEffect, useState } from "react";
 import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
 import { SegmentedTabs } from "../shared/SegmentedTabs";
@@ -14,6 +15,7 @@ const categories = [
 ];
 import { MaintenancePanel } from "./MaintenancePanel";
 import { StorageUsagePanel } from "./StorageUsagePanel";
+import { TrashPanel } from "./TrashPanel";
 import { IPC } from "../core/ipc/commands";
 import { lazy, Suspense } from "react";
 import { FolderOpen, Download, Archive, ShieldCheck, Copy } from "lucide-react";
@@ -387,6 +389,7 @@ export function SettingsPage({
             <>
               <StorageUsagePanel />
               <MaintenancePanel snapshot={snapshot} />
+              <TrashPanel />
             </>
           )}
         </div>

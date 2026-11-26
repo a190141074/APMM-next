@@ -75,13 +75,18 @@ export function PluginMarketPage() {
           </button>
           <button
             className="button"
-            disabled={busy || !appService.native}
+            disabled={busy}
             onClick={() => void importManifest()}
           >
             <FilePlus2 size={16} /> 导入插件清单
           </button>
         </div>
       </div>
+      {!appService.native && (
+        <p className="plugin-market-notice" role="status">
+          浏览器模拟：安装、更新、卸载和清单导入只影响当前页面，刷新后重置。
+        </p>
+      )}
       <SegmentedTabs
         label="插件分类"
         variant="underline"

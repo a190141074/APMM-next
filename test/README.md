@@ -41,6 +41,14 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 
 搜索、缩略图与目录扫描均使用下述真实生产入口的隔离回归及基准。每轮测试前后记录 B 盘余量、任务目录大小及共享 target 变化。
 
+## 导入、回收与启动恢复定向验证
+
+继续按工作盘约定设置 `APMM_WORK_DIR`、`TEMP/TMP`，并将 `ASTRAL_DEV_DATA_DIR` 指向本轮独立数据夹具；空间扫描另需 `APMM_STORAGE_TEST_ROOT` 指向工作盘子目录。Rust 使用现有 MSVC 包装器及 `--lib --no-default-features --features tauri/test --locked --offline`，按 `import_sessions::`、`packages::session_persistence::`、`candidate_trash::`、`resource_journal::`、`resource_transaction::`、`startup_recovery::`、`storage_usage::`、`diagnostic_redaction::` 和 `candidate_management::info_merge::` 分别过滤。含进程环境的用例使用 `-- --test-threads=1`。新 DTO 用 `export_bindings` 生成，不能用手写 TypeScript 副本代替。
+
+前端定向使用 `node node_modules/vitest/vitest.mjs run --config test/vitest.config.ts <测试文件...>`，避免某些 pnpm 版本将额外 `--` 原样交给 Vitest 后失去文件筛选。仅选择本次涉及的领域、服务和界面测试。
+
+真实发行 WebView 需设置本轮 `APMM_BUILD_REPORT`、已有或经单独验证的 `APMM_BACKGROUND_LAUNCHER`、固定 `APMM_TEST_PYTHON`，所有副本、游戏夹具、WebView profile 和输出必须留在 B 盘新目录。`reference-metrics.mjs` 记录固定冷/暖夹具、观测到的首次交互、后台完成、IPC 字节、心跳与内存；`node --test test/tools/reference-metrics.test.mjs` 先校验统计与实际进程采样。冷/暖样本不表示清空了操作系统文件缓存，也不自动构成优化收益。
+
 ## 资源搜索与缩略图
 
 在上述隔离环境执行 `node --expose-gc test/benchmarks/resource-search.mjs`。默认读取 `config/resources.json` 的实际目录，另测明确标注的三倍目录与双候选合成压力；不会扫描或修改玩家资源库。`--out <JSON路径>` 指定报告，`--source <resources.ts路径>` 可对照保存的改前源码；`--compare <基线JSON路径>` 会核对每组全局评分排序和完整角色页结果摘要，不一致时退出失败。基准及其 esbuild 输入摘要随 JSON 保存，输出保持在 B 盘 `APMM_WORK_DIR`。

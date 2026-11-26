@@ -49,7 +49,14 @@ pub struct AppearanceSettings {
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { schema: 1, mode: "system".into(), reduce_motion: false, cat_animation: false, active_scheme_id: "default".into(), schemes: vec![] }
+        Self {
+            schema: 1,
+            mode: "system".into(),
+            reduce_motion: false,
+            cat_animation: false,
+            active_scheme_id: "default".into(),
+            schemes: vec![],
+        }
     }
 }
 
@@ -59,10 +66,15 @@ impl AppearanceSettings {
         if self.schema != 1 || !matches!(self.mode.as_str(), "system" | "light" | "dark") {
             return Err("配色版本或主题模式无效".into());
         }
-        if self.schemes.len() > 64 { return Err("最多保存 64 套配色".into()); }
+        if self.schemes.len() > 64 {
+            return Err("最多保存 64 套配色".into());
+        }
         let mut ids = std::collections::HashSet::new();
         for scheme in &self.schemes {
-            if scheme.id == "default" || uuid::Uuid::parse_str(&scheme.id).is_err() || !ids.insert(&scheme.id) {
+            if scheme.id == "default"
+                || uuid::Uuid::parse_str(&scheme.id).is_err()
+                || !ids.insert(&scheme.id)
+            {
                 return Err("配色标识无效或重复".into());
             }
             if scheme.name.trim().is_empty() || scheme.name.chars().count() > 80 {
@@ -72,7 +84,10 @@ impl AppearanceSettings {
                 let value = serde_json::to_value(palette).map_err(|e| e.to_string())?;
                 for color in value.as_object().unwrap().values() {
                     let color = color.as_str().unwrap();
-                    if color.len() != 7 || !color.starts_with('#') || !color[1..].bytes().all(|v| v.is_ascii_hexdigit()) {
+                    if color.len() != 7
+                        || !color.starts_with('#')
+                        || !color[1..].bytes().all(|v| v.is_ascii_hexdigit())
+                    {
                         return Err("颜色必须为 #RRGGBB 格式".into());
                     }
                 }

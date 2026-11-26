@@ -163,7 +163,7 @@ pub(crate) fn remove_at(
     Ok(summary(&intent, &state))
 }
 
-/// 恢复只补回候选，原位置被其他内容占用时整项拒绝，库失败时只撤销本次创建的文件。
+/// 先持久记录同目录暂存身份再原子发布；提交失败只撤销仍与凭据相符的文件。
 pub(crate) fn restore_at(
     data: &Path,
     vault: &Path,
@@ -172,15 +172,34 @@ pub(crate) fn restore_at(
     commit: impl FnOnce(&Library) -> Result<(), String>,
 ) -> Result<(), String> {
     let (intent, mut state) = load(data, vault, id)?;
-    if matches!(state.status.as_str(), "restored" | "restored-pending-cleanup") && same_candidate(lib, &intent) {
-        return Ok(());
+    if matches!(
+        state.status.as_str(),
+        "restored" | "restored-pending-cleanup"
+    ) {
+        let target = state
+            .restore_target
+            .as_ref()
+            .ok_or("恢复目标凭据缺失，不能确认重复恢复")?;
+        require(&intent.vault.join(&intent.relative), target)?;
+        if restored_candidate(lib, &intent, target) {
+            return Ok(());
+        }
+        return Err("资源库候选与已恢复文件不符，不能确认重复恢复".into());
     }
     if !matches!(state.status.as_str(), "ready" | "cleanup-pending") {
         return Err("此回收记录尚不可恢复，请先核对中断状态".into());
     }
     require(&payload(data, id)?, &intent.payload)?;
     let destination = intent.vault.join(&intent.relative);
+    let stage = restore_stage(&intent);
     regular(&destination)?;
+    regular(&stage)?;
+    if evidence(&stage)?.is_some() {
+        return Err(format!(
+            "恢复暂存已存在，需先核对中断状态：{}",
+            stage.display()
+        ));
+    }
     let existing = evidence(&destination)?;
     if existing
         .as_ref()
@@ -212,22 +231,48 @@ pub(crate) fn restore_at(
     state.status = "restoring".into();
     state.restore_before = Some(token(lib)?);
     state.restore_created = None;
+    state.restore_target = None;
     state.restore_existing = existing.is_some();
     state.restore_after = None;
     save(data, id, &state)?;
-    if existing.is_none() {
+    if let Some(target) = existing {
+        state.restore_target = Some(target);
+    } else {
         regular(destination.parent().ok_or("原位置缺少父目录")?)?;
-        if let Err(error) = crate::staging::copy_new(&payload(data, id)?, &destination) {
-            state.status = if recovery::has_quarantine(&intent)? { "cleanup-pending" } else { "ready" }.into();
+        crate::staging::copy_new(&payload(data, id)?, &stage)?;
+        let staged = evidence(&stage)?.ok_or("恢复暂存缺失")?;
+        if staged.hash != intent.source.hash {
+            return Err("恢复暂存摘要不符，材料已保留".into());
+        }
+        state.restore_created = Some(staged.clone());
+        save(data, id, &state)?;
+        if let Err(error) = move_new(&stage, &destination) {
+            if let Err(rollback_error) = recovery::rollback_restore(&intent, &state) {
+                state.error = Some(format!("发布失败：{error}；回滚需核对：{rollback_error}"));
+                let _ = save(data, id, &state);
+                return Err(state.error.unwrap());
+            }
+            state.restore_created = None;
+            state.status = if recovery::has_quarantine(&intent)? {
+                "cleanup-pending"
+            } else {
+                "ready"
+            }
+            .into();
             state.error = Some(error.clone());
             save(data, id, &state)?;
             return Err(error);
         }
-        state.restore_created = evidence(&destination)?;
+        let published = evidence(&destination)?.ok_or("恢复目标发布后缺失")?;
+        if published != staged {
+            return Err("恢复目标发布后身份或摘要变化，材料已保留".into());
+        }
+        state.restore_target = Some(published);
         save(data, id, &state)?;
     }
     require(&payload(data, id)?, &intent.payload)?;
-    if evidence(&destination)?.is_none_or(|file| file.hash != intent.source.hash) {
+    let target = state.restore_target.as_ref().ok_or("恢复目标凭据缺失")?;
+    if evidence(&destination)?.as_ref() != Some(target) {
         return Err("恢复目标在提交前发生变化，已保留记录".into());
     }
     let mut file = intent.candidate.clone();
@@ -245,17 +290,14 @@ pub(crate) fn restore_at(
     state.restore_after = Some(token(&updated)?);
     save(data, id, &state)?;
     if let Err(e) = commit(&updated) {
-        let committed = read_library(data).and_then(|lib| token(&lib)).ok() == state.restore_after;
+        let committed = read_library(data).is_ok_and(|persisted| {
+            token(&persisted).ok() == state.restore_after
+                && restored_candidate(&persisted, &intent, target)
+                && evidence(&destination).ok().flatten().as_ref() == Some(target)
+        });
         if !committed {
-            if let Some(created) = &state.restore_created {
-                require(&destination, created)?;
-                fs::remove_file(&destination).map_err(|error| {
-                    format!(
-                        "恢复未提交且新文件撤销失败：{error}；{}",
-                        destination.display()
-                    )
-                })?;
-            }
+            recovery::rollback_restore(&intent, &state)?;
+            state.restore_created = None;
             state.status = if recovery::has_quarantine(&intent)? {
                 "cleanup-pending"
             } else {
@@ -266,9 +308,22 @@ pub(crate) fn restore_at(
             save(data, id, &state)?;
             return Err(e);
         }
+    } else {
+        let persisted = read_library(data)?;
+        if token(&persisted)? != state.restore_after.as_deref().unwrap_or_default()
+            || !restored_candidate(&persisted, &intent, target)
+            || evidence(&destination)?.as_ref() != Some(target)
+        {
+            return Err("恢复提交返回成功，但库或目标文件与持久凭据不符".into());
+        }
     }
     *lib = updated;
-    state.status = if recovery::has_quarantine(&intent)? { "restored-pending-cleanup" } else { "restored" }.into();
+    state.status = if recovery::has_quarantine(&intent)? {
+        "restored-pending-cleanup"
+    } else {
+        "restored"
+    }
+    .into();
     state.error = None;
     save(data, id, &state)
 }

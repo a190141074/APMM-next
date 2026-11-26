@@ -104,6 +104,7 @@ async function start() {
     [
       "-X",
       "utf8",
+      "-B",
       launcher,
       path.join(appDir, "astral-mod-manager.exe"),
       path.join(output, "heartbeat.jsonl"),
@@ -241,7 +242,7 @@ async function packagePage(label) {
     .click();
   await page
     .getByRole("dialog", {
-      name: label === "导出加密包" ? "导出 Mod 包" : "导入加密包",
+      name: label === "导出加密包" ? "导出 Mod 包" : "导入审查会话",
       exact: true,
     })
     .waitFor();
@@ -441,13 +442,20 @@ try {
   await packagePage("导入加密包");
   await pick(
     packageFile,
-    page.getByRole("button", { name: /^选择加密 Mod 包/ }),
+    page.getByRole("button", { name: "选择文件", exact: true }),
   );
   await page.locator('input[type="password"]').fill("native-fixture-password");
-  await page.getByRole("button", { name: "下一步", exact: true }).click();
+  await page.getByRole("button", { name: "分析并保存", exact: true }).click();
   await selectionReady(".package-tree", 2);
   await imageReady(".package-tree img");
-  await closeDialog("导入加密包");
+  const importReview = page.getByRole("dialog", {
+    name: "导入审查会话",
+    exact: true,
+  });
+  await importReview
+    .getByRole("button", { name: "保留并关闭", exact: true })
+    .click();
+  await importReview.waitFor({ state: "detached" });
   assert.deepEqual(gameState(), beforeGame);
   assert.deepEqual(errors, []);
   checks.push(

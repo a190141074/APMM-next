@@ -24,8 +24,9 @@ export function imageUrl(
     ? `${url}${url.includes("?") ? "&" : "?"}revision=${encodeURIComponent(revision)}`
     : url;
 }
-export async function pickDirectory() {
-  return native ? await open({ directory: true, multiple: false }) : null;
+/** 允许工具恢复上次导出目录；未提供时沿用系统默认位置。修改日期：2026-11-26。 */
+export async function pickDirectory(defaultPath?: string) {
+  return native ? await open({ directory: true, multiple: false, defaultPath }) : null;
 }
 const pickerExtensions = {
   images: ["png"],

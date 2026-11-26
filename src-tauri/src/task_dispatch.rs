@@ -30,6 +30,7 @@ pub fn task_execute(
             | "update-download"
             | "aux-install"
             | "aux-run"
+            | "aux-export"
             | "ui-preview-install"
             | "mod-preview"
             | "mod-preview-export"
@@ -118,7 +119,9 @@ pub fn task_execute(
                     let revision = args["revision"].as_u64().ok_or("缺少导入审查版本")?;
                     tauri::async_runtime::spawn_blocking(move || {
                         crate::import_sessions::execute(session_id, revision, handle)
-                    }).await.map_err(|e| e.to_string())?
+                    })
+                    .await
+                    .map_err(|e| e.to_string())?
                 }
                 "preview" => preview_download(Some(false), app.clone(), app.state())
                     .await
@@ -196,6 +199,7 @@ pub fn task_execute(
                 }
                 "aux-install" => crate::auxiliary::install(&app, &id, args.clone(), &cancel).await,
                 "aux-run" => crate::auxiliary::run(&app, &id, args.clone(), &cancel).await,
+                "aux-export" => crate::asset_workbench::export(&app, &id, args.clone(), &cancel).await,
                 "ui-preview-install" => {
                     crate::ui_preview_plugin::install(&app, &id, args.clone(), &cancel).await
                 }

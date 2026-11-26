@@ -146,13 +146,18 @@ fn queued_same_source_requests_share_one_result_before_read_starts() {
         for waiter in waiters {
             results.push(waiter.await.unwrap().unwrap());
         }
-        assert!(results.iter().all(|result| Arc::ptr_eq(result, &results[0])));
+        assert!(results
+            .iter()
+            .all(|result| Arc::ptr_eq(result, &results[0])));
         assert_eq!(reads.reads(), 1, "十二个同源排队请求应只进入一次读源");
         assert!(!queued_requests().lock().unwrap().contains_key(&key));
         let later = load_shared(lane.clone(), source.clone(), cache.clone())
             .await
             .unwrap();
-        assert!(!Arc::ptr_eq(&later, &results[0]), "完成的结果不得跨批次复用");
+        assert!(
+            !Arc::ptr_eq(&later, &results[0]),
+            "完成的结果不得跨批次复用"
+        );
         assert_eq!(*later, *results[0]);
         assert_eq!(reads.reads(), 2, "后一批次仍须重新读源校验");
     });
@@ -233,7 +238,9 @@ fn new_request_rehashes_source_even_with_same_size_and_modified_time() {
     let first_hash = sha256_file(&source).unwrap();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let lane = Arc::new(tokio::sync::Semaphore::new(1));
-    let first = runtime.block_on(load_cached(lane.clone(), source.clone(), cache.clone())).unwrap();
+    let first = runtime
+        .block_on(load_cached(lane.clone(), source.clone(), cache.clone()))
+        .unwrap();
     *bytes.last_mut().unwrap() = 1;
     fs::write(&source, &bytes).unwrap();
     fs::File::options()
@@ -246,7 +253,9 @@ fn new_request_rehashes_source_even_with_same_size_and_modified_time() {
     assert_eq!(before.len(), after.len());
     assert_eq!(before.modified().unwrap(), after.modified().unwrap());
     assert_ne!(first_hash, sha256_file(&source).unwrap());
-    let second = runtime.block_on(load_cached(lane, source, cache.clone())).unwrap();
+    let second = runtime
+        .block_on(load_cached(lane, source, cache.clone()))
+        .unwrap();
     assert_eq!(first, second, "附加字节变化不应改变缩略图像素");
     assert_eq!(
         fs::read_dir(cache).unwrap().count(),

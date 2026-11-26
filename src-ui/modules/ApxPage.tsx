@@ -65,6 +65,11 @@ export function ApxPage() {
   };
   return (
     <div className="apx-page">
+      {!api.native && (
+        <p className="inline-notice" role="status">
+          浏览器模拟：渠道、目录、安装与缓存状态仅在当前页生效，刷新后清空；不会下载补丁或写入游戏。
+        </p>
+      )}
       <div className="page-heading">
         <div>
           <div className="eyebrow">APX PLUGIN</div>

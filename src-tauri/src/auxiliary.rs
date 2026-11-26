@@ -1,4 +1,5 @@
 //! 按需安装与执行资产插件；已签名版本独立存放，运行时持有版本锁。
+//! 修改记录：2026-11-26，增加工作台只读能力探测与快照选择请求。
 use crate::aux_manifest as manifest;
 use crate::*;
 use serde_json::{json, Value};
@@ -208,9 +209,19 @@ fn run_blocking(
     let m = manifest::load(&path)?;
     manifest::validate_files(&path, &m, cancel)?;
     let command = args["command"].as_str().unwrap_or("check");
-    if !matches!(command, "check" | "sync" | "extract" | "inspect") {
+    if !matches!(
+        command,
+        "check" | "sync" | "extract" | "inspect" | "scan" | "extract-selection"
+    ) {
         return Err("不支持的资产命令".into());
     }
+    let selection = if command == "extract-selection" {
+        Some(crate::asset_workbench::probe::SelectionRequest::create(
+            &args,
+        )?)
+    } else {
+        None
+    };
     let lib = load_library();
     let game = Path::new(&lib.settings.modimg_path)
         .parent()
@@ -223,6 +234,9 @@ fn run_blocking(
         fs::File::create(diagnostics.join("asset-tool-last.log")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(path.join(&m.entrypoint));
     cmd.current_dir(&path).arg(command);
+    if let Some(selection) = &selection {
+        cmd.arg("--request").arg(&selection.path);
+    }
     if command == "sync" {
         cmd.arg(args["category"].as_str().unwrap_or("all"));
     }
@@ -237,14 +251,20 @@ fn run_blocking(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(error_log);
-    let platform = lib.settings.plugin_platform.as_deref().unwrap_or(crate::PLUGIN_DEFAULT_PLATFORM);
+    let platform = lib
+        .settings
+        .plugin_platform
+        .as_deref()
+        .unwrap_or(crate::PLUGIN_DEFAULT_PLATFORM);
     // 资产工具连接的是工作区游戏；只借用同一个安装对应的平台缓存目录。
     let same_install = crate::apx_directories::platform_game_root(&lib.settings, platform)
         .and_then(|root| root.canonicalize().ok())
         .zip(game.canonicalize().ok())
         .is_some_and(|(platform_root, workspace_root)| platform_root == workspace_root);
     if same_install {
-        if let Some(locallow) = crate::apx_directories::configured_directory(&lib.settings, platform, "locallow") {
+        if let Some(locallow) =
+            crate::apx_directories::configured_directory(&lib.settings, platform, "locallow")
+        {
             cmd.arg("--locallow-dir").arg(locallow);
         }
     }
@@ -290,7 +310,7 @@ fn run_blocking(
                         app.state::<tasks::TaskManager>().update(
                             app,
                             id,
-                            "extract",
+                            if command == "scan" { "scan" } else { "extract" },
                             v["message"].as_str().unwrap_or("提取中"),
                             v["done"].as_f64().unwrap_or(0.),
                             v["total"].as_f64(),
@@ -315,8 +335,122 @@ fn run_blocking(
         serde_json::to_vec_pretty(&report).unwrap(),
     )
     .map_err(|e| e.to_string())?;
+    // 新命令允许逐项失败；任务中心保留结构化结果并将 partial 标记为可重试失败。
+    if status.code() == Some(2)
+        && report["status"] == "partial"
+        && matches!(command, "scan" | "extract-selection")
+    {
+        return Ok(report);
+    }
     if !status.success() {
         return Err(format!("资产工具未完整完成：{}", report));
     }
     Ok(report)
+}
+
+/// 真正执行签名工具的只读能力与目录检查；不依据版本号猜测，也不自动扫描。
+pub(crate) fn workbench_check(
+    fingerprint: &str,
+) -> Result<crate::asset_workbench::AssetWorkbenchCheck, String> {
+    use crate::asset_workbench::{probe, AssetWorkbenchCheck};
+    static SUPPORTED: OnceLock<Mutex<HashMap<PathBuf, bool>>> = OnceLock::new();
+    let cache = SUPPORTED.get_or_init(|| Mutex::new(HashMap::new()));
+    let path = match current() {
+        Ok(path) => path,
+        Err(message) => {
+            return Ok(AssetWorkbenchCheck {
+                supported: false,
+                needs_scan: true,
+                message: Some(message),
+                source_version: None,
+            })
+        }
+    };
+    let Ok(_guard) = version_lock().try_lock() else {
+        let supported = cache
+            .lock()
+            .ok()
+            .and_then(|c| c.get(&path).copied())
+            .unwrap_or(false);
+        return Ok(AssetWorkbenchCheck {
+            supported,
+            needs_scan: fingerprint.is_empty(),
+            message: Some("资产工具任务正在运行，结束后可检查游戏变化".into()),
+            source_version: None,
+        });
+    };
+    let manifest = manifest::load(&path)?;
+    manifest::validate_files(&path, &manifest, &AtomicBool::new(false))?;
+    let mut capabilities = Command::new(path.join(&manifest.entrypoint));
+    capabilities
+        .current_dir(&path)
+        .args(["capabilities", "--json"]);
+    let supported = probe::capture(capabilities).is_ok_and(|v| probe::supports_workbench(&v));
+    cache
+        .lock()
+        .map_err(|_| "资产工具能力缓存不可用")?
+        .insert(path.clone(), supported);
+    if !supported {
+        return Ok(AssetWorkbenchCheck {
+            supported: false,
+            needs_scan: fingerprint.is_empty(),
+            message: Some("当前资产插件不支持图片工作台，请更新插件；原有提取功能仍可使用".into()),
+            source_version: None,
+        });
+    }
+    let lib = load_library();
+    let Some(game) = Path::new(&lib.settings.modimg_path)
+        .parent()
+        .filter(|p| p.is_dir())
+    else {
+        return Ok(AssetWorkbenchCheck {
+            supported: true,
+            needs_scan: true,
+            message: Some("请先连接游戏目录".into()),
+            source_version: None,
+        });
+    };
+    let mut command = Command::new(path.join(&manifest.entrypoint));
+    command
+        .current_dir(&path)
+        .arg("check")
+        .arg("--game-dir")
+        .arg(game)
+        .arg("--output")
+        .arg(crate::asset_workbench::root())
+        .arg("--json");
+    let platform = lib
+        .settings
+        .plugin_platform
+        .as_deref()
+        .unwrap_or(crate::PLUGIN_DEFAULT_PLATFORM);
+    let same_install = crate::apx_directories::platform_game_root(&lib.settings, platform)
+        .and_then(|root| root.canonicalize().ok())
+        .zip(game.canonicalize().ok())
+        .is_some_and(|(a, b)| a == b);
+    if same_install {
+        if let Some(locallow) =
+            crate::apx_directories::configured_directory(&lib.settings, platform, "locallow")
+        {
+            command.arg("--locallow-dir").arg(locallow);
+        }
+    }
+    let report = probe::capture(command)?;
+    let current = report["catalog_fingerprint"].as_str().unwrap_or_default();
+    let needs_scan = report["workbenchNeedsScan"]
+        .as_bool()
+        .unwrap_or_else(|| fingerprint.is_empty() || current != fingerprint);
+    Ok(AssetWorkbenchCheck {
+        supported: true,
+        needs_scan,
+        message: Some(
+            if needs_scan {
+                "游戏资源有变化，请手动扫描更新清单"
+            } else {
+                "图片清单与当前游戏一致"
+            }
+            .into(),
+        ),
+        source_version: report["version"].as_str().map(String::from),
+    })
 }

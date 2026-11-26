@@ -1,7 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { redactDiagnosticText, safeDiagnostic } from "../../../../src-ui/core/domain/diagnostics";
+import {
+  redactDiagnosticText,
+  safeDiagnostic,
+} from "../../../../src-ui/core/domain/diagnostics";
 
 describe("前端诊断脱敏", () => {
+  it("文本中的密钥和请求头字段带前后缀时与对象字段一致遮盖", () => {
+    const fields = {
+      custom_api_key_suffix: "api-suffix-secret",
+      signingKeyId: "signing-suffix-secret",
+      customAuthorizationValue: "header-suffix-secret",
+    };
+    const text = redactDiagnosticText(JSON.stringify(fields));
+    for (const value of Object.values(fields))
+      expect(text).not.toContain(value);
+    expect(text).toContain("REDACTED");
+  });
+  it("Error 内嵌 JSON 的秘密键带前后缀时仍遮盖完整值", () => {
+    const result = safeDiagnostic(
+      new Error(
+        JSON.stringify({
+          credentials: "credential-value",
+          passwordHash: "password-value",
+          tokenValue: "token-value",
+          clientSecretId: "client-value",
+          context: "import",
+        }),
+      ),
+    );
+    for (const value of [
+      "credential-value",
+      "password-value",
+      "token-value",
+      "client-value",
+    ])
+      expect(result).not.toContain(value);
+    expect(result).toContain("import");
+  });
   it("保留排错上下文并遮盖秘密字段、URL 凭据和请求头", () => {
     const result = safeDiagnostic({
       operation: "import",

@@ -1,5 +1,5 @@
-use super::*;
 use super::super::publication_tests::{fixture, png};
+use super::*;
 
 fn queue(meta: PackageFileMeta, payload: Vec<u8>, count: usize) -> PackageImportQueue {
     let id = new_queue_id();
@@ -14,6 +14,7 @@ fn queue(meta: PackageFileMeta, payload: Vec<u8>, count: usize) -> PackageImport
             .collect(),
         id,
         application_states: Vec::new(),
+        sources: Vec::new(),
     }
 }
 
@@ -125,4 +126,109 @@ fn publication_queue_legacy_record_without_publications_or_attachments_resumes()
         .meta
         .provenance
         .is_none());
+}
+
+#[test]
+fn legacy_package_session_requires_reopening_without_a_trusted_queue() {
+    let payload = png(9);
+    let source = queue(
+        PackageFileMeta {
+            hash: sha256_bytes(&payload),
+            ext: ".png".into(),
+            source_name: "cursor_up.png".into(),
+            ..Default::default()
+        },
+        payload,
+        1,
+    );
+    let id = source.id.clone();
+    let state = Arc::new(Mutex::new(Some(source)));
+    let root = crate::staging::create("legacy-session-credentials").unwrap();
+    save_queue(&id, &root, &state).unwrap();
+    let restarted = Arc::new(Mutex::new(None));
+    assert!(
+        restore_queue(&id, &root, &restarted).is_err(),
+        "旧记录不能在没有可信内存队列时绕过密码重验"
+    );
+    assert!(restarted.lock().unwrap().is_none());
+    restore_queue(&id, &root, &state).unwrap();
+}
+
+#[test]
+fn package_session_requires_source_credentials_after_queue_loss() {
+    let root = crate::staging::create("session-source-credentials").unwrap();
+    let payload = png(8);
+    let meta = PackageFileMeta {
+        hash: sha256_bytes(&payload),
+        ext: ".png".into(),
+        source_name: "cursor_up.png".into(),
+        ..Default::default()
+    };
+    let manifest = PackageManifest {
+        format_version: 2,
+        files: vec![meta.clone()],
+        ..Default::default()
+    };
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("manifest.json", options).unwrap();
+    zip.write_all(&serde_json::to_vec(&manifest).unwrap())
+        .unwrap();
+    zip.start_file(format!("payload/{}", meta.hash), options)
+        .unwrap();
+    zip.write_all(&payload).unwrap();
+    let path = root.join("source.apmod");
+    let password = "test-only-source-secret";
+    fs::write(
+        &path,
+        encrypt_package(&zip.finish().unwrap().into_inner(), password).unwrap(),
+    )
+    .unwrap();
+    let mut source = queue(meta, payload, 0);
+    let id = source.id.clone();
+    source.files.clear();
+    let state = Arc::new(Mutex::new(Some(source)));
+    package_import_queue_add_blocking(
+        serde_json::from_value(serde_json::json!({
+            "queueId": id, "path": path, "password": password
+        }))
+        .unwrap(),
+        state.clone(),
+    )
+    .unwrap();
+    let saved = root.join("session");
+    save_queue(&id, &saved, &state).unwrap();
+    *state.lock().unwrap() = None;
+    let restarted = Arc::new(Mutex::new(None));
+    assert!(
+        restore_queue(&id, &saved, &restarted).is_err(),
+        "重启后不能仅凭已解密暂存绕过来源和密码验证"
+    );
+    assert!(restarted.lock().unwrap().is_none());
+    let wrong = HashMap::from([(path.to_string_lossy().into_owned(), "wrong".into())]);
+    assert!(unlock(&id, &saved, &restarted, &wrong).is_err());
+    assert!(restarted.lock().unwrap().is_none());
+    let passwords = HashMap::from([(path.to_string_lossy().into_owned(), password.into())]);
+    unlock(&id, &saved, &restarted, &passwords).unwrap();
+    restore_queue(&id, &saved, &restarted).unwrap();
+    let payload_path = saved.join("payload/00000.png");
+    let verified_payload = fs::read(&payload_path).unwrap();
+    fs::write(&payload_path, b"changed-payload").unwrap();
+    *restarted.lock().unwrap() = None;
+    assert!(unlock(&id, &saved, &restarted, &passwords).is_err());
+    assert!(restarted.lock().unwrap().is_none());
+    fs::write(&payload_path, verified_payload).unwrap();
+    unlock(&id, &saved, &restarted, &passwords).unwrap();
+    let original = fs::read(&path).unwrap();
+    fs::write(&path, b"changed-package").unwrap();
+    assert!(restore_queue(&id, &saved, &restarted).is_err());
+    fs::write(&path, &original).unwrap();
+    fs::rename(&path, root.join("original.apmod")).unwrap();
+    fs::write(&path, original).unwrap();
+    assert!(
+        restore_queue(&id, &saved, &restarted).is_err(),
+        "同名同内容的新文件也不能冒充原包身份"
+    );
+    let raw = fs::read_to_string(saved.join("queue.json")).unwrap();
+    assert!(!raw.contains(password));
 }

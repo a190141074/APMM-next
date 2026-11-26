@@ -42,6 +42,8 @@ pub(super) struct Progress {
     pub restore_after: Option<String>,
     pub restore_created: Option<Evidence>,
     #[serde(default)]
+    pub restore_target: Option<Evidence>,
+    #[serde(default)]
     pub restore_existing: bool,
 }
 pub(super) fn regular(path: &Path) -> Result<(), String> {
@@ -156,6 +158,14 @@ pub(super) fn quarantine(intent: &Intent) -> PathBuf {
         .unwrap()
         .join(format!(".apmm-trash-{}.payload", intent.id))
 }
+pub(super) fn restore_stage(intent: &Intent) -> PathBuf {
+    intent
+        .vault
+        .join(&intent.relative)
+        .parent()
+        .unwrap()
+        .join(format!(".apmm-restore-{}.payload", intent.id))
+}
 pub(super) fn payload(data: &Path, id: &str) -> Result<PathBuf, String> {
     Ok(directory(data, id)?.join("payload.bin"))
 }
@@ -213,7 +223,10 @@ pub(super) fn load(data: &Path, vault: &Path, id: &str) -> Result<(Intent, Progr
     }
     let state = match read_json(&dir.join("state.json")) {
         Ok(value) => value,
-        Err(_) if !dir.join("state.json").exists() => Progress { status: "prepared".into(), ..Default::default() },
+        Err(_) if !dir.join("state.json").exists() => Progress {
+            status: "prepared".into(),
+            ..Default::default()
+        },
         Err(error) => return Err(error),
     };
     Ok((intent, state))

@@ -43,9 +43,13 @@
 
 ## 后端
 
+`startup_recovery.rs` 与 `startup_recovery/` 负责启动格式闸门、进程恢复状态、只读来源预检和专用命令；`app.rs` 统一连接恢复顺序、IPC 与图片协议的闸门。`StartupRecoveryGate.tsx` 位于正常 Provider 之前。`storage_usage.rs` 和 `storage_usage_scan.rs` 只读统计固定所有权类别，设置页展示 `StorageUsagePanel.tsx` 与 `TrashPanel.tsx`。
+
+`import_sessions/` 保存逐项身份、分析/接受版本和结果；`packages/session_sources.rs` 核对原包与分卷身份、摘要和即时密码，`package_session.rs` 保管无凭据的会话载荷。前端 `SessionImportDialog.tsx` 编排流程，`ImportSessionPasswordPrompt.tsx` 单独处理逐包即时认证。`candidate_trash/` 持有恢复与收尾凭据，启动先于 Vault 扫描接入。
+
 预设创建任务由 `task_dispatch.rs` 转发至 `presets.rs` 的后台观察与保存流程；`preset_domain.rs` 复用已校验观察，`preset_capture_tests.rs` 覆盖同槽候选、实际冲突及取消。`tasks.rs` 在同一任务锁内处理取消和进入提交，避免取消已接受后仍写入。
 
-浏览器模拟集中于 `core/ipc/mockAuthor.ts`、`mockPackages.ts`、`mockTasks.ts`；`previewDialogs.ts` 提供当前库图片和示例包选择，不写入用户文件。`test/acceptance/verify-browser-comments-ui.mjs` 验证可批注交互，`verify-browser-comments-native.mjs` 与独立夹具模块验证 B 盘发行副本的真实协议。
+浏览器模拟由 `core/ipc/mock.ts` 路由，`mockAuthor.ts`、`mockPackages.ts`、`mockImportSessions.ts`、`mockPlugins.ts`、`mockApx.ts` 和 `mockWorkshop.ts` 分别维护领域状态，`mockTasks.ts` 提供可取消的串行队列。`mockPreviewSamples.ts` 在空库时提供明确标注的内存图片，`previewDialogs.ts` 提供当前库图片、示例包与插件选择；模拟不写入用户文件。`test/acceptance/verify-browser-comments-ui.mjs` 和 `verify-browser-comments-empty-ui.mjs` 验证可批注流程及浏览器图像解码，`verify-browser-comments-native.mjs`、`verify-browser-comments-scale.mjs`、`verify-browser-comments-apx-native.mjs` 与独立夹具模块验证 B 盘发行副本的真实协议、真实库测量和 APX 收据。
 
 `config/catalog-evidence/` 保存脱敏来源表、具名纹理目录和证据状态；`tools/id-name-catalog/` 提供只读预演、明确写入和回归。`resource_rules.rs` 以目录身份为先，提取映射只补未知槽位。前端 `core/domain/resourceMatching.ts` 与 `dropImport.ts` 共用分级唯一匹配，只有后端未识别的 PNG 才接入。
 

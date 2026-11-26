@@ -1,9 +1,11 @@
+// 修改日期：2026-11-27。恢复壳先于业务 Provider 挂载。
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app/App";
 import { AppearanceProvider } from "./hooks/useAppearance";
 import { FrontendErrorBoundary } from "./app/FrontendErrorBoundary";
+import { StartupRecoveryGate } from "./app/StartupRecoveryGate";
 import { installGlobalErrorHandlers } from "./core/services/diagnostics";
 import "./style.css";
 import "./workspace.css";
@@ -31,11 +33,13 @@ if (import.meta.hot)
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <FrontendErrorBoundary>
-      <QueryClientProvider client={client}>
-        <AppearanceProvider>
-          <App />
-        </AppearanceProvider>
-      </QueryClientProvider>
+      <StartupRecoveryGate>
+        <QueryClientProvider client={client}>
+          <AppearanceProvider>
+            <App />
+          </AppearanceProvider>
+        </QueryClientProvider>
+      </StartupRecoveryGate>
     </FrontendErrorBoundary>
   </React.StrictMode>,
 );

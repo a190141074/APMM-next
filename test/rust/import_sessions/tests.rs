@@ -1,7 +1,7 @@
 //! 会话转换验证版本准入与逐项事实，避免旧确认或重复请求再次提交。
 use super::*;
-use serde_json::json;
 use crate::*;
+use serde_json::json;
 fn fixture() -> PathBuf {
     crate::staging::create("import-session-test").unwrap()
 }
@@ -134,6 +134,32 @@ fn changed_source_identity_or_hash_requires_a_new_analysis() {
     fs::rename(&path, root.join("old-file")).unwrap();
     fs::write(&path, b"original").unwrap();
     assert!(super::commands::validate_source(&row).is_err());
+}
+#[test]
+fn refresh_preserves_item_identity_when_an_image_becomes_unreadable() {
+    let root = fixture();
+    let path = root.join("cursor_up.png");
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]))
+        .save(&path)
+        .unwrap();
+    let mut value = session();
+    let mut rows =
+        crate::image_import::images_inspect(vec![path.to_string_lossy().into_owned()], None)
+            .unwrap();
+    value.items[0].row = rows.remove(0);
+    value.items[0].id = value.items[0].row["id"].as_str().unwrap().into();
+    value.accepted_revision = Some(value.revision);
+    let id = value.items[0].id.clone();
+    fs::write(&path, b"damaged").unwrap();
+    assert!(super::commands::refresh(&mut value).unwrap());
+    assert_eq!(value.items[0].row["status"], "error");
+    assert_eq!(value.items[0].row["id"], id);
+    assert_eq!(value.accepted_revision, None);
+    let store = Store {
+        root: root.join("sessions"),
+    };
+    store.save(&value).unwrap();
+    assert!(store.load(&value.id).is_ok());
 }
 #[test]
 fn library_receipt_reconciles_completed_bytes_without_reapplying_after_restart() {

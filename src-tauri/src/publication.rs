@@ -52,13 +52,22 @@ pub(crate) fn valid_hash(value: &str) -> bool {
 }
 
 pub(crate) fn validate_parts(parts: &[PublicationPart]) -> Result<(), String> {
-    if parts.len() > 32 { return Err("最多支持 32 个子包".into()); }
+    if parts.len() > 32 {
+        return Err("最多支持 32 个子包".into());
+    }
     let mut ids = std::collections::HashSet::new();
     for part in parts {
-        if part.id.is_empty() || part.id.len() > 64
-            || !part.id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-            || !ids.insert(part.id.as_str()) || part.title.trim().is_empty()
-            || part.title.chars().count() > 120 || part.description.len() > 2048 {
+        if part.id.is_empty()
+            || part.id.len() > 64
+            || !part
+                .id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            || !ids.insert(part.id.as_str())
+            || part.title.trim().is_empty()
+            || part.title.chars().count() > 120
+            || part.description.len() > 2048
+        {
             return Err("子包编号、标题或说明无效，编号不能重复".into());
         }
     }
@@ -69,7 +78,9 @@ pub(crate) fn validate_parts(parts: &[PublicationPart]) -> Result<(), String> {
             if !visited.insert(current.id.as_str()) {
                 return Err("子包层级不能形成循环".into());
             }
-            current = parts.iter().find(|p| p.id == current.parent_id)
+            current = parts
+                .iter()
+                .find(|p| p.id == current.parent_id)
                 .ok_or("子包的上级不存在")?;
         }
     }
@@ -84,21 +95,32 @@ pub(crate) fn validate_part_id(part_id: &str, parts: &[PublicationPart]) -> Resu
 }
 
 pub(crate) fn validate_image(image: &PublicationImage) -> Result<(), String> {
-    if !crate::workshop::safe_source(&image.name) || !valid_hash(&image.sha256)
-        || image.bytes == 0 || image.bytes > MAX_IMAGE_BYTES {
+    if !crate::workshop::safe_source(&image.name)
+        || !valid_hash(&image.sha256)
+        || image.bytes == 0
+        || image.bytes > MAX_IMAGE_BYTES
+    {
         return Err("作品预览图清单无效".into());
     }
     Ok(())
 }
 
 pub(crate) fn validate_info(info: &PublicationInfo) -> Result<(), String> {
-    if info.title.chars().count() > 120 || info.description.chars().count() > 10_000
-        || info.readme.len() > MAX_README_BYTES || info.images.len() > 7
-        || serde_json::to_vec(info).map_err(|_| "作品资料编码失败")?.len() > MAX_PUBLICATION_BYTES {
+    if info.title.chars().count() > 120
+        || info.description.chars().count() > 10_000
+        || info.readme.len() > MAX_README_BYTES
+        || info.images.len() > 7
+        || serde_json::to_vec(info)
+            .map_err(|_| "作品资料编码失败")?
+            .len()
+            > MAX_PUBLICATION_BYTES
+    {
         return Err("作品标题、说明或预览图数量超过上限".into());
     }
     validate_parts(&info.parts)?;
-    for image in &info.images { validate_image(image)?; }
+    for image in &info.images {
+        validate_image(image)?;
+    }
     Ok(())
 }
 
@@ -107,9 +129,14 @@ pub(crate) fn validate_info(info: &PublicationInfo) -> Result<(), String> {
 mod tests;
 
 /// 来源中的作品树与本候选归属是一组不可分割的信息，不接受悬空子包。
-pub(crate) fn validate_provenance(value: &crate::management_types::Provenance) -> Result<(), String> {
+pub(crate) fn validate_provenance(
+    value: &crate::management_types::Provenance,
+) -> Result<(), String> {
     match &value.publication {
-        Some(info) => { validate_info(info)?; validate_part_id(&value.part_id, &info.parts) }
+        Some(info) => {
+            validate_info(info)?;
+            validate_part_id(&value.part_id, &info.parts)
+        }
         None if value.part_id.is_empty() => Ok(()),
         None => Err("没有作品资料时不能设置子包归属".into()),
     }

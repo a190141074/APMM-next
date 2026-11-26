@@ -1,7 +1,7 @@
 //! 作品资料的旧数据、树引用与来源合并回归测试。
 use super::*;
-use crate::publication::{PublicationInfo, PublicationPart};
 use crate::management_types::Provenance;
+use crate::publication::{PublicationInfo, PublicationPart};
 
 fn part(id: &str, parent: &str) -> PublicationPart {
     PublicationPart {
@@ -142,8 +142,9 @@ fn author_publication_reuses_verified_images_in_author_blobs() {
             published: Some(crate::workshop::Work::default()),
             id: uuid::Uuid::new_v4().to_string(),
             ..Default::default()
-        }
-    ).unwrap_err();
+        },
+    )
+    .unwrap_err();
     fs::write(&blob, PLACEHOLDER_PNG).unwrap();
     assert!(error.contains("草稿资源已变化"), "{error}");
 }

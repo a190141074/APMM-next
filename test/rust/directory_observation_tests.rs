@@ -81,21 +81,9 @@ fn parent_descendant_and_duplicate_notifications_scan_once_with_complete_results
         parent.clone(),
     ];
     let merged = observe(&roots, &mut cache.clone(), Some(&prior), &dirty, false);
-    let single = observe(
-        &roots,
-        &mut cache.clone(),
-        Some(&prior),
-        &[parent],
-        false,
-    );
+    let single = observe(&roots, &mut cache.clone(), Some(&prior), &[parent], false);
     let reversed = dirty.iter().rev().cloned().collect::<Vec<_>>();
-    let reversed = observe(
-        &roots,
-        &mut cache.clone(),
-        Some(&prior),
-        &reversed,
-        false,
-    );
+    let reversed = observe(&roots, &mut cache.clone(), Some(&prior), &reversed, false);
     let full = observe(&roots, &mut cache, Some(&prior), &[], true);
     for observation in [&merged, &single, &reversed] {
         // 父目录四项（含子目录及非图片），子目录一项；重复通知不能重复枚举。
@@ -185,7 +173,12 @@ fn deleted_and_renamed_file_scopes_preserve_unrelated_files_and_roots() {
         &roots,
         &mut cache.clone(),
         Some(&prior),
-        &[source.clone(), renamed.clone(), deleted.clone(), renamed.clone()],
+        &[
+            source.clone(),
+            renamed.clone(),
+            deleted.clone(),
+            renamed.clone(),
+        ],
         false,
     );
     let full = observe(&roots, &mut cache, Some(&prior), &[], true);
@@ -286,13 +279,7 @@ fn force_with_prior_and_no_dirty_paths_rereads_even_identical_metadata() {
     assert!(forced.root(&vault).unwrap().files[&corrupt].is_err());
     assert!(forced.root(&vault).unwrap().files[&unchanged].is_ok());
     assert!(!cache.entries.contains_key(&corrupt));
-    let fresh = observe(
-        &roots,
-        &mut VerificationCache::default(),
-        None,
-        &[],
-        true,
-    );
+    let fresh = observe(&roots, &mut VerificationCache::default(), None, &[], true);
     assert_same_observation(&forced, &fresh);
     staging::remove(root).unwrap();
 }
@@ -312,7 +299,13 @@ fn missing_root_or_root_replaced_by_directory_symlink_is_an_error() {
     let mut results = vec![(
         "missing-root",
         Observation::collect(
-            &roots, &mut cache.clone(), Some(&prior), &[], false, || Ok(()), |_, _| {},
+            &roots,
+            &mut cache.clone(),
+            Some(&prior),
+            &[],
+            false,
+            || Ok(()),
+            |_, _| {},
         ),
     )];
     std::os::unix::fs::symlink(&moved, &vault).expect("Unix 测试必须成功建立目录链接");
@@ -321,25 +314,36 @@ fn missing_root_or_root_replaced_by_directory_symlink_is_an_error() {
         ("prior-with-dirty-root", false, true),
         ("forced-with-prior", true, false),
     ] {
-        let dirty = if notified { vec![vault.clone()] } else { vec![] };
+        let dirty = if notified {
+            vec![vault.clone()]
+        } else {
+            vec![]
+        };
         results.push((
             label,
             Observation::collect(
-                &roots, &mut cache.clone(), Some(&prior), &dirty, force, || Ok(()), |_, _| {},
+                &roots,
+                &mut cache.clone(),
+                Some(&prior),
+                &dirty,
+                force,
+                || Ok(()),
+                |_, _| {},
             ),
         ));
     }
     results.push((
         "without-prior",
-        Observation::collect(
-            &roots, &mut cache, None, &[], false, || Ok(()), |_, _| {},
-        ),
+        Observation::collect(&roots, &mut cache, None, &[], false, || Ok(()), |_, _| {}),
     ));
     // 暂存清理拒绝含链接的树；先移除测试建立的链接，再检查所有返回值。
     fs::remove_file(&vault).unwrap();
     staging::remove(root).unwrap();
     for (label, result) in results {
-        assert!(result.is_err(), "{label} 必须失败，不能返回空观察或沿用旧结果");
+        assert!(
+            result.is_err(),
+            "{label} 必须失败，不能返回空观察或沿用旧结果"
+        );
     }
 }
 
@@ -355,15 +359,24 @@ fn nested_roots_keep_their_dirty_scope_when_outer_scope_is_also_dirty() {
     let prior = observe(&roots, &mut cache, None, &[], false);
     png(&image, 32);
     let actual = observe(
-        &roots, &mut cache.clone(), Some(&prior),
-        &[root.clone(), vault.clone(), nested.clone(), image.clone()], false,
+        &roots,
+        &mut cache.clone(),
+        Some(&prior),
+        &[root.clone(), vault.clone(), nested.clone(), image.clone()],
+        false,
     );
     let full = observe(&roots, &mut cache, Some(&prior), &[], true);
     assert_same_observation(&actual, &full);
     assert_eq!(actual.metrics.scopes, 2);
     assert_ne!(
-        actual.root(&nested).unwrap().files[&image].as_ref().unwrap().hash,
-        prior.root(&nested).unwrap().files[&image].as_ref().unwrap().hash,
+        actual.root(&nested).unwrap().files[&image]
+            .as_ref()
+            .unwrap()
+            .hash,
+        prior.root(&nested).unwrap().files[&image]
+            .as_ref()
+            .unwrap()
+            .hash,
     );
     staging::remove(root).unwrap();
 }

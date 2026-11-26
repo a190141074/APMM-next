@@ -71,7 +71,12 @@ pub(super) fn png_zip(path: &Path) -> Result<Vec<AuthorFile>, String> {
         .map(|(name, canonical, bytes)| file(name, canonical, &bytes))
         .collect()
 }
-fn attach(id: &str, files: Vec<AuthorFile>, images: bool, provenance: Vec<crate::management_types::Provenance>) -> Result<AuthorDraft, String> {
+fn attach(
+    id: &str,
+    files: Vec<AuthorFile>,
+    images: bool,
+    provenance: Vec<crate::management_types::Provenance>,
+) -> Result<AuthorDraft, String> {
     let _guard = lock()?;
     let mut state = load()?;
     let draft = draft_mut(&mut state, id)?;
@@ -265,7 +270,9 @@ pub(crate) fn author_image(sha256: String) -> Result<String, String> {
         return Err("图片超过预览限制".into());
     }
     let bytes = fs::read(path).map_err(|_| "图片读取失败")?;
-    if sha256_bytes(&bytes) != sha256 { return Err("草稿图片摘要不符".into()); }
+    if sha256_bytes(&bytes) != sha256 {
+        return Err("草稿图片摘要不符".into());
+    }
     crate::workshop::validate_png(&bytes)?;
     Ok(format!(
         "data:image/png;base64,{}",

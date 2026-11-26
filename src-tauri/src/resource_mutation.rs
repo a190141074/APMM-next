@@ -442,8 +442,11 @@ pub(crate) fn mod_set_disabled(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn remove_file(args: ActiveArgs, state: tauri::State<AppState>) -> Result<(), String> {
-    crate::candidate_trash::remove(args, state)
+pub(crate) async fn remove_file(
+    args: ActiveArgs,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    crate::candidate_trash::remove(args, state.mutation.clone()).await
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,155 +1,159 @@
-import { useState } from "react";
-import { Play, RefreshCw, Store } from "lucide-react";
+// 资产工具使用宿主全尺寸工作台，提取成果和任务独立于页面保留；修改于 2026-11-27。
+import {
+  AlertCircle,
+  Database,
+  RefreshCw,
+  ScanLine,
+  Store,
+} from "lucide-react";
 import { IPC } from "../../core/ipc/commands";
 import { appService } from "../../core/services/app";
-import { bytes } from "../../core/domain/resources";
-import { activeTask } from "../../core/domain/tasks";
-import {
-  useActions,
-  useBackend,
-  useTasks,
-  useWorkspace,
-} from "../../hooks/useApp";
-import { ThemedSelect } from "../../shared/ThemedSelect";
+import { assetCategories } from "../../core/domain/assetWorkbench";
+import { useBackend, useWorkspace } from "../../hooks/useApp";
+import { AssetToolFilters } from "./AssetToolFilters";
+import { AssetToolResults } from "./AssetToolResults";
+import { AssetToolPreview } from "./AssetToolPreview";
+import { AssetToolTaskStrip } from "./AssetToolTaskStrip";
+import { AssetToolLegacyControls } from "./AssetToolLegacyControls";
+import { useAssetToolWorkbench } from "./AssetToolWorkbench";
+import "./AssetToolWorkbench.css";
 
 export const ASSET_TOOL_SCOPE_KEY = "apmm.asset-tool.extract-scope";
-export const ASSET_TOOL_SCOPES = [
+export const ASSET_TOOL_SCOPES: ReadonlyArray<readonly [string, string]> = [
   ["all", "全部资源"],
-  ["hero", "角色"],
-  ["cards", "全部卡面"],
-  ["monster", "怪物"],
-  ["relic", "筹码"],
-  ["lands", "角色地块"],
-  ["cursor", "鼠标样式"],
-] as const;
-type Scope = (typeof ASSET_TOOL_SCOPES)[number][0];
-function savedScope(): Scope {
-  const value = localStorage.getItem(ASSET_TOOL_SCOPE_KEY);
-  return ASSET_TOOL_SCOPES.some(([key]) => key === value)
-    ? (value as Scope)
-    : "all";
-}
+  ...assetCategories.map(({ key, label }) => [key, label] as const),
+];
 
-/** 提供资产工具的提取与检查操作；任务交由宿主全局队列继续管理。 */
 export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
+  const model = useAssetToolWorkbench();
   const workspace = useWorkspace();
-  const tasks = useTasks();
   const status = useBackend<{
     installed: boolean;
     version?: string;
-    bytes?: number;
     message?: string;
   }>(IPC.auxiliary_status);
-  const { act, busy, notice } = useActions();
-  const [scope, setScope] = useState<Scope>(savedScope);
-  const running = tasks.data?.find(
-    (task) => task.kind.startsWith("aux-") && activeTask(task),
-  );
-  const disabled = busy || !!running || !appService.native;
-  const changeScope = (next: string) => {
-    if (!ASSET_TOOL_SCOPES.some(([key]) => key === next)) return;
-    localStorage.setItem(ASSET_TOOL_SCOPE_KEY, next);
-    setScope(next as Scope);
-  };
-
+  const unavailable = !appService.native
+    ? "浏览器只展示工作台结构；扫描、提取和导出请使用桌面版。"
+    : model.check.data && !model.supported
+      ? model.check.data.message ||
+        "当前插件尚不支持图片工作台，请在插件市场升级。"
+      : !workspace.data?.gameDir
+        ? "先在设置中连接游戏目录，再扫描本地图片。"
+        : "";
+  const needsScan = model.check.data?.needsScan || model.data.needsScan;
+  const error = model.error || model.check.error;
   return (
-    <div className="asset-tool-page">
-      <div className="page-heading">
+    <div className="asset-tool-page asset-tool-workbench">
+      <header className="asset-tool-header">
         <div>
-          <div className="eyebrow">APMM ASSET TOOL</div>
+          <div className="eyebrow">APMM ASSET WORKBENCH</div>
           <h1>APMM 资产工具</h1>
-          <p>从本地游戏提取原图，建立对应表并诊断缺失资源。</p>
+          <p>发现原版图片，组合提取范围，与资源库同步。</p>
         </div>
-        <button
-          className="button subtle"
-          onClick={() => void status.refetch()}
-          disabled={status.isFetching}
-        >
-          <RefreshCw size={16} /> 刷新状态
-        </button>
-      </div>
-      <section className="settings-card">
-        <div className="settings-row">
-          <span>
-            插件状态
-            <small>
-              {status.data?.message || "安装完成后可执行提取和资源检查。"}
-            </small>
+        <div className="asset-tool-header-actions">
+          <span className="asset-tool-version">
+            <Database size={13} />
+            {status.data?.version
+              ? "v" + status.data.version
+              : "插件状态检查中"}
+            {model.data.sourceVersion && (
+              <small>游戏 {model.data.sourceVersion}</small>
+            )}
           </span>
-          <strong>
-            {status.data?.version ? "v" + status.data.version : "已安装"}
-          </strong>
-        </div>
-        <div className="settings-row">
-          <span>已安装文件</span>
-          <span>{status.data?.bytes ? bytes(status.data.bytes) : "—"}</span>
-        </div>
-        <label className="field">
-          提取范围
-          <ThemedSelect
-            label="提取范围"
-            value={scope}
-            disabled={disabled}
-            options={ASSET_TOOL_SCOPES.map(([value, label]) => ({
-              value,
-              label,
-            }))}
-            onValueChange={changeScope}
-          />
-        </label>
-        <div className="action-row">
+          <button
+            className="button subtle"
+            title="只检查目录变化，不启动扫描"
+            disabled={model.check.isFetching}
+            onClick={() => model.refresh()}
+          >
+            <RefreshCw size={14} />
+            检查变化
+          </button>
           <button
             className="button primary"
-            disabled={disabled || !workspace.data?.gameDir}
-            onClick={() =>
-              void act(
-                () =>
-                  appService.task("aux-run", "提取游戏原图", {
-                    command: "sync",
-                    category: scope,
-                    gameDir: workspace.data?.gameDir,
-                  }),
-                "提取任务已加入后台队列",
-              )
-            }
+            disabled={!model.canRun || !!model.running}
+            onClick={() => void model.scan()}
           >
-            <Play size={15} /> 开始提取
+            <ScanLine size={15} />
+            扫描游戏图片
           </button>
           <button
-            className="button"
-            disabled={disabled || !workspace.data?.gameDir}
-            onClick={() =>
-              void act(
-                () =>
-                  appService.task("aux-run", "检查游戏资源", {
-                    command: "check",
-                    gameDir: workspace.data?.gameDir,
-                  }),
-                "检查任务已加入后台队列",
-              )
-            }
+            className="icon-button"
+            title="插件市场"
+            aria-label="打开插件市场"
+            onClick={onOpenMarket}
           >
-            检查资源
-          </button>
-          <button className="button" onClick={onOpenMarket}>
-            <Store size={15} /> 插件市场
+            <Store size={18} />
           </button>
         </div>
-        {!workspace.data?.gameDir && (
-          <p className="muted">先在设置中连接游戏目录。</p>
+      </header>
+      <div
+        className={
+          "asset-tool-update-notice " + (needsScan ? "needs-scan" : "")
+        }
+      >
+        <span className="asset-tool-status-dot" />
+        <span>
+          {unavailable ||
+            (needsScan
+              ? model.data.scannedAt
+                ? "游戏资源可能已更新，请手动扫描以刷新清单和范围方案。"
+                : "尚未建立图片清单。扫描当前游戏后，新增内容将按规则归类。"
+              : "图片清单已就绪，原图按所选范围提取。")}
+        </span>
+        <small>游戏更新后手动扫描</small>
+      </div>
+      {appService.native &&
+        status.data?.installed &&
+        model.check.data &&
+        !model.supported && (
+          <AssetToolLegacyControls
+            model={model}
+            connected={!!workspace.data?.gameDir}
+            onOpenMarket={onOpenMarket}
+          />
         )}
-        <p className="muted">
-          已提取的原图和索引由资源库管理；卸载工具不会删除它们。
-        </p>
-      </section>
-      {(notice || status.error || running) && (
-        <p className="plugin-market-notice" role="status">
-          {notice ||
-            (status.error
-              ? String(status.error)
-              : running?.message || "任务等待中")}
-        </p>
+      {(model.notice || error) && (
+        <div className="asset-tool-feedback" role="status">
+          <AlertCircle size={14} />
+          <span>{model.notice || String(error)}</span>
+        </div>
       )}
+      {!!model.data.warnings.length && (
+        <details className="asset-tool-warnings">
+          <summary>{model.data.warnings.length} 条扫描提示</summary>
+          {model.data.warnings.map((warning, index) => (
+            <p key={index}>{warning}</p>
+          ))}
+        </details>
+      )}
+      <div
+        className="asset-tool-mobile-tabs"
+        role="group"
+        aria-label="工作台面板"
+      >
+        {(
+          [
+            ["filters", "分类与范围"],
+            ["results", "图片结果"],
+            ["preview", "原图预览"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            aria-pressed={model.mobilePane === key}
+            onClick={() => model.setMobilePane(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="asset-tool-panes" data-pane={model.mobilePane}>
+        <AssetToolFilters model={model} />
+        <AssetToolResults model={model} />
+        <AssetToolPreview model={model} />
+      </div>
+      <AssetToolTaskStrip model={model} />
     </div>
   );
 }

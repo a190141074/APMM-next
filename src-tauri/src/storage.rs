@@ -1,4 +1,5 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
+//! 修改日期：2026-11-27。资源事务提交同样核验现存索引格式，保留未知格式原文。
 use crate::*;
 
 /* ============ 数据目录（便携） ============ */
@@ -414,7 +415,10 @@ pub(crate) fn library_path() -> PathBuf {
 
 fn decode_library(raw: &str) -> Result<Library, String> {
     let value: serde_json::Value = serde_json::from_str(raw).map_err(|error| error.to_string())?;
-    let version = value.get("version").and_then(serde_json::Value::as_u64).unwrap_or(0);
+    let version = value
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
     if version > crate::library::CURRENT_SCHEMA as u64 {
         return Err(format!("资源索引版本 {version} 高于当前支持版本"));
     }
@@ -500,6 +504,7 @@ pub(crate) fn migrate_temporary_vault_layout(lib: &mut Library, vault: &Path) ->
     moved
 }
 
+/// 主索引解码成功或尚未创建时才允许自动迁移；故障回退不改动 Vault 或备份。
 pub(crate) fn load_library() -> Library {
     let p = library_path();
     let current = fs::read_to_string(&p);
@@ -507,18 +512,28 @@ pub(crate) fn load_library() -> Library {
         Ok(raw) => match decode_library(&raw) {
             Ok(lib) => lib,
             Err(error) => {
-                write_log("error", "library_load", &format!("资源索引已保留，无法安全加载：{error}"), None);
+                write_log(
+                    "error",
+                    "library_load",
+                    &format!("资源索引已保留，无法安全加载：{error}"),
+                    None,
+                );
                 let backup = p.with_extension("json.bak");
-                fs::read_to_string(backup)
+                return fs::read_to_string(backup)
                     .ok()
                     .and_then(|raw| decode_library(&raw).ok())
-                    .unwrap_or_default()
+                    .unwrap_or_default();
             }
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Library::default(),
         Err(error) => {
-            write_log("error", "library_load", &format!("读取资源索引失败：{error}"), None);
-            Library::default()
+            write_log(
+                "error",
+                "library_load",
+                &format!("读取资源索引失败：{error}"),
+                None,
+            );
+            return Library::default();
         }
     };
     crate::apx_directories::migrate_plugin_directories(&mut lib.settings);
@@ -531,9 +546,11 @@ pub(crate) fn load_library() -> Library {
 pub(crate) fn save_library(lib: &Library) -> Result<(), String> {
     let s = serde_json::to_string_pretty(lib).map_err(|e| e.to_string())?;
     let target = library_path();
-    if target.exists() && !crate::resource_transaction::has_active_batch() {
-        let raw = fs::read_to_string(&target).map_err(|error| format!("无法核对现有资源索引，拒绝覆盖：{error}"))?;
-        decode_library(&raw).map_err(|error| format!("现有资源索引无效或版本较新，拒绝覆盖：{error}"))?;
+    if target.exists() {
+        let raw = fs::read_to_string(&target)
+            .map_err(|error| format!("无法核对现有资源索引，拒绝覆盖：{error}"))?;
+        decode_library(&raw)
+            .map_err(|error| format!("现有资源索引无效或版本较新，拒绝覆盖：{error}"))?;
     }
     let temp = target.with_extension("json.part");
     let backup = target.with_extension("json.bak");

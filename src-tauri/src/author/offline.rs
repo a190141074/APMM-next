@@ -71,7 +71,9 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     }
     let declared_draft = AuthorDraft {
         metadata: package.metadata.clone(),
-        files: Vec::new(), images: Vec::new(), ..Default::default()
+        files: Vec::new(),
+        images: Vec::new(),
+        ..Default::default()
     };
     publication::validate(&declared_draft)?;
     for file in &package.files {
@@ -90,7 +92,10 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
             if !declared.insert(file.name.to_lowercase())
                 || !crate::workshop::safe_source(file.source())
                 || (!image && !sources::classified(&file.canonical))
-                || (image && (!file.canonical.is_empty() || !file.part_id.is_empty() || file.bytes > 2 * 1024 * 1024))
+                || (image
+                    && (!file.canonical.is_empty()
+                        || !file.part_id.is_empty()
+                        || file.bytes > 2 * 1024 * 1024))
             {
                 return Err("投稿资源声明无效".into());
             }
@@ -124,7 +129,8 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
         return Err("请在空白新草稿中恢复投稿包".into());
     }
     for (image, file, bytes) in payloads {
-        let mut restored = sources::file(file.source().to_string(), file.canonical.clone(), &bytes)?;
+        let mut restored =
+            sources::file(file.source().to_string(), file.canonical.clone(), &bytes)?;
         restored.part_id = file.part_id.clone();
         if image {
             draft.images.push(restored);

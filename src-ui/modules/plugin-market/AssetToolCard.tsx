@@ -33,7 +33,7 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const running = tasks.find(
     (task) => task.kind.startsWith("aux-") && activeTask(task),
   );
-  const disabled = busy || !!running || !appService.native;
+  const disabled = busy || !!running;
   const data = query.data;
   const availableVersion = release?.availableVersion || data?.availableVersion;
   const updateAvailable =

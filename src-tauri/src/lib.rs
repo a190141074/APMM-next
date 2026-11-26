@@ -1,3 +1,4 @@
+//! 修改日期：2026-11-27。注册专用恢复与导入会话重新认证命令。
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -32,11 +33,8 @@ mod candidate_trash;
 mod catalog;
 mod classification;
 mod commands;
-mod diagnostics;
 mod diagnostic_redaction;
-mod resource_journal;
-mod storage_usage;
-mod startup_recovery;
+mod diagnostics;
 mod directory_files;
 mod directory_monitor;
 mod directory_observation;
@@ -45,33 +43,36 @@ mod directory_sync;
 mod directory_watch;
 mod extensions;
 mod file_verification;
-mod image_drop;
 mod helper_process;
+mod image_drop;
+mod import_sessions;
 #[cfg(test)]
 #[path = "../../test/rust/incremental_tests.rs"]
 mod incremental_tests;
 mod installation;
-mod import_sessions;
 mod library;
 mod logs;
 mod management_types;
-mod publication;
+mod migration_detection;
 mod migration_journal;
 mod migration_merge;
-mod migration_detection;
 mod msi_update;
 mod original_cache;
 mod package;
 mod packages;
 mod preset_domain;
 mod presets;
+mod publication;
+mod resource_journal;
 #[cfg(windows)]
 mod screen_picker;
+mod startup_recovery;
+mod storage_usage;
 mod update_gate;
 mod update_install;
 mod vault_sync;
-mod workspace_cache;
 mod workspace_apply_delta;
+mod workspace_cache;
 pub(crate) use management_types::GlobalPreset;
 mod author;
 mod remote_source;
@@ -103,10 +104,6 @@ pub(crate) use workshop::{
     workshop_image, workshop_install, workshop_list, workshop_preflight, workshop_uninstall,
 };
 
-mod preview_engine;
-mod preview_install;
-mod ui_preview_plugin;
-mod ui_scene;
 mod mod_preview;
 mod mod_preview_atlas;
 mod mod_preview_bundle;
@@ -122,6 +119,10 @@ mod mod_preview_source;
 #[cfg(test)]
 #[path = "../../test/rust/mod_preview_tests.rs"]
 mod mod_preview_tests;
+mod preview_engine;
+mod preview_install;
+mod ui_preview_plugin;
+mod ui_scene;
 pub(crate) use preview_engine::*;
 
 mod apx;
@@ -157,6 +158,10 @@ pub fn run() {
         auxiliary::auxiliary_status,
         auxiliary::auxiliary_uninstall,
         auxiliary::auxiliary_check_update,
+        asset_workbench::asset_workbench_query,
+        asset_workbench::asset_workbench_resolve,
+        asset_workbench::asset_workbench_check,
+        asset_workbench::asset_workbench_scopes,
         extensions::extension_list,
         extensions::extension_install,
         extensions::extension_uninstall,
@@ -207,11 +212,16 @@ pub fn run() {
         reveal_non_png_mod,
         cleanup_library,
         logs_status,
+        startup_recovery::commands::startup_recovery_status,
+        startup_recovery::commands::startup_recovery_retry,
+        startup_recovery::commands::startup_recovery_preflight,
+        startup_recovery::commands::startup_recovery_reveal,
         storage_usage::storage_usage,
         storage_usage::storage_location_reveal,
         import_sessions::import_session_create,
         import_sessions::import_sessions_list,
         import_sessions::import_session_resume,
+        import_sessions::import_session_unlock,
         import_sessions::import_session_review,
         import_sessions::import_session_discard,
         candidate_trash::candidate_trash_list,
@@ -320,6 +330,7 @@ mod staging;
 mod tasks;
 mod workspace;
 
+mod asset_workbench;
 mod aux_manifest;
 mod auxiliary;
 mod downloads;

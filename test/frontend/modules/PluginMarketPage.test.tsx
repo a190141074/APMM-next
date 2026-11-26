@@ -5,8 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const state = vi.hoisted(() => ({
   preview: { installed: false, valid: false } as Record<string, unknown>,
   asset: { installed: false } as Record<string, unknown>,
+  native: true,
 }));
-vi.mock("../../../src-ui/core/services/app", () => ({ appService: { native: true } }));
+vi.mock("../../../src-ui/core/services/app", () => ({
+  appService: {
+    get native() {
+      return state.native;
+    },
+  },
+}));
 vi.mock("../../../src-ui/hooks/useApp", () => ({
   useBackend: (command: string) => ({
     data: command === "ui_preview_status" ? state.preview : state.asset,
@@ -36,6 +43,7 @@ describe("插件市场与调试入口", () => {
   beforeEach(() => {
     state.preview = { installed: false, valid: false };
     state.asset = { installed: false };
+    state.native = true;
   });
 
   it("市场集中展示两种插件的安装与管理入口", () => {
@@ -58,6 +66,27 @@ describe("插件市场与调试入口", () => {
     expect(html).toContain('aria-label="界面预览插件"');
     expect(html).toContain("下载安装");
     expect(html).toContain("游戏 UI 预览");
+  });
+  it("浏览器市场明确标注模拟且安装和清单导入均可操作", () => {
+    state.native = false;
+    const html = render(<PluginMarketPage />);
+    expect(html).toContain(
+      "浏览器模拟：安装、更新、卸载和清单导入只影响当前页面",
+    );
+    for (const label of [
+      "导入插件清单",
+      "下载安装",
+      "本地 ZIP",
+      "安装本地 ZIP",
+      "检查更新",
+    ]) {
+      const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) || [];
+      const matching = buttons.filter((button) => button.includes(label));
+      expect(matching.length).toBeGreaterThan(0);
+      expect(matching.every((button) => !button.includes("disabled"))).toBe(
+        true,
+      );
+    }
   });
   it("已知远端较新时卡片同时显示已装和可用版本及更新状态", () => {
     state.asset = {

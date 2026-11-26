@@ -46,7 +46,8 @@ fn directory_scan_benchmark() {
 
     // 必须显式指定隔离位置，避免基准落入默认临时目录或已有用户资料。
     let work_dir = PathBuf::from(std::env::var_os("APMM_WORK_DIR").expect("缺少 APMM_WORK_DIR"));
-    let report_dir = PathBuf::from(std::env::var_os("APMM_REPORT_DIR").expect("缺少 APMM_REPORT_DIR"));
+    let report_dir =
+        PathBuf::from(std::env::var_os("APMM_REPORT_DIR").expect("缺少 APMM_REPORT_DIR"));
     assert!(work_dir.is_absolute(), "APMM_WORK_DIR 必须是绝对路径");
     assert!(report_dir.is_absolute(), "APMM_REPORT_DIR 必须是绝对路径");
     let label = std::env::var("APMM_BENCH_LABEL").unwrap_or_else(|_| "local".into());
@@ -129,7 +130,12 @@ fn directory_scan_benchmark() {
     let cases = [
         ("warm_startup", None, &no_dirty, false),
         ("single_dirty", Some(&expected), &single_dirty, false),
-        ("overlapping_dirty", Some(&expected), &overlapping_dirty, false),
+        (
+            "overlapping_dirty",
+            Some(&expected),
+            &overlapping_dirty,
+            false,
+        ),
         ("force_with_prior", Some(&expected), &no_dirty, true),
     ];
     let mut reports = Vec::new();
@@ -153,7 +159,11 @@ fn directory_scan_benchmark() {
             let elapsed = started.elapsed().as_nanos();
             let observation = result.unwrap();
             let (checked, reused, reads) = match name {
-                "warm_startup" => (DIRECTORIES * PNG_PER_DIRECTORY, DIRECTORIES * PNG_PER_DIRECTORY, 0),
+                "warm_startup" => (
+                    DIRECTORIES * PNG_PER_DIRECTORY,
+                    DIRECTORIES * PNG_PER_DIRECTORY,
+                    0,
+                ),
                 "single_dirty" => (1, 0, 1),
                 _ => (
                     DIRECTORIES * PNG_PER_DIRECTORY,

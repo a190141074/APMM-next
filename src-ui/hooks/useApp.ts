@@ -121,6 +121,8 @@ export function useTasks() {
         });
         if (!activeTask(t)) {
           void client.invalidateQueries({ queryKey: ["workspace"] });
+          if (t.kind === "import-session")
+            void client.invalidateQueries({ queryKey: ["import-sessions"] });
           for (const key of [
             ...PLUGIN_STATUS_KEYS,
             IPC.plugin_status,

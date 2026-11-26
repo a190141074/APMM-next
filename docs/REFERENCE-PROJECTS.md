@@ -18,6 +18,18 @@
 
 实际采用新项目的设计、行为或实现时，同轮在这里补上主页、本地路径、具体参考点和证据，并更新设置中的[关于页](../src-ui/modules/AboutPage.tsx)。同一项目的源码、发行副本等位置合并记录。浏览过但尚未采用的项目可以标为候选，等到确认采用后再加入关于页。迁入代码或资产前单独核对所用文件的来源和许可，随分发保留要求的版权及许可文本。
 
+## 诊断、导入与恢复流程参考
+
+2026-11-27 按本地研究快照落实以下交互与流程思路；实现沿用 APMM 的 Library、Vault、任务串行通道和既有资源事务，没有迁入参考项目的代码、资产或依赖。
+
+| 项目与上游 | 本地参考地址 | 实际采用范围与本仓入口 | 本地许可核对与边界 |
+| --- | --- | --- | --- |
+| [cc-switch](https://github.com/farion1231/cc-switch) | `D:\MOD\APMM-next\cc-switch-main` | 统一有界诊断脱敏、按所有权显示存储、持久事务意图、作者资料三方编辑。对应 `diagnostics.ts`、`diagnostic_redaction.rs`、`storage_usage.rs`、`resource_journal/`、`candidate_management/info_merge.rs`。 | 本地 `LICENSE` 为 MIT；只参考思路，原生存储和恢复政策由 APMM 重新实现。 |
+| [d3dxSkinManage-Plus](https://github.com/CHN-HelloWorld/d3dxSkinManage-Plus) | `D:\MOD\APMM-next\d3dxSkinManage-Plus-main` | 插件清缓存后迟到回调、阻塞解码持有配额的故障测试，以及分阶段响应、心跳与内存测量方法。对应 `ui_preview_plugin/cache.rs`、`thumbnails.rs` 和 `test/acceptance/reference-metrics*.mjs`。 | 本地 `LICENSE` 是 PolyForm Noncommercial 1.0.0 加 Attribution Integrity Addendum；没有复制源码或资产，不将该许可作为 GPL 宿主的源码来源授权。 |
+| [EMMM2](https://github.com/reynalivan/EMMM2) | `D:\MOD\APMM-next\EMMM2-main` | 持久逐项审查、确认绑定分析版本、风险顺序与可恢复候选移除。对应 `import_sessions/`、`SessionImportDialog.tsx`、`candidate_trash/` 和 `TrashPanel.tsx`。 | 本地根目录未找到明确项目许可材料；仅参考行为与交互，没有复制代码、资产或引入依赖。 |
+
+未将条件建议扩张为自动清理、标签系统、全局图片预算或 SQLite 改造。源码/定向测试、发行 WebView 测量、实际安装与游戏行为各自保留独立证据，不以静态对照宣称运行时收益。
+
 插件市场补充参考 NapCatQQ-Desktop 的 `src-ui/modules/components/ComponentsPage.next.tsx`、`ComponentEntityCard.tsx`、`MachineComponentRow.tsx` 与 `componentCardGrid.module.css`：采用分类资源、状态徽章、版本元信息和卡片底部操作的排列关系，正文区域根据宽度变为多列。实现沿用 APMM 现有组件、图标和语义配色，不复制其依赖或运行代码。
 
 插件市场与创意工坊采用一致的卡片阅读顺序：先显示功能分类、作品或插件名称和状态，再展示作者或描述、版本与更新时间，最后放置该领域的主要操作；分类在页面上分组，卡片按可用宽度排列。工坊继续显示封面、作者和标签，插件继续显示安装、更新或卸载状态；共享视觉层级，不合并不同领域的业务操作。

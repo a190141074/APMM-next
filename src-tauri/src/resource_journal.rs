@@ -306,7 +306,9 @@ pub(crate) fn root_identity(path: &Path) -> Result<String, String> {
 }
 
 /// 同卷发布文件且拒绝覆盖已存在目标，库提交沿用相同的外部换件保护。
-pub(crate) fn move_new(source:&Path,target:&Path)->Result<(),String> {paths::move_new(source,target)}
+pub(crate) fn move_new(source: &Path, target: &Path) -> Result<(), String> {
+    paths::move_new(source, target)
+}
 
 pub(crate) fn committed(directory: &Path) -> Result<bool, String> {
     Journal::load(directory)?.committed()

@@ -1,4 +1,5 @@
 //! 使用隔离库、游戏与文件锁验证回收行为，不触碰实际用户数据。
+// 修改记录：2026-11-26，补充恢复发布与收尾凭据边界回归。
 use super::*;
 struct Fixture {
     data: PathBuf,
@@ -232,3 +233,6 @@ fn candidate_trash_cleanup_retry_refuses_replaced_file_identity() {
     assert!(retry_cleanup_at(&f.data, &f.vault, &f.lib, &record.id).is_err());
     assert!(quarantine.is_file());
 }
+
+#[path = "boundary_tests.rs"]
+mod boundary_tests;

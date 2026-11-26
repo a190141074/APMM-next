@@ -9,3 +9,5 @@ APMM Next 自 0.4.1 起按 GNU General Public License version 3（GPL-3.0-only�
 固定依赖 Wry 0.55.1 的 Windows 初始化入口包含本项目的局部修复，落实脚本仅在主框架执行的限制。原版本、其余平台行为及 Apache-2.0 OR MIT 许可保留，改动和来源归档摘要见源码 `vendor/wry/APMM-PATCH.md`。
 
 游戏素材不包含在源代码仓库和程序发行包中，用户从自己的游戏安装提取。发布程序时同步提供对应版本源代码及构建说明。
+
+诊断、存储分类、持久恢复与元数据编辑的部分流程思路参考 cc-switch（本地许可 MIT）；插件/图片生命周期故障和响应测量方法参考 d3dxSkinManage-Plus；逐项导入审查、确认版本和可恢复移除思路参考 EMMM2。这些流程由 APMM 按自身数据和事务重新实现，没有复制三个项目的源码或资产，也没有引入它们的依赖。d3dxSkinManage-Plus 的非商业与额外署名许可、EMMM2 本地许可材料未明确的情况均不能当作 GPL 源码引入授权。具体上游、路径、采用范围与核对边界见 `../REFERENCE-PROJECTS.md`。

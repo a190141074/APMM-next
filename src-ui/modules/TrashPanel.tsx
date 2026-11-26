@@ -1,4 +1,5 @@
 // 恢复与收尾分开操作：恢复只补回候选，收尾仅处理后端凭据绑定的隔离副本。
+// 修改记录：2026-11-26，补齐恢复完成后的待收尾状态和重试入口。
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +17,7 @@ function status(value: string) {
         ready: "可恢复",
         "cleanup-pending": "已移除，待收尾",
         restored: "已恢复",
+        "restored-pending-cleanup": "已恢复，隔离副本待收尾",
         aborted: "未完成移除，已回滚",
         prepared: "移除中断，待核对",
         quarantined: "移除中断，待核对",
@@ -134,7 +136,9 @@ export function TrashPanel() {
             >
               恢复候选
             </button>
-            {record.status === "cleanup-pending" && (
+            {["cleanup-pending", "restored-pending-cleanup"].includes(
+              record.status,
+            ) && (
               <button
                 className="button"
                 disabled={
@@ -148,11 +152,14 @@ export function TrashPanel() {
               </button>
             )}
           </div>
-          {record.status === "cleanup-pending" && !record.canRetryCleanup && (
-            <p>
-              重试凭据已失效或身份发生变化，恢复材料继续保留。请重新核对诊断。
-            </p>
-          )}
+          {["cleanup-pending", "restored-pending-cleanup"].includes(
+            record.status,
+          ) &&
+            !record.canRetryCleanup && (
+              <p>
+                重试凭据已失效或身份发生变化，恢复材料继续保留。请重新核对诊断。
+              </p>
+            )}
         </details>
       ))}
       {selected && (

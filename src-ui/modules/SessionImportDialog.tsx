@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useActions, useWorkspace } from "../hooks/useApp";
 import { IPC } from "../core/ipc/commands";
-import { importSessions } from "../core/services/importSessions";
+import {
+  importSessions,
+  type ResumableImportSession,
+} from "../core/services/importSessions";
 import type { ImportSession } from "../core/ipc/generated/ImportSession";
 import { classifyImageRow } from "../core/domain/importClassification";
 import { reviewRows, sessionSummary } from "../core/domain/importReview";
@@ -11,6 +14,8 @@ import { uniquePackages, type ImportTarget } from "../core/domain/packages";
 import { Modal } from "../shared/Ui";
 import { PackageSelection } from "./PackageSelection";
 import { PackagePublicationDetails } from "./PackagePublicationDetails";
+import { ImportSessionPasswordPrompt } from "./ImportSessionPasswordPrompt";
+import { appService } from "../core/services/app";
 type Props = {
   onClose: () => void;
   initialPaths?: string[];
@@ -33,6 +38,8 @@ export function SessionImportDialog({
   const [paths, setPaths] = useState(initialPaths);
   const [password, setPassword] = useState("");
   const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [packageSources, setPackageSources] = useState<string[]>([]);
+  const [passwordRequired, setPasswordRequired] = useState(false);
   const [session, setSession] = useState<ImportSession>();
   const [rows, setRows] = useState<any[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -47,7 +54,7 @@ export function SessionImportDialog({
   const waiting = useRef(false);
   const abort = useRef(new AbortController());
   const current = useRef<ImportSession>();
-  function adopt(value: ImportSession) {
+  function adopt(value: ResumableImportSession) {
     current.current = value;
     setSession(value);
     setRows(
@@ -66,6 +73,8 @@ export function SessionImportDialog({
     );
     setApply(value.apply);
     queue.current = value.queueId || "";
+    setPackageSources(value.packageSources || []);
+    setPasswordRequired(value.passwordRequired || false);
   }
   useEffect(() => {
     let disposed = false;
@@ -131,6 +140,7 @@ export function SessionImportDialog({
   async function save(accept: boolean, selection = selected) {
     const base = current.current;
     if (!base) throw Error("会话尚未读取");
+    if (passwordRequired) throw Error("请先重新输入原包密码并校验来源");
     if (reviewLock.current) throw Error("审查正在处理中，请等待当前预检完成");
     reviewLock.current = true;
     setReviewing(true);
@@ -173,7 +183,7 @@ export function SessionImportDialog({
       return;
     }
     if (busy || reviewLock.current) return;
-    if (!session || result) {
+    if (!session || result || passwordRequired) {
       onClose();
       return;
     }
@@ -210,6 +220,21 @@ export function SessionImportDialog({
       }
     }, "逐项结果已保存");
   }
+  async function unlock() {
+    await act(async () => {
+      const base = current.current;
+      if (!base) throw Error("会话尚未读取");
+      const value = await importSessions.unlock(
+        base,
+        Object.fromEntries(
+          packageSources.map((path) => [path, passwords[path] || password]),
+        ),
+      );
+      setPassword("");
+      setPasswords({});
+      if (!abort.current.signal.aborted) adopt(value);
+    }, "原包与暂存已重新校验，请重新确认当前审查版本");
+  }
   const summary = session ? sessionSummary(session.items) : null;
   const visible = reviewRows(rows, "all").filter(
     (row) =>
@@ -221,10 +246,17 @@ export function SessionImportDialog({
   return (
     <Modal open wide title="导入审查会话" onClose={() => void close()}>
       <div className="wizard-body">
+        {!appService.native && (
+          <p className="muted" role="note">
+            浏览器预览：分析、审查和后台任务仅保存在当前页面内存，刷新后清空；不会写入文件或游戏目录。
+          </p>
+        )}
         {!session ? (
           <>
             <p>
-              分析和审查选择可以保留，在设置的资源维护中继续。包的已校验图片会保留为本机会话暂存，密码仅用于本次解密。
+              {appService.native
+                ? "分析和审查选择可以保留，在设置的资源维护中继续。包的已校验图片会保留为本机会话暂存，密码仅用于本次解密。"
+                : "可从当前资源库选择示例图片或示例包，保留并关闭后在设置的资源维护中继续本页会话。模拟不会解密真实包。"}
             </p>
             <button
               className="button"
@@ -288,6 +320,17 @@ export function SessionImportDialog({
               分析并保存
             </button>
           </>
+        ) : passwordRequired ? (
+          <ImportSessionPasswordPrompt
+            paths={packageSources}
+            passwords={passwords}
+            disabled={locked}
+            onPassword={(path, value) =>
+              setPasswords({ ...passwords, [path]: value })
+            }
+            onClose={onClose}
+            onUnlock={() => void unlock()}
+          />
         ) : processing ? (
           <>
             <h2>正在处理逐项导入</h2>

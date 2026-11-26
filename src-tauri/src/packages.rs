@@ -15,13 +15,19 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::Emitter;
-#[path = "packages/publication_metadata.rs"]
-mod publication_metadata;
 #[path = "packages/attachments.rs"]
 mod attachments;
+#[path = "packages/publication_metadata.rs"]
+mod publication_metadata;
 #[path = "package_session.rs"]
 mod session_persistence;
-pub(crate) use session_persistence::{restore_queue as restore_session_queue, save_queue as save_session_queue};
+#[path = "packages/session_sources.rs"]
+mod session_sources;
+pub(crate) use session_persistence::{
+    restore_queue as restore_session_queue, save_queue as save_session_queue,
+    authenticated as session_queue_authenticated, sources as session_queue_sources,
+    unlock as unlock_session_queue,
+};
 #[cfg(test)]
 pub(crate) use session_persistence::{test_queue_identity, test_session_queue};
 
@@ -151,7 +157,7 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
             category_order: 0,
             preview_url: None,
             provenance: meta.provenance.clone(),
-        publication_ref: meta.publication_ref.clone(),
+            publication_ref: meta.publication_ref.clone(),
             manual_classification: meta.manual_classification,
             ..Default::default()
         };
@@ -188,7 +194,7 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
         category_order: 3,
         preview_url: None,
         provenance: meta.provenance.clone(),
-            publication_ref: meta.publication_ref.clone(),
+        publication_ref: meta.publication_ref.clone(),
         manual_classification: meta.manual_classification,
         ..Default::default()
     }
@@ -196,7 +202,8 @@ pub(crate) fn normalized_package_meta(meta: &PackageFileMeta) -> PackageFileMeta
 
 /// 使用当前目录补全可移植包的展示名称，显示分类不改变提交时的存储身份。
 pub(crate) fn localize_package_meta(lib: &Library, mut meta: PackageFileMeta) -> PackageFileMeta {
-    let catalog = crate::workspace_catalog::record(lib, &meta.section_key, &meta.canonical, &meta.entity_id);
+    let catalog =
+        crate::workspace_catalog::record(lib, &meta.section_key, &meta.canonical, &meta.entity_id);
     let logical_category = if meta.section_key == "temporary" {
         "temporary"
     } else {
@@ -662,7 +669,11 @@ fn unpack_package_v3_bounded(
                 staged_bytes = staged_bytes
                     .checked_add(plain.len() as u64)
                     .ok_or("分卷大小溢出")?;
-                if staged_bytes > limit.saturating_add(PACKAGE_MAX_MANIFEST_BYTES as u64).saturating_add(4 * 1024 * 1024) {
+                if staged_bytes
+                    > limit
+                        .saturating_add(PACKAGE_MAX_MANIFEST_BYTES as u64)
+                        .saturating_add(4 * 1024 * 1024)
+                {
                     return Err("分卷暂存超过投稿上限".into());
                 }
                 zip_out.write_all(&plain).map_err(|e| e.to_string())?;
@@ -841,6 +852,7 @@ pub(crate) struct PackageImportQueue {
     id: String,
     files: Vec<QueuedPackageFile>,
     application_states: Vec<PackageApplicationState>,
+    sources: Vec<session_sources::QueueSource>,
 }
 
 pub(crate) fn package_key(
@@ -1287,17 +1299,30 @@ pub(crate) fn package_export_blocking(
     }
     let attachment_sources = attachments::prepare(&mut manifest)?;
     let manifest_bytes = attachments::encoded_manifest(&manifest)?;
-    let attachment_bytes = attachment_sources.iter().try_fold(0u64, |sum, (_, image)| {
-        crate::publication::read_image(image)?;
-        sum.checked_add(image.bytes).ok_or_else(|| "附件总大小溢出".to_string())
-    })?;
-    let payload_sizes: HashMap<_, _> = payloads.iter().map(|(hash, source)| {
-        fs::metadata(source).map(|meta| (hash.to_ascii_lowercase(), meta.len())).map_err(|e| e.to_string())
-    }).collect::<Result<_, _>>()?;
-    let _expanded_bytes = manifest.files.iter().try_fold(attachment_bytes, |sum, file| {
-        let bytes = payload_sizes.get(&file.hash.to_ascii_lowercase()).ok_or("缺少导出载荷")?;
-        sum.checked_add(*bytes).ok_or("导出总大小溢出")
-    })?;
+    let attachment_bytes = attachment_sources
+        .iter()
+        .try_fold(0u64, |sum, (_, image)| {
+            crate::publication::read_image(image)?;
+            sum.checked_add(image.bytes)
+                .ok_or_else(|| "附件总大小溢出".to_string())
+        })?;
+    let payload_sizes: HashMap<_, _> = payloads
+        .iter()
+        .map(|(hash, source)| {
+            fs::metadata(source)
+                .map(|meta| (hash.to_ascii_lowercase(), meta.len()))
+                .map_err(|e| e.to_string())
+        })
+        .collect::<Result<_, _>>()?;
+    let _expanded_bytes = manifest
+        .files
+        .iter()
+        .try_fold(attachment_bytes, |sum, file| {
+            let bytes = payload_sizes
+                .get(&file.hash.to_ascii_lowercase())
+                .ok_or("缺少导出载荷")?;
+            sum.checked_add(*bytes).ok_or("导出总大小溢出")
+        })?;
     let mut target = PathBuf::from(args.destination);
     if target
         .extension()
@@ -1318,7 +1343,9 @@ pub(crate) fn package_export_blocking(
             .checked_add(len)
             .ok_or_else(|| "导出总大小溢出".to_string())
     })?;
-    let required = source_bytes.saturating_add(attachment_bytes).saturating_add(manifest_bytes.len() as u64)
+    let required = source_bytes
+        .saturating_add(attachment_bytes)
+        .saturating_add(manifest_bytes.len() as u64)
         .saturating_mul(2)
         .saturating_add(64 * 1024 * 1024);
     if package_available_space(parent)? < required {
@@ -1331,8 +1358,7 @@ pub(crate) fn package_export_blocking(
         .compression_method(zip::CompressionMethod::Deflated);
     zip.start_file("manifest.json", options)
         .map_err(|e| e.to_string())?;
-    zip.write_all(&manifest_bytes)
-        .map_err(|e| e.to_string())?;
+    zip.write_all(&manifest_bytes).map_err(|e| e.to_string())?;
     let unique_payload_count = payloads.len();
     for (hash, source) in payloads {
         crate::tasks::checkpoint(&app)?;
@@ -1346,8 +1372,10 @@ pub(crate) fn package_export_blocking(
     }
     for (attachment, image) in attachment_sources {
         crate::tasks::checkpoint(&app)?;
-        zip.start_file(&attachment.path, options).map_err(|e| e.to_string())?;
-        zip.write_all(&crate::publication::read_image(&image)?).map_err(|e| e.to_string())?;
+        zip.start_file(&attachment.path, options)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(&crate::publication::read_image(&image)?)
+            .map_err(|e| e.to_string())?;
     }
     zip.finish().map_err(|e| e.to_string())?;
     let _ = app.emit(
@@ -1835,6 +1863,7 @@ pub(crate) fn package_import_queue_begin(
         id: id.clone(),
         files: Vec::new(),
         application_states: Vec::new(),
+        sources: Vec::new(),
     });
     Ok(PackageQueueBeginResult { queue_id: id })
 }
@@ -1845,6 +1874,7 @@ pub(crate) fn package_import_queue_add_blocking(
 ) -> Result<PackagePreview, String> {
     // Decrypt before acquiring queue state. Passwords exist only in this
     // stack frame; the queue retains verified payload bytes, never passwords.
+    let mut source = session_sources::QueueSource::capture(&args.path)?;
     let is_v3 = package_is_v3(&args.path)?;
     let stage = crate::staging::root()
         .join(&args.queue_id)
@@ -1856,6 +1886,7 @@ pub(crate) fn package_import_queue_add_blocking(
         let (manifest, data) = package_contents(&args.path, &args.password)?;
         (manifest, data, Vec::new())
     };
+    source.validate()?;
     let application_state_count = manifest
         .application_state
         .as_ref()
@@ -1874,6 +1905,9 @@ pub(crate) fn package_import_queue_add_blocking(
         let _ = crate::staging::remove(&stage);
         return Err("导入队列不存在或已过期".into());
     };
+    source.first_item = queue.files.len();
+    source.item_count = manifest.files.len();
+    queue.sources.push(source);
     if let Some(application_state) = manifest.application_state.clone() {
         queue.application_states.push(application_state);
     }
@@ -2118,8 +2152,16 @@ fn package_commit_with_binding(
     ensure_dir(&stage).map_err(|e| e.to_string())?;
     let mut lib = load_library();
     if let Some((path, identity)) = binding {
-        let current = if lib.settings.modimg_path.is_empty() || !Path::new(&lib.settings.modimg_path).exists() { String::new() } else { crate::resource_journal::root_identity(Path::new(&lib.settings.modimg_path))? };
-        if path != lib.settings.modimg_path || identity != current { return Err("游戏目录已变化，请重新建立导入会话".into()); }
+        let current = if lib.settings.modimg_path.is_empty()
+            || !Path::new(&lib.settings.modimg_path).exists()
+        {
+            String::new()
+        } else {
+            crate::resource_journal::root_identity(Path::new(&lib.settings.modimg_path))?
+        };
+        if path != lib.settings.modimg_path || identity != current {
+            return Err("游戏目录已变化，请重新建立导入会话".into());
+        }
     }
     let vault = vault_dir();
     let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -2474,6 +2516,7 @@ pub(crate) fn package_import_commit_blocking(
             id: queue_id.clone(),
             files,
             application_states: manifest.application_state.into_iter().collect(),
+            sources: Vec::new(),
         });
     }
     package_import_queue_commit_blocking(

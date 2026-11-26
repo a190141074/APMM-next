@@ -15,13 +15,17 @@ import { Modal } from "../shared/Ui";
 import { uniquePackages, type ImportTarget } from "../core/domain/packages";
 import { PackageSelection } from "./PackageSelection";
 import { addResult, type Summary } from "../core/domain/packageResults";
-import { appService } from "../core/services/app";
 import { SessionImportDialog } from "./SessionImportDialog";
 import { PackagePublicationDetails } from "./PackagePublicationDetails";
 import { refreshImportSelection } from "../core/domain/importConflicts";
 
-export function PackageDialog(props: Parameters<typeof LegacyPackageDialog>[0] & { resumeSessionId?: string; dropMode?: boolean }) {
-  if (props.mode === "import" && appService.native) return <SessionImportDialog {...props} />;
+export function PackageDialog(
+  props: Parameters<typeof LegacyPackageDialog>[0] & {
+    resumeSessionId?: string;
+    dropMode?: boolean;
+  },
+) {
+  if (props.mode === "import") return <SessionImportDialog {...props} />;
   return <LegacyPackageDialog {...props} />;
 }
 function LegacyPackageDialog({
@@ -145,27 +149,49 @@ function LegacyPackageDialog({
     if (locked || mode !== "import") throw new Error("当前操作尚未结束");
     setReviewing(true);
     try {
-      await refreshImportSelection(_next, async () => {
-        const nextRows: any[] = queue.current
-          ? (await api.command(IPC.package_import_queue_preview, { args: { queueId: queue.current } })).files
-          : [];
-        const images = rows.filter((row) => row.path);
-        if (images.length) {
-          const checked = await api.command(IPC.images_inspect, { paths: images.map((row) => row.path), target });
-          nextRows.push(...checked.map((row: any) => {
-            const previous = images.find((old) => old.path === row.path);
-            const stable = { ...row, id: previous?.id || row.id };
-            if (!previous?.target || row.status === "error") return stable;
-            const assigned = previous.target.temporary ? null : (workspace.data?.resources || []).find((resource) =>
-              resource.entityId === previous.target.heroId && resource.section === previous.target.sectionKey && resource.canonical === previous.target.canonical);
-            if (assigned === undefined) throw new Error("所选部位已变化，请重新识别文件");
-            return classifyImageRow(stable, assigned);
-          }));
-        }
-        await workspace.refetch({ throwOnError: true });
-        setRows(nextRows);
-      }, setSelected);
-    } finally { setReviewing(false); }
+      await refreshImportSelection(
+        _next,
+        async () => {
+          const nextRows: any[] = queue.current
+            ? (
+                await api.command(IPC.package_import_queue_preview, {
+                  args: { queueId: queue.current },
+                })
+              ).files
+            : [];
+          const images = rows.filter((row) => row.path);
+          if (images.length) {
+            const checked = await api.command(IPC.images_inspect, {
+              paths: images.map((row) => row.path),
+              target,
+            });
+            nextRows.push(
+              ...checked.map((row: any) => {
+                const previous = images.find((old) => old.path === row.path);
+                const stable = { ...row, id: previous?.id || row.id };
+                if (!previous?.target || row.status === "error") return stable;
+                const assigned = previous.target.temporary
+                  ? null
+                  : (workspace.data?.resources || []).find(
+                      (resource) =>
+                        resource.entityId === previous.target.heroId &&
+                        resource.section === previous.target.sectionKey &&
+                        resource.canonical === previous.target.canonical,
+                    );
+                if (assigned === undefined)
+                  throw new Error("所选部位已变化，请重新识别文件");
+                return classifyImageRow(stable, assigned);
+              }),
+            );
+          }
+          await workspace.refetch({ throwOnError: true });
+          setRows(nextRows);
+        },
+        setSelected,
+      );
+    } finally {
+      setReviewing(false);
+    }
   }
   async function runTask(kind: string, args: Record<string, unknown>) {
     const id = await api.task(

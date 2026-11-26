@@ -61,17 +61,10 @@ export function OverviewVersions({
         <div>
           <strong>APX</strong>
           <small>
-            {status?.localPluginVersion
-              ? `v${status.localPluginVersion}`
-              : state === "未安装"
-                ? "未安装"
-                : "版本待确认"}
+            {`远端补丁 ${status?.remoteVersion ? `v${status.remoteVersion}` : "待检查"} · 清单生成 ${status?.remoteGeneratedAt || "未知"}`}
           </small>
         </div>
         <ChevronRight size={14} />
-        <span className="version-remote">
-          {`远端补丁 ${status?.remoteVersion ? `v${status.remoteVersion}` : "待检查"} · 清单生成 ${status?.remoteGeneratedAt || "未知"}`}
-        </span>
         <span
           className={`version-state ${state === "待更新" ? "update" : ""}`}
           title={status?.platformLabel}

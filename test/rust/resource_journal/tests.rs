@@ -347,20 +347,29 @@ fn actual_storage_commit_child() {
         return;
     };
     let f = Fixture::from_root(PathBuf::from(root));
-    crate::resource_transaction::apply_batch(&f.game, &f.items(), || {
-        save_library(&Library {
-            version: 777,
-            ..Library::default()
-        })
-    })
-    .unwrap();
+    let mut updated = supported_storage_library();
+    updated.settings.asset_root = "storage-commit-after".into();
+    crate::resource_transaction::apply_batch(&f.game, &f.items(), || save_library(&updated))
+        .unwrap();
     panic!("真实库硬退出检查点没有触发");
+}
+
+/// 真实存储写入使用当前支持的库格式；纯 journal 用例仍保留原有字节夹具。
+fn supported_storage_library() -> Library {
+    let mut library = Library {
+        version: crate::library::CURRENT_SCHEMA,
+        ..Library::default()
+    };
+    library.settings.asset_root = "storage-commit-before".into();
+    library
 }
 
 #[test]
 fn actual_storage_writer_receipt_survives_pre_and_post_commit_hard_exit() {
     for phase in ["library-prepared", "before-commit-marker", "after-commit"] {
         let f = Fixture::create();
+        let before = serde_json::to_vec(&supported_storage_library()).unwrap();
+        fs::write(f.data.join("library.json"), &before).unwrap();
         let temp = f.root.join("temp");
         fs::create_dir_all(&temp).unwrap();
         let mut command = std::process::Command::new(std::env::current_exe().unwrap());
@@ -388,11 +397,21 @@ fn actual_storage_writer_receipt_survives_pre_and_post_commit_hard_exit() {
         );
         recover(&f.data).unwrap();
         if phase == "library-prepared" {
-            f.assert_before();
+            assert_eq!(fs::read(f.data.join("library.json")).unwrap(), before);
+            assert_eq!(fs::read(f.game.join("cursor_up.png")).unwrap(), b"old up");
+            assert_eq!(
+                fs::read(f.game.join("cursor_up.webp.disabled")).unwrap(),
+                b"old alternate"
+            );
+            assert_eq!(
+                fs::read(f.game.join("cursor_down.png.disabled")).unwrap(),
+                b"old down"
+            );
         } else {
             let library: Library =
                 serde_json::from_slice(&fs::read(f.data.join("library.json")).unwrap()).unwrap();
-            assert_eq!(library.version, 777);
+            assert_eq!(library.version, crate::library::CURRENT_SCHEMA);
+            assert_eq!(library.settings.asset_root, "storage-commit-after");
             assert_eq!(
                 fs::read(f.game.join("cursor_up.png")).unwrap(),
                 b"new payload"

@@ -80,7 +80,9 @@ pub(crate) fn candidate_info_set(
     }
     crate::publication::validate_provenance(&info.provenance)?;
     if let Some(publication) = &info.provenance.publication {
-        for image in &publication.images { crate::publication::read_image(image)?; }
+        for image in &publication.images {
+            crate::publication::read_image(image)?;
+        }
     }
     let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
     let mut lib = load_library();
@@ -90,7 +92,9 @@ pub(crate) fn candidate_info_set(
         args.hash.as_deref().ok_or("请选择候选")?,
     )?;
     let result = info_merge::merge_info(&base, &file.info, &info);
-    if !result.saved { return Ok(result); }
+    if !result.saved {
+        return Ok(result);
+    }
     crate::publication::validate_provenance(&result.info.provenance)?;
     file.info = result.info.clone();
     save_library(&lib)?;

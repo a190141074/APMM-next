@@ -139,7 +139,13 @@ pub(crate) fn author_save(draft: AuthorDraft) -> Result<AuthorDraft, String> {
             .unwrap()
             .canonical
             .clone();
-        file.part_id = draft.files.iter().find(|f| f.id == file.id).unwrap().part_id.clone();
+        file.part_id = draft
+            .files
+            .iter()
+            .find(|f| f.id == file.id)
+            .unwrap()
+            .part_id
+            .clone();
     }
     let mut images = Vec::new();
     for image in draft.images {

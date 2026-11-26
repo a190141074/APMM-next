@@ -45,7 +45,10 @@ pub(super) fn summary(intent: &Intent, state: &Progress) -> TrashRecord {
         shared_references: intent.references.len(),
         error: state.error.clone(),
         can_restore: matches!(state.status.as_str(), "ready" | "cleanup-pending"),
-        can_retry_cleanup: state.status == "cleanup-pending" && unix_now() <= intent.retry_until,
+        can_retry_cleanup: matches!(
+            state.status.as_str(),
+            "cleanup-pending" | "restored-pending-cleanup"
+        ) && unix_now() <= intent.retry_until,
     }
 }
 pub(super) fn resource<'a>(lib: &'a Library, slot: &ResourceSlot) -> Option<&'a ResourceEntry> {
@@ -56,49 +59,56 @@ pub(super) fn resource<'a>(lib: &'a Library, slot: &ResourceSlot) -> Option<&'a 
         .resources
         .get(&slot.canonical)
 }
-pub(super) fn same_candidate(lib: &Library, intent: &Intent) -> bool {
+pub(super) fn restored_candidate(lib: &Library, intent: &Intent, target: &Evidence) -> bool {
+    let mut expected = intent.candidate.clone();
+    expected.fs_identity = target.identity.clone();
     resource(lib, &intent.slot).is_some_and(|r| {
-        r.files.iter().any(|f| {
-            f.hash == intent.candidate.hash
-                && serde_json::to_value(&f.info).ok()
-                    == serde_json::to_value(&intent.candidate.info).ok()
-                && f.source_name == intent.candidate.source_name
-                && vault_path(&intent.vault, f) == intent.vault.join(&intent.relative)
+        r.files.iter().any(|file| {
+            serde_json::to_value(file).ok() == serde_json::to_value(&expected).ok()
+                && target.hash == intent.source.hash
+                && vault_path(&intent.vault, file) == intent.vault.join(&intent.relative)
         })
     })
 }
 
 /// 兼容既有删除入口，调用方的确认继续覆盖此操作；只把最后引用的源文件隔离。
-pub(crate) fn remove(args: ActiveArgs, state: tauri::State<AppState>) -> Result<(), String> {
-    let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
-    let mut lib = load_library();
-    let hash = args.hash.as_deref().ok_or("请选择候选")?;
-    let slot = ResourceSlot {
-        category: category_of(&args.section_key),
-        hero_id: args.hero_id,
-        section_key: args.section_key,
-        canonical: args.canonical,
-    };
-    let game = lib.settings.modimg_path.clone();
-    remove_at(
-        &data_dir(),
-        &vault_dir(),
-        &mut lib,
-        &slot,
-        hash,
-        |updated, was_active| {
-            if was_active && !game.trim().is_empty() {
-                crate::resource_transaction::apply_batch(
-                    Path::new(&game),
-                    &[(slot.canonical.clone(), None)],
-                    || save_library(updated),
-                )
-            } else {
-                save_library(updated)
-            }
-        },
-    )
-    .map(|_| ())
+pub(crate) async fn remove(
+    args: ActiveArgs,
+    mutation: std::sync::Arc<std::sync::Mutex<()>>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+        let mut lib = load_library();
+        let hash = args.hash.as_deref().ok_or("请选择候选")?;
+        let slot = ResourceSlot {
+            category: category_of(&args.section_key),
+            hero_id: args.hero_id,
+            section_key: args.section_key,
+            canonical: args.canonical,
+        };
+        let game = lib.settings.modimg_path.clone();
+        remove_at(
+            &data_dir(),
+            &vault_dir(),
+            &mut lib,
+            &slot,
+            hash,
+            |updated, was_active| {
+                if was_active && !game.trim().is_empty() {
+                    crate::resource_transaction::apply_batch(
+                        Path::new(&game),
+                        &[(slot.canonical.clone(), None)],
+                        || save_library(updated),
+                    )
+                } else {
+                    save_library(updated)
+                }
+            },
+        )
+        .map(|_| ())
+    })
+    .await
+    .map_err(|error| format!("移除候选失败：{error}"))?
 }
 /// 查询仅返回当前记录与错误，不隐式执行恢复或清理。
 #[tauri::command]
@@ -145,23 +155,33 @@ pub(crate) fn list_at(data: &Path, vault: &Path) -> Result<Vec<TrashRecord>, Str
 }
 /// 只有维护界面明确确认后才恢复候选；既有游戏应用状态不在此入口改变。
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn candidate_trash_restore(
+pub(crate) async fn candidate_trash_restore(
     id: String,
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
-    let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
-    let mut lib = load_library();
-    restore_at(&data_dir(), &vault_dir(), &mut lib, &id, save_library)
+    let mutation = state.mutation.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+        let mut lib = load_library();
+        restore_at(&data_dir(), &vault_dir(), &mut lib, &id, save_library)
+    })
+    .await
+    .map_err(|error| format!("恢复候选失败：{error}"))?
 }
 /// 收尾只删除凭据记录的隔离副本，不接受任意路径，也不终止占用文件的进程。
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn candidate_trash_retry_cleanup(
+pub(crate) async fn candidate_trash_retry_cleanup(
     id: String,
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
-    let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
-    let lib = load_library();
-    retry_cleanup_at(&data_dir(), &vault_dir(), &lib, &id)
+    let mutation = state.mutation.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+        let lib = load_library();
+        retry_cleanup_at(&data_dir(), &vault_dir(), &lib, &id)
+    })
+    .await
+    .map_err(|error| format!("重试回收收尾失败：{error}"))?
 }
 #[cfg(test)]
 #[path = "../../../test/rust/candidate_trash/tests.rs"]

@@ -39,11 +39,42 @@ pub(super) fn rollback_source(intent: &Intent) -> Result<(), String> {
     }
     move_new(&held, &source)
 }
+
+/// 仅撤销本次带有持久身份凭据的恢复文件，目标或暂存被替换时保留现场。
+pub(super) fn rollback_restore(intent: &Intent, state: &Progress) -> Result<(), String> {
+    let stage = restore_stage(intent);
+    let destination = intent.vault.join(&intent.relative);
+    let Some(created) = &state.restore_created else {
+        if evidence(&stage)?.is_some()
+            || (!state.restore_existing && evidence(&destination)?.is_some())
+        {
+            return Err("恢复文件缺少身份凭据，已保留现场供核对".into());
+        }
+        return Ok(());
+    };
+    let mut owned = Vec::new();
+    for path in [&stage, &destination] {
+        if let Some(actual) = evidence(path)? {
+            if &actual != created {
+                return Err(format!("恢复文件身份已变化，保留现场：{}", path.display()));
+            }
+            owned.push(path);
+        }
+    }
+    for path in owned {
+        require(path, created)?;
+        fs::remove_file(path).map_err(|error| format!("{}：{error}", path.display()))?;
+    }
+    Ok(())
+}
 pub(super) fn cleanup(intent: &Intent, lib: &Library) -> Result<(), String> {
     if !has_quarantine(intent)? {
         return Ok(());
     }
-    if identity(&intent.data)? != intent.data_identity || identity(&intent.vault)? != intent.vault_identity || identity(&directory(&intent.data, &intent.id)?)? != intent.directory_identity {
+    if identity(&intent.data)? != intent.data_identity
+        || identity(&intent.vault)? != intent.vault_identity
+        || identity(&directory(&intent.data, &intent.id)?)? != intent.directory_identity
+    {
         return Err("回收根或记录身份已变化，隔离副本继续保留".into());
     }
     // 删除隔离副本前必须再次确认独立恢复载荷仍然完整。
@@ -102,22 +133,24 @@ pub(crate) fn recover_at(data: &Path, vault: &Path, lib: &Library) -> Result<(),
             }
             "restoring" => {
                 let current = token(lib)?;
-                if state.restore_after.as_deref() == Some(current.as_str())
-                    || same_candidate(lib, &intent)
-                {
-                    state.status = if has_quarantine(&intent)? { "restored-pending-cleanup" } else { "restored" }.into();
+                if state.restore_after.as_deref() == Some(current.as_str()) {
+                    let target = state
+                        .restore_target
+                        .as_ref()
+                        .ok_or("恢复提交凭据缺失，材料已保留")?;
+                    require(&intent.vault.join(&intent.relative), target)?;
+                    if !restored_candidate(lib, &intent, target) {
+                        return Err("恢复库记录与目标文件身份不符，材料已保留".into());
+                    }
+                    state.status = if has_quarantine(&intent)? {
+                        "restored-pending-cleanup"
+                    } else {
+                        "restored"
+                    }
+                    .into();
                     state.error = None;
                 } else if state.restore_before.as_deref() == Some(current.as_str()) {
-                    let destination = intent.vault.join(&intent.relative);
-                    if let Some(created) = &state.restore_created {
-                        require(&destination, created)?;
-                        fs::remove_file(&destination).map_err(|e| e.to_string())?;
-                    } else if !state.restore_existing && evidence(&destination)?.is_some() {
-                        return Err(format!(
-                            "恢复中断，目标缺少已创建身份凭据，请核对：{}",
-                            destination.display()
-                        ));
-                    }
+                    rollback_restore(&intent, &state)?;
                     state.status = if has_quarantine(&intent)? {
                         "cleanup-pending"
                     } else {
@@ -131,7 +164,12 @@ pub(crate) fn recover_at(data: &Path, vault: &Path, lib: &Library) -> Result<(),
                 save(data, &id, &state)?;
             }
             "ready" | "restored" if has_quarantine(&intent)? => {
-                state.status = if state.status == "restored" { "restored-pending-cleanup" } else { "cleanup-pending" }.into();
+                state.status = if state.status == "restored" {
+                    "restored-pending-cleanup"
+                } else {
+                    "cleanup-pending"
+                }
+                .into();
                 state.error = Some("隔离副本尚未收尾，恢复载荷继续保留。".into());
                 save(data, &id, &state)?;
             }
@@ -143,6 +181,7 @@ pub(crate) fn recover_at(data: &Path, vault: &Path, lib: &Library) -> Result<(),
 }
 
 /// 显式重试受 24 小时凭据及根、父目录、文件身份共同约束，过期材料仍可供恢复。
+/// 已完成且没有隔离副本的记录直接返回，不重复修改文件。
 pub(crate) fn retry_cleanup_at(
     data: &Path,
     vault: &Path,
@@ -150,10 +189,13 @@ pub(crate) fn retry_cleanup_at(
     id: &str,
 ) -> Result<(), String> {
     let (intent, mut state) = load(data, vault, id)?;
-    if state.status == "ready" && !has_quarantine(&intent)? {
+    if matches!(state.status.as_str(), "ready" | "restored") && !has_quarantine(&intent)? {
         return Ok(());
     }
-    if !matches!(state.status.as_str(), "cleanup-pending" | "restored-pending-cleanup") {
+    if !matches!(
+        state.status.as_str(),
+        "cleanup-pending" | "restored-pending-cleanup"
+    ) {
         return Err("此记录没有可重试的收尾操作".into());
     }
     if unix_now() > intent.retry_until {
@@ -165,7 +207,12 @@ pub(crate) fn retry_cleanup_at(
         save(data, id, &state)?;
         return Err(e);
     }
-    state.status = if state.status == "restored-pending-cleanup" { "restored" } else { "ready" }.into();
+    state.status = if state.status == "restored-pending-cleanup" {
+        "restored"
+    } else {
+        "ready"
+    }
+    .into();
     state.error = None;
     save(data, id, &state)
 }

@@ -56,9 +56,7 @@ impl Drop for QueuedRequest {
 }
 
 fn join_queue(key: ThumbnailKey) -> Result<(ThumbnailReceiver, Option<QueuedRequest>), String> {
-    let mut queued = queued_requests()
-        .lock()
-        .map_err(|_| "缩略图请求锁不可用")?;
+    let mut queued = queued_requests().lock().map_err(|_| "缩略图请求锁不可用")?;
     if let Some(batch) = queued.get(&key) {
         let mut waiters = batch.waiters.lock().map_err(|_| "缩略图等待者锁不可用")?;
         // 零等待者批次已撤回；后到请求建立新身份，不能复活旧任务。
@@ -180,9 +178,7 @@ fn generate_with_start(
     cache: &Path,
     on_start: impl FnOnce(),
 ) -> Result<Vec<u8>, String> {
-    let _guard = generation_lane()
-        .lock()
-        .map_err(|_| "缩略图生成锁不可用")?;
+    let _guard = generation_lane().lock().map_err(|_| "缩略图生成锁不可用")?;
     // 只合并读源前已到达的请求。此后立即撤下批次，后到请求必须重新完整校验。
     on_start();
     #[cfg(test)]

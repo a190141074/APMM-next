@@ -62,6 +62,7 @@ import { useResourceDrop } from "../hooks/useResourceDrop";
 import { DropImportDialog } from "../modules/DropImportDialog";
 import { PreviewDownloadPrompt } from "../modules/PreviewDownloadPrompt";
 import { DebugPage } from "../modules/DebugPage";
+import { useAssetWorkbenchNavigation } from "../hooks/useAssetWorkbenchNavigation";
 type AppRoute = Route | ExtensionRoute;
 export function App() {
   const workspace = useWorkspace();
@@ -132,6 +133,11 @@ export function App() {
   );
   const [searchMode, setSearchMode] = useState<SearchMode>("smart");
   const [focusKey, setFocusKey] = useState<string>();
+  // 2026-11-26：资产工具与资源页复用真实资源身份进行双向定位。
+  useAssetWorkbenchNavigation({
+    surfaces: surfaces.sidebar, resources: workspace.data?.resources || [],
+    setRoute, setCosmeticBoard, setFocusKey, setSearches, setNotice,
+  });
   useEffect(() => {
     if (workspace.data?.settings.searchMode)
       setSearchMode(
@@ -391,6 +397,11 @@ export function App() {
           />
         )}
         <main className="main-content" ref={pageRef} data-route={route}>
+          {!api.native && workspace.data?.dataDir.includes("内存示例") && (
+            <p className="plugin-market-notice" role="status">
+              {workspace.data.dataDir}。示例图片可用于标注，操作不会写入本地库。
+            </p>
+          )}
           {workspace.isPending ? (
             <Loading />
           ) : workspace.error ? (

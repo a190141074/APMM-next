@@ -13,11 +13,11 @@ mod install;
 mod plan;
 mod publication;
 #[cfg(test)]
-#[path = "../../test/rust/workshop/publication_tests.rs"]
-mod publication_tests;
-#[cfg(test)]
 #[path = "../../test/rust/workshop/publication_roundtrip_tests.rs"]
 mod publication_roundtrip_tests;
+#[cfg(test)]
+#[path = "../../test/rust/workshop/publication_tests.rs"]
+mod publication_tests;
 #[cfg(test)]
 #[path = "../../test/rust/workshop/tests.rs"]
 mod tests;

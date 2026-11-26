@@ -1,0 +1,148 @@
+/* 范围清单和后台任务样式；修改于 2026-11-27。 */
+.asset-tool-task-strip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.asset-tool-selection-bar {
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.asset-tool-selected-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.asset-tool-selected-count > svg {
+  color: var(--accent);
+}
+.asset-tool-selected-count > span strong {
+  font-size: 17px;
+  color: var(--accent);
+  margin: 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+.asset-tool-selected-count > span small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.asset-tool-selected-count .text-button {
+  font-size: 10px;
+}
+.asset-tool-primary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.asset-tool-primary-actions .button {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.asset-tool-task-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  color: var(--muted);
+  font-size: 10px;
+  background: var(--surface-alt);
+  border-top: 1px solid var(--border);
+}
+.asset-tool-task-status > svg {
+  flex-shrink: 0;
+}
+.asset-tool-task-status > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asset-tool-task-status > small {
+  white-space: nowrap;
+  font-size: 9px;
+}
+.asset-tool-task-status .text-button {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.asset-tool-task-status.has-errors {
+  color: var(--warning, var(--muted));
+}
+.asset-tool-progress {
+  height: 3px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.asset-tool-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 140ms;
+}
+.asset-tool-progress.indeterminate > span {
+  animation: asset-tool-progress 1.5s ease-in-out infinite alternate;
+}
+@keyframes asset-tool-progress {
+  to {
+    transform: translateX(230%);
+  }
+}
+.asset-tool-range-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 58px;
+  overflow: auto;
+  padding: 8px 12px 0;
+}
+.asset-tool-range-chips > span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 10px;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+.asset-tool-range-chips button {
+  display: flex;
+  color: inherit;
+  padding: 1px;
+}
+.asset-tool-task-errors {
+  font-size: 10px;
+  color: var(--warning, var(--muted));
+  padding: 8px 13px;
+  border-top: 1px solid var(--border);
+  max-height: 120px;
+  overflow: auto;
+}
+.asset-tool-task-errors summary {
+  cursor: pointer;
+}
+.asset-tool-task-errors ul {
+  list-style: none;
+  margin-top: 8px;
+}
+.asset-tool-task-errors li {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.asset-tool-task-errors code {
+  width: 35%;
+  flex-shrink: 0;
+  color: var(--text);
+}

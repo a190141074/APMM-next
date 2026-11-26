@@ -1,8 +1,12 @@
+// 修改记录：2026-11-26，覆盖恢复完成但隔离副本仍待收尾的状态。
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../../../src-ui/core/services/app", () => ({ call: vi.fn() }));
-import { TrashPanel, TrashRestoreConfirmation } from "../../../src-ui/modules/TrashPanel";
+import {
+  TrashPanel,
+  TrashRestoreConfirmation,
+} from "../../../src-ui/modules/TrashPanel";
 const row = {
   id: "record-1",
   sourceName: "候选.png",
@@ -58,5 +62,18 @@ describe("候选回收维护面板", () => {
     expect(html).toContain("确认恢复候选");
     expect(html).toContain("B:/vault/file.png");
     expect(html).toContain("不会覆盖不同内容");
+  });
+  it("已恢复待收尾保留独立重试入口", () => {
+    const html = render([
+      {
+        ...row,
+        status: "restored-pending-cleanup",
+        canRestore: false,
+        canRetryCleanup: true,
+      },
+    ]);
+    expect(html).toContain("已恢复，隔离副本待收尾");
+    expect(html).toContain("重试收尾");
+    expect(html).not.toContain("restored-pending-cleanup");
   });
 });

@@ -1,6 +1,8 @@
+//! 修改日期：2026-11-27。启动先核对索引，恢复失败时保留最小只读故障壳。
 use std::fs;
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
+use tauri::Manager;
 
 use crate::{migrate_vault, mime_of, not_found, percent_decode, AppState};
 
@@ -23,7 +25,9 @@ where
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(directory) = exe.parent() {
-            if let Err(error) = crate::update_bootstrap::finish(directory, env!("CARGO_PKG_VERSION")) {
+            if let Err(error) =
+                crate::update_bootstrap::finish(directory, env!("CARGO_PKG_VERSION"))
+            {
                 crate::write_log("error", "update.bootstrap", &error, None);
                 eprintln!("{error}");
                 return;
@@ -35,22 +39,45 @@ where
         Err(error) => crate::write_log("error", "update.recovery", &error, None),
         _ => {}
     }
-    if let Err(error) = crate::migration_journal::recover(&crate::data_dir()) {
-        crate::write_log("error", "migration.recovery", &error, None);
-        eprintln!("{error}");
-        return;
+    let data = crate::data_dir();
+    let startup = crate::startup_recovery::inspect_before(&data, || {
+        crate::migration_journal::recover(&data)
+            .map_err(|error| format!("旧库迁移恢复需要核对：{error}"))?;
+        crate::resource_journal::recover(&data)
+            .map_err(|error| format!("资源事务恢复需要核对：{error}"))?;
+        // 回收凭据必须先于任何 Vault 布局迁移核对，不能先加载会迁移文件的普通库。
+        let library = match fs::read(data.join("library.json")) {
+            Ok(raw) => serde_json::from_slice::<crate::Library>(&raw)
+                .map_err(|error| format!("恢复后资源索引无法读取：{error}"))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => crate::Library::default(),
+            Err(error) => return Err(format!("恢复后资源索引无法读取：{error}")),
+        };
+        crate::candidate_trash::recover_at(&data, &data.join("vault"), &library)
+            .map_err(|error| format!("候选回收恢复需要核对：{error}"))?;
+        let _migrated = migrate_vault();
+        Ok(())
+    });
+    if !startup.ready {
+        crate::write_log(
+            "error",
+            "startup.recovery",
+            &startup.issues.join("；"),
+            None,
+        );
     }
-    if let Err(error) = crate::resource_journal::recover(&crate::data_dir()) {
-        crate::write_log("error", "resource.recovery", &error, None);
-        eprintln!("{error}");
-        return;
-    }
-    let _migrated = migrate_vault();
+    let tasks = if startup.ready {
+        crate::tasks::TaskManager::restore()
+    } else {
+        crate::tasks::TaskManager::default()
+    };
     // 启动先保留已存记录，外部重命名和删除交给有文件标识的后台同步判定。
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(crate::tasks::TaskManager::restore())
+        .manage(crate::startup_recovery::StartupRecoveryRuntime::new(
+            startup,
+        ))
+        .manage(tasks)
         .manage(crate::directory_monitor::DirectoryMonitor::default())
         .manage(AppState {
             scan: Mutex::new(None),
@@ -64,7 +91,15 @@ where
             update_cancel: Arc::new(AtomicBool::new(false)),
             import_queue: Arc::new(Mutex::new(None)),
         })
-        .register_uri_scheme_protocol("vault", |_ctx, request| {
+        .register_uri_scheme_protocol("vault", |ctx, request| {
+            if !ctx
+                .app_handle()
+                .state::<crate::startup_recovery::StartupRecoveryRuntime>()
+                .status()
+                .ready
+            {
+                return not_found();
+            }
             let uri = request.uri().to_string();
             let after = uri.split("://").nth(1).unwrap_or("");
             let encoded = match after.find(".localhost/") {
@@ -90,10 +125,27 @@ where
                 Err(_) => not_found(),
             }
         })
-        .register_uri_scheme_protocol("apmm-preview", |_ctx, request| {
+        .register_uri_scheme_protocol("apmm-preview", |ctx, request| {
+            if !ctx
+                .app_handle()
+                .state::<crate::startup_recovery::StartupRecoveryRuntime>()
+                .status()
+                .ready
+            {
+                return not_found();
+            }
             crate::ui_preview_plugin::serve(&request)
         })
-        .register_asynchronous_uri_scheme_protocol("thumb", |_ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("thumb", |ctx, request, responder| {
+            if !ctx
+                .app_handle()
+                .state::<crate::startup_recovery::StartupRecoveryRuntime>()
+                .status()
+                .ready
+            {
+                responder.respond(not_found());
+                return;
+            }
             let uri = request.uri().to_string();
             let after = uri.split("://").nth(1).unwrap_or("");
             let encoded = after
@@ -121,15 +173,34 @@ where
             });
         })
         .invoke_handler(move |invoke| {
+            let startup_allowed = invoke
+                .message
+                .webview_ref()
+                .state::<crate::startup_recovery::StartupRecoveryRuntime>()
+                .allowed(invoke.message.command());
+            if !startup_allowed {
+                invoke
+                    .resolver
+                    .reject("启动数据需要核对，普通操作已暂停；请使用启动恢复页面");
+                return true;
+            }
             if !crate::update_gate::allowed(invoke.message.command()) {
-                invoke.resolver.reject("正在准备安装更新，新的写入操作暂时关闭");
+                invoke
+                    .resolver
+                    .reject("正在准备安装更新，新的写入操作暂时关闭");
                 return true;
             }
             handler(invoke)
         })
         .setup(|app| {
-            crate::tasks::bridge(app.handle());
-            crate::directory_monitor::start(app.handle());
+            if app
+                .state::<crate::startup_recovery::StartupRecoveryRuntime>()
+                .status()
+                .ready
+            {
+                crate::tasks::bridge(app.handle());
+                crate::directory_monitor::start(app.handle());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

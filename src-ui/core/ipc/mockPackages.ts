@@ -11,7 +11,10 @@ type PreviewRow = {
   status: string;
   path?: string;
 };
-const queues = new Map<string, PreviewRow[]>();
+const queues = new Map<
+  string,
+  { owner: WorkspaceSnapshot; rows: PreviewRow[] }
+>();
 export function previewCandidates(workspace: WorkspaceSnapshot) {
   return workspace.resources.flatMap((resource) =>
     resource.files
@@ -20,7 +23,9 @@ export function previewCandidates(workspace: WorkspaceSnapshot) {
         ...slotOfResource(resource),
         sourceName: file.sourceName,
         hash: file.hash,
-        provenance: file.info?.provenance ? structuredClone(file.info.provenance) : undefined,
+        provenance: file.info?.provenance
+          ? structuredClone(file.info.provenance)
+          : undefined,
         previewUrl: file.path,
         entityName: resource.entityName,
         sectionName: resource.sectionLabel,
@@ -34,9 +39,9 @@ export function mockPackages(
 ) {
   const input = args.args || args;
   const current = () => {
-    const rows = queues.get(input.queueId);
-    if (!rows) throw Error("队列不存在");
-    return rows;
+    const queue = queues.get(input.queueId);
+    if (!queue || queue.owner !== workspace) throw Error("队列不存在");
+    return queue.rows;
   };
   let value: unknown;
   if (command === IPC.credential_default_password_get) value = "";
@@ -44,7 +49,7 @@ export function mockPackages(
     value = previewCandidates(workspace);
   else if (command === IPC.package_import_queue_begin) {
     const queueId = crypto.randomUUID();
-    queues.set(queueId, []);
+    queues.set(queueId, { owner: workspace, rows: [] });
     value = { queueId };
   } else if (command === IPC.package_import_queue_add) {
     if (!input.path?.startsWith("preview://samples/"))
@@ -67,9 +72,11 @@ export function mockPackages(
     const row = current().find((row) => row.id === input.itemId);
     if (!row) throw Error("候选不存在");
     value = row.previewUrl;
-  } else if (command === IPC.package_import_queue_cancel)
+  } else if (command === IPC.package_import_queue_cancel) {
+    const queue = queues.get(input.queueId);
+    if (queue && queue.owner !== workspace) throw Error("队列不存在");
     queues.delete(input.queueId);
-  else if (command === IPC.images_inspect)
+  } else if (command === IPC.images_inspect)
     value = input.paths.map((path: string) => {
       const meta = previewCandidates(workspace).find(
         (file) => file.previewUrl === path,
@@ -86,8 +93,9 @@ export function mockPackageCommit(
   args: Record<string, any>,
   workspace: WorkspaceSnapshot,
 ) {
-  const rows = queues.get(args.queueId);
-  if (!rows) throw Error("队列不存在");
+  const queue = queues.get(args.queueId);
+  if (!queue || queue.owner !== workspace) throw Error("队列不存在");
+  const rows = queue.rows;
   const selected = rows.filter((row) =>
     args.items.some((item: any) => item.id === row.id),
   );

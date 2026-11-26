@@ -1,0 +1,193 @@
+/* 原图画布及来源信息样式；修改于 2026-11-27。 */
+.asset-tool-preview {
+  border-left: 1px solid var(--border);
+}
+.asset-tool-original-badge {
+  font-size: 9px;
+  color: var(--accent);
+  background: var(--accent-light);
+  border-radius: 4px;
+  padding: 3px 5px;
+  white-space: nowrap;
+}
+.asset-tool-preview-toolbar {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+}
+.asset-tool-preview-toolbar .text-button {
+  font-size: 10px;
+  padding: 3px 5px;
+}
+.asset-tool-preview-toolbar .text-button.active {
+  background: var(--accent-light);
+  border-radius: 4px;
+}
+.asset-tool-preview-toolbar .icon-button {
+  padding: 4px;
+}
+.asset-tool-preview-toolbar small {
+  color: var(--muted);
+  width: 32px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.asset-tool-preview-stage {
+  flex: 1;
+  min-height: 110px;
+  overflow: auto;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+.asset-tool-preview-stage:active {
+  cursor: grabbing;
+}
+.asset-tool-preview-stage.background-checker,
+.asset-tool-preview-background .background-checker {
+  background-color: var(--surface);
+  background-image: conic-gradient(
+    var(--surface-alt) 25%,
+    transparent 0 50%,
+    var(--surface-alt) 0 75%,
+    transparent 0
+  );
+  background-size: 20px 20px;
+}
+.asset-tool-preview-stage.background-light,
+.asset-tool-preview-background .background-light {
+  background: #f4f4f5;
+}
+.asset-tool-preview-stage.background-dark,
+.asset-tool-preview-background .background-dark {
+  background: #252833;
+}
+.asset-tool-preview-canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 100%;
+  min-height: 100%;
+}
+.asset-tool-preview-canvas img {
+  max-width: none;
+  max-height: none;
+  flex-shrink: 0;
+  user-select: none;
+  object-fit: contain;
+}
+.asset-tool-preview-empty {
+  height: 100%;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--muted);
+  padding: 15px;
+  cursor: default;
+}
+.asset-tool-preview-empty > svg {
+  opacity: 0.5;
+}
+.asset-tool-preview-empty > strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.asset-tool-preview-empty p {
+  font-size: 10px;
+  line-height: 1.7;
+}
+.asset-tool-preview-empty .button {
+  font-size: 11px;
+  padding: 7px 10px;
+}
+.asset-tool-preview-background {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--muted);
+}
+.asset-tool-preview-background > div {
+  display: flex;
+  gap: 6px;
+}
+.asset-tool-preview-background button {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.asset-tool-preview-background [aria-pressed="true"] {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+.asset-tool-preview-details {
+  flex: 0 1 43%;
+  min-height: 100px;
+  overflow: auto;
+  padding: 13px;
+}
+.asset-tool-preview-details > h3 {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.asset-tool-full-name {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.asset-tool-preview-details dl {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 9px 10px;
+  margin-top: 15px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.asset-tool-preview-details dt {
+  color: var(--muted);
+}
+.asset-tool-preview-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.asset-tool-preview-details > .muted {
+  font-size: 11px;
+  line-height: 1.8;
+}
+.asset-tool-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 15px;
+}
+.asset-tool-preview-actions .button,
+.asset-tool-preview-actions .text-button {
+  font-size: 10px;
+  padding: 7px 8px;
+}
+.asset-tool-diagnostic {
+  font-size: 10px;
+  line-height: 1.7;
+  padding: 8px;
+  border-radius: 6px;
+  margin-top: 12px;
+  color: var(--warning, var(--muted));
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+}

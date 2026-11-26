@@ -203,7 +203,10 @@ fn compact_scopes(paths: &[PathBuf]) -> Vec<PathBuf> {
     paths.sort();
     let mut compact: Vec<PathBuf> = Vec::with_capacity(paths.len());
     for path in paths {
-        if !compact.last().is_some_and(|parent| path.starts_with(parent)) {
+        if !compact
+            .last()
+            .is_some_and(|parent| path.starts_with(parent))
+        {
             compact.push(path);
         }
     }

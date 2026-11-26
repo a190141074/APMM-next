@@ -21,11 +21,11 @@ mod cover_tests;
 mod tests;
 
 #[cfg(test)]
-#[path = "../../test/rust/author/publication_tests.rs"]
-mod publication_tests;
-#[cfg(test)]
 #[path = "../../test/rust/author/publication_roundtrip_tests.rs"]
 mod publication_roundtrip_tests;
+#[cfg(test)]
+#[path = "../../test/rust/author/publication_tests.rs"]
+mod publication_tests;
 
 pub(super) fn checked_id(id: &str) -> Result<(), String> {
     uuid::Uuid::parse_str(id)

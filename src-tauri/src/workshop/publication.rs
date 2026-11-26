@@ -4,16 +4,28 @@ use crate::publication::{PublicationImage, PublicationInfo};
 
 pub(super) fn info(work: &Work) -> PublicationInfo {
     PublicationInfo {
-        title: work.title.clone(), description: work.description.clone(), readme: work.readme.clone(),
-        parts: work.parts.clone(), images: work.images.iter().map(|image| PublicationImage {
-            name: image.source().to_string(), sha256: image.sha256.clone(), bytes: image.bytes,
-        }).collect(),
+        title: work.title.clone(),
+        description: work.description.clone(),
+        readme: work.readme.clone(),
+        parts: work.parts.clone(),
+        images: work
+            .images
+            .iter()
+            .map(|image| PublicationImage {
+                name: image.source().to_string(),
+                sha256: image.sha256.clone(),
+                bytes: image.bytes,
+            })
+            .collect(),
     }
 }
 
 pub(super) fn image_names(work: &Work) -> Vec<&str> {
-    (!work.cover.is_empty()).then_some(work.cover.as_str()).into_iter()
-        .chain(work.previews.iter().map(String::as_str)).collect()
+    (!work.cover.is_empty())
+        .then_some(work.cover.as_str())
+        .into_iter()
+        .chain(work.previews.iter().map(String::as_str))
+        .collect()
 }
 
 pub(super) fn validate(work: &Work) -> Result<(), String> {
@@ -29,14 +41,25 @@ pub(super) fn validate(work: &Work) -> Result<(), String> {
     }
     // 空清单兼容旧签名目录，读取时仍只允许封面与附图的受控路径。
     if !work.images.is_empty() {
-        if work.images.iter().map(|image| image.name.as_str()).collect::<Vec<_>>() != expected {
+        if work
+            .images
+            .iter()
+            .map(|image| image.name.as_str())
+            .collect::<Vec<_>>()
+            != expected
+        {
             return Err("作品图片清单与封面、附图不一致".into());
         }
         let mut image_metadata: std::collections::HashMap<String, (&str, u64)> =
             std::collections::HashMap::new();
         for image in &work.images {
-            if !image.canonical.is_empty() || !image.part_id.is_empty()
-                || work.files.iter().any(|file| file.name.eq_ignore_ascii_case(&image.name)) {
+            if !image.canonical.is_empty()
+                || !image.part_id.is_empty()
+                || work
+                    .files
+                    .iter()
+                    .any(|file| file.name.eq_ignore_ascii_case(&image.name))
+            {
                 return Err("作品图片附件不能兼作载荷或归属子包".into());
             }
             let key = image.name.to_lowercase();
@@ -58,8 +81,14 @@ pub(super) fn validate_image_bytes(work: &Work, name: &str, bytes: &[u8]) -> Res
     }
     validate_png(bytes)?;
     if !work.images.is_empty() {
-        let image = work.images.iter().find(|image| image.name == name).ok_or("图片未声明")?;
-        if image.bytes != bytes.len() as u64 || !image.sha256.eq_ignore_ascii_case(&sha256_bytes(bytes)) {
+        let image = work
+            .images
+            .iter()
+            .find(|image| image.name == name)
+            .ok_or("图片未声明")?;
+        if image.bytes != bytes.len() as u64
+            || !image.sha256.eq_ignore_ascii_case(&sha256_bytes(bytes))
+        {
             return Err("作品图片摘要或长度不符".into());
         }
     }
@@ -77,7 +106,9 @@ pub(super) fn read_image(base: &str, work: &Work, name: &str) -> Result<Vec<u8>,
     let path = cache.join(format!("{key}.png"));
     if fs::metadata(&path).is_ok_and(|meta| meta.len() <= 2 * 1024 * 1024) {
         if let Ok(bytes) = fs::read(&path) {
-            if validate_image_bytes(work, name, &bytes).is_ok() { return Ok(bytes); }
+            if validate_image_bytes(work, name, &bytes).is_ok() {
+                return Ok(bytes);
+            }
         }
     }
     let bytes = catalog::read_http(&format!("{base}/{name}"), 2 * 1024 * 1024)?;
@@ -86,7 +117,9 @@ pub(super) fn read_image(base: &str, work: &Work, name: &str) -> Result<Vec<u8>,
     fs::write(&pending, &bytes).map_err(|e| e.to_string())?;
     if let Err(error) = fs::rename(&pending, &path) {
         let _ = fs::remove_file(&pending);
-        if !path.exists() { return Err(error.to_string()); }
+        if !path.exists() {
+            return Err(error.to_string());
+        }
     }
     Ok(bytes)
 }
@@ -98,19 +131,32 @@ pub(super) fn prepare(base: &str, work: &Work) -> Result<PublicationInfo, String
     for (index, name) in image_names(work).into_iter().enumerate() {
         let bytes = read_image(base, work, name)?;
         let source_name = work.images.get(index).map(WorkFile::source).unwrap_or(name);
-        publication.images.push(crate::publication::put_image(&bytes, source_name)?);
+        publication
+            .images
+            .push(crate::publication::put_image(&bytes, source_name)?);
     }
     crate::publication::validate_info(&publication)?;
     Ok(publication)
 }
 
-pub(super) fn candidate(work: &Work, file: &WorkFile, publication: &PublicationInfo)
-    -> Result<crate::management_types::CandidateInfo, String> {
+pub(super) fn candidate(
+    work: &Work,
+    file: &WorkFile,
+    publication: &PublicationInfo,
+) -> Result<crate::management_types::CandidateInfo, String> {
     let provenance = crate::management_types::Provenance {
-        author: work.author.clone(), artist: work.artist.clone(), author_urls: work.author_urls.clone(),
-        artist_urls: work.artist_urls.clone(), source_url: work.source_url.clone(), version: work.version.clone(),
-        publication: Some(publication.clone()), part_id: file.part_id.clone(),
+        author: work.author.clone(),
+        artist: work.artist.clone(),
+        author_urls: work.author_urls.clone(),
+        artist_urls: work.artist_urls.clone(),
+        source_url: work.source_url.clone(),
+        version: work.version.clone(),
+        publication: Some(publication.clone()),
+        part_id: file.part_id.clone(),
     };
     crate::publication::validate_provenance(&provenance)?;
-    Ok(crate::management_types::CandidateInfo { provenance, note: String::new() })
+    Ok(crate::management_types::CandidateInfo {
+        provenance,
+        note: String::new(),
+    })
 }

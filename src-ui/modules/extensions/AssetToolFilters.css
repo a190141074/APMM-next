@@ -1,0 +1,187 @@
+/* 分类与范围面板样式；修改于 2026-11-27。 */
+.asset-tool-filter-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 8px 8px 12px;
+}
+.asset-tool-category-nav button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 7px;
+  text-align: left;
+  padding: 8px 9px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+.asset-tool-category-nav button > span {
+  flex: 1;
+}
+.asset-tool-category-nav button > small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+}
+.asset-tool-category-nav button:hover {
+  background: var(--surface-alt);
+}
+.asset-tool-category-nav button.selected {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-weight: 600;
+}
+.asset-tool-category-nav button.selected small {
+  color: inherit;
+}
+.asset-tool-group-label {
+  font-size: 10px;
+  color: var(--muted);
+  padding: 12px 9px 5px;
+  letter-spacing: 0.5px;
+}
+.asset-tool-filter-group {
+  margin: 10px 4px 0;
+  border-top: 1px solid var(--border);
+  padding-top: 11px;
+}
+.asset-tool-filter-group summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+.asset-tool-filter-group summary small {
+  float: right;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+.asset-tool-filter-group > input,
+.asset-tool-range-save > input {
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.asset-tool-checkbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 168px;
+  overflow: auto;
+}
+.asset-tool-checkbox-list label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 2px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.asset-tool-checkbox-list input,
+.asset-tool-inline-check input {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.asset-tool-checkbox-list label > span {
+  flex: 1;
+  min-width: 0;
+}
+.asset-tool-checkbox-list label small {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.asset-tool-checkbox-list .muted {
+  padding: 5px 0;
+  font-size: 10px;
+}
+.asset-tool-saved-scopes {
+  margin: 12px 4px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.asset-tool-saved-scopes h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  margin-bottom: 9px;
+}
+.asset-tool-saved-scopes h3 small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.asset-tool-saved-scopes > .muted {
+  font-size: 10px;
+  line-height: 1.7;
+}
+.asset-tool-saved-scopes article {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0;
+}
+.asset-tool-saved-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.asset-tool-saved-name strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+.asset-tool-saved-name small {
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 128px;
+}
+.asset-tool-saved-scopes .icon-button {
+  padding: 4px;
+}
+.asset-tool-range-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.asset-tool-range-save > div {
+  display: flex;
+  gap: 6px;
+}
+.asset-tool-range-save .button {
+  flex: 1;
+  justify-content: center;
+  padding: 7px 6px;
+  gap: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.asset-tool-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}

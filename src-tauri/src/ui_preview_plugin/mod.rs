@@ -10,8 +10,8 @@ mod install;
 mod manifest;
 pub(crate) use install::install;
 use install::unpack_archive;
-mod protocol;
 mod cache;
+mod protocol;
 use cache::PreviewCache;
 pub(crate) use manifest::valid_install_id;
 use manifest::*;
@@ -201,7 +201,9 @@ pub(crate) fn load_install(install_id: &str) -> Result<Arc<VerifiedPreview>, Str
     }
     let generation = {
         let cache = manifest_cache().lock().map_err(|_| "预览插件缓存不可用")?;
-        if let Some(value) = cache.get(|value| value.install_id == install_id) { return Ok(value); }
+        if let Some(value) = cache.get(|value| value.install_id == install_id) {
+            return Ok(value);
+        }
         cache.generation()
     };
     let base = versions_root()
@@ -256,7 +258,9 @@ pub(crate) fn load_install(install_id: &str) -> Result<Arc<VerifiedPreview>, Str
     });
     let mut cache = manifest_cache().lock().map_err(|_| "预览插件缓存不可用")?;
     // 签名读取期间若发生安装或卸载，旧结果不能重新填回已清除的缓存。
-    cache.insert(generation, result.clone(), |value| value.install_id == install_id)?;
+    cache.insert(generation, result.clone(), |value| {
+        value.install_id == install_id
+    })?;
     Ok(result)
 }
 

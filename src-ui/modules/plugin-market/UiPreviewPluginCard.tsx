@@ -30,7 +30,7 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const running = tasks.find(
     (task) => task.kind === "ui-preview-install" && activeTask(task),
   );
-  const disabled = busy || !!running || !appService.native;
+  const disabled = busy || !!running;
   const data = query.data;
   const updateAvailable =
     data?.installed &&

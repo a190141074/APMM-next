@@ -1,4 +1,5 @@
 // 关于页按主要引用分组；完整第三方清单和许可证只在用户打开声明窗口时展示。
+// 修改日期：2026-11-27。登记恢复、诊断与可继续导入的交互参考来源。
 import { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import licenseText from "../../LICENSE.txt?raw";
@@ -95,7 +96,9 @@ export default function AboutPage({
           <div className="credit-row">
             <div>
               <strong>旧版 Astral Party Mod Manager</strong>
-              <small>角色紧凑卡、原图定位、预览下载提醒及模组输出行为参考</small>
+              <small>
+                角色紧凑卡、原图定位、预览下载提醒及模组输出行为参考
+              </small>
             </div>
             {link(
               "发布与资源",
@@ -131,6 +134,35 @@ export default function AboutPage({
             </div>
             {link("fd", "https://github.com/sharkdp/fd")}
             {link("ripgrep", "https://github.com/BurntSushi/ripgrep")}
+          </div>
+          <div className="credit-row">
+            <div>
+              <strong>cc-switch</strong>
+              <small>
+                诊断脱敏、存储分类、持久恢复与元数据三方编辑思路参考 ·
+                MIT；实现由 APMM 编写
+              </small>
+            </div>
+            {link("主页", "https://github.com/farion1231/cc-switch")}
+          </div>
+          <div className="credit-row">
+            <div>
+              <strong>d3dxSkinManage-Plus</strong>
+              <small>生命周期故障与响应测量方法参考；未复制代码或资产</small>
+            </div>
+            {link(
+              "主页",
+              "https://github.com/CHN-HelloWorld/d3dxSkinManage-Plus",
+            )}
+          </div>
+          <div className="credit-row">
+            <div>
+              <strong>EMMM2</strong>
+              <small>
+                逐项导入审查、确认版本与可恢复移除思路参考；未复制代码或资产
+              </small>
+            </div>
+            {link("主页", "https://github.com/reynalivan/EMMM2")}
           </div>
           <div className="credit-row">
             <div>

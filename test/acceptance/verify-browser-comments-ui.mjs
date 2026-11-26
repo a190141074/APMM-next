@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { verifyRemainingPreviewFlows } from "./browser-comments-preview-flows.mjs";
 
 const base = process.env.APMM_UI_URL || "http://127.0.0.1:1420/";
 const output = path.join(
@@ -55,11 +56,16 @@ const nav = (name) =>
 const dialog = () => page.getByRole("dialog").last();
 const call = (name, args = {}) =>
   page.evaluate(
-    async ({ name, args }) =>
-      (await import("/src-ui/core/services/app.ts")).appService.command(
-        name,
-        args,
-      ),
+    async ({ name, args }) => {
+      const serviceUrl = performance
+        .getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .find(
+          (url) => new URL(url).pathname === "/src-ui/core/services/app.ts",
+        );
+      if (!serviceUrl) throw Error("没有找到页面实际加载的服务模块");
+      return (await import(serviceUrl)).appService.command(name, args);
+    },
     { name, args },
   );
 try {
@@ -120,14 +126,16 @@ try {
     .locator(".preview-file-dialog")
     .getByRole("button", { name: "模拟保存", exact: true })
     .click();
-  await page.waitForFunction(
-    async () =>
-      (
-        await (
-          await import("/src-ui/core/services/app.ts")
-        ).appService.command("author_state")
-      ).receipts.length === 1,
-  );
+  await page.waitForFunction(async () => {
+    const serviceUrl = performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .find((url) => new URL(url).pathname === "/src-ui/core/services/app.ts");
+    return (
+      (await (await import(serviceUrl)).appService.command("author_state"))
+        .receipts.length === 1
+    );
+  });
   await dialog().getByRole("button", { name: "关闭", exact: true }).click();
   await page.getByRole("button", { name: "返回草稿", exact: true }).click();
   await page.getByRole("button", { name: "删除", exact: true }).click();
@@ -160,24 +168,53 @@ try {
 
   await page.locator(".package-menu > summary").click();
   await page.getByText("导入加密包", { exact: true }).click();
-  await dialog()
-    .getByRole("button", { name: "选择加密 Mod 包", exact: false })
-    .click();
+  await dialog().getByRole("button", { name: "选择文件", exact: true }).click();
   const picker = page.locator(".preview-file-dialog");
   await picker.getByLabel(/示例资源包/).check();
   await picker.getByRole("button", { name: "选择示例", exact: true }).click();
-  await dialog().getByRole("button", { name: "下一步", exact: false }).click();
+  await dialog()
+    .getByRole("button", { name: "分析并保存", exact: true })
+    .click();
   assert.equal(await dialog().locator(".selection-tree-file").count(), 2);
   await dialog().screenshot({
     path: path.join(output, "package-import-tree.png"),
   });
+  for (const checkbox of await dialog()
+    .locator(".selection-tree-file input[type=checkbox]")
+    .all())
+    await checkbox.check();
+  await dialog().getByRole("button", { name: "保存审查", exact: true }).click();
+  const savedSessions = await call("import_sessions_list");
+  assert.equal(savedSessions.sessions.length, 1);
   await dialog()
-    .getByRole("button", { name: "全选 / 清空", exact: true })
+    .getByRole("button", { name: "保留并关闭", exact: true })
     .click();
-  await dialog().getByRole("button", { name: "确认导入", exact: true }).click();
-  await page.getByText("成功 2", { exact: false }).waitFor();
+  await nav("设置").click();
+  await page.getByRole("tab", { name: "安全与维护", exact: true }).click();
+  await page.getByRole("button", { name: "继续审查", exact: true }).click();
+  await dialog().locator(".selection-tree-file").first().waitFor();
+  assert.equal(
+    await dialog().locator(".selection-tree-file input:checked").count(),
+    2,
+  );
+  await dialog()
+    .getByRole("button", { name: "确认当前版本并导入", exact: true })
+    .click();
+  await page.getByText(/成功 0.*跳过 2.*失败 0/).waitFor();
   await page.getByRole("button", { name: "返回工作区", exact: true }).click();
-  checks.push("示例包导入选择、层级预览、任务结果与队列释放");
+  assert.equal((await call("import_sessions_list")).sessions.length, 0);
+  checks.push(
+    "同一新版导入审查界面：示例包、树和图片、保存关闭、设置中恢复，后台正确跳过已有两项",
+  );
+
+  await verifyRemainingPreviewFlows({
+    page,
+    nav,
+    dialog,
+    call,
+    checks,
+    output,
+  });
 
   await nav("插件市场").click();
   assert.equal(await page.locator(".plugin-market-group").count(), 2);

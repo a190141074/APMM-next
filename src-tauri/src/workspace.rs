@@ -132,8 +132,8 @@ pub(crate) async fn resources_apply(
             crate::workspace_cache::applied(&app, before, lib, items)
         })
     })
-        .await
-        .map_err(|e| format!("应用资源失败：{e}"))?
+    .await
+    .map_err(|e| format!("应用资源失败：{e}"))?
 }
 
 pub(super) fn apply_items(items: Vec<ResourceAction>, mutation: &Mutex<()>) -> Result<(), String> {

@@ -1,4 +1,5 @@
 // 原版、候选、比较和管理按钮共用同一布局，列表模式仅控制标题、选择和候选数量。
+// 修改日期：2026-11-26。单张补图保持精确范围，并支持进入资产工作台。
 import {
   Plus,
   Check,
@@ -12,6 +13,7 @@ import type { useResourceActions } from "../hooks/useResourceActions";
 import { AssetImage, Badge } from "../shared/Ui";
 import { IPC } from "../core/ipc/commands";
 import { resourceGroupKey } from "../core/domain/resources";
+import { openAssetWorkbench } from "../core/domain/assetWorkbenchNavigation";
 export function ResourceCandidateRow({
   row: r,
   actions,
@@ -72,20 +74,25 @@ export function ResourceCandidateRow({
             <>{r.files.length} 个候选 {r.disabled ? "· 已禁用" : ""}</>
           )}
         </small>
-        {!r.originalUrl && (
+        {(!r.originalUrl || r.originalStatus === "cache") && (
           <button
             className="text-button"
             onClick={() =>
               void act(() =>
                 api.task("aux-run", "补齐本地原图", {
-                  command: "sync",
-                  category: "all",
+                  command: "extract",
+                  name: r.canonical,
                 }),
               )
             }
           >
-            补齐本地原图
+            {r.originalUrl ? "提取无损原图" : "补齐本地原图"}
           </button>
+        )}
+        {r.section !== "temporary" && (
+          <button className="text-button" onClick={() => openAssetWorkbench({
+            resourceKey: r.key, category: r.category, entityId: r.entityId, section: r.section,
+          })}>在资产工具中查看</button>
         )}
         {r.disabled && (
           <button

@@ -1,6 +1,7 @@
 // 浏览器文件选择仅提供当前库图片和明确的示例包，不读取或写入用户文件。
 import { demo } from "./mock";
 import { previewCandidates } from "./mockPackages";
+import { MOCK_PLUGIN_FILES, MOCK_EXTENSION_FILES } from "./mockPlugins";
 import "./preview-dialogs.css";
 
 export type PreviewFileKind =
@@ -69,6 +70,8 @@ export async function pickPreviewFiles(kind: PreviewFileKind) {
       name: "示例资源包.apmod（当前库前 6 个候选）",
       path: "preview://samples/示例资源包.apmod",
     });
+  if (kind === "plugins") choices.push(...MOCK_PLUGIN_FILES);
+  if (kind === "extension") choices.push(...MOCK_EXTENSION_FILES);
   return dialog<string[]>("选择预览文件", (container, finish) => {
     const rows = document.createElement("div");
     rows.className = "preview-file-choices";

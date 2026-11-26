@@ -8,7 +8,7 @@ vi.mock("../../../src-ui/core/services/overview", () => ({
 import { OverviewVersions } from "../../../src-ui/modules/OverviewVersions";
 
 describe("总览 APX 版本卡", () => {
-  it("显示远端补丁版本和清单生成时间并保留本地版本与更新状态", () => {
+  it("主版本位置显示远端补丁版本和清单时间，保留更新状态", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData([IPC.plugin_status, { platform: "CN_STEAM" }], {
       platformLabel: "Steam 国服",
@@ -36,7 +36,8 @@ describe("总览 APX 版本卡", () => {
       "远端补丁 v2.0.0 · 清单生成 2026-11-18T16:40:20+08:00",
     );
     expect(markup).toContain("待更新");
-    expect(markup).toContain("v1.0.0");
+    expect(markup).not.toContain("<small>v1.0.0</small>");
+    expect(markup).not.toContain("版本待确认");
     queryClient.clear();
   });
 

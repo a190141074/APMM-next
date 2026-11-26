@@ -78,7 +78,9 @@ pnpm.cmd run dev -- --host 127.0.0.1 --port 1421
 
 先确认预览数据入口存在 `library.json` 和 `vault/`。本机 `B:\APMM-next-work\dev-data` 若只有 Vault，可在启动 APMM 前设置 `APMM_PREVIEW_DATA_DIR='D:\MOD\APMM-next\APMM-next\data'`，只读已安装应用的资源库；不得为了预览改写该数据目录。新机器按真实安装或隔离夹具位置选择入口，根页面成功不能代替 `/__workspace` 成功。
 
-预设、作者草稿与包导入导出可在浏览器中模拟，模拟文件选择器提供当前库图片和明确的示例包，刷新页面后清空业务状态。定向验收使用 `node test/acceptance/verify-browser-comments-ui.mjs`；发行副本的真实任务与作者/包协议使用 `node test/acceptance/verify-browser-comments-native.mjs`，需要本轮构建报告和独立桌面启动器。浏览器版本与补丁安装状态的示例不作为原生安装证据。
+预设、作者草稿、包导入导出、插件安装更新、APX 和工坊均可在浏览器中模拟。模拟文件选择器提供当前库图片、示例资源包、插件 ZIP 与清单；新版导入可保存审查、关闭后从设置恢复。缺少本地库或没有可读候选时，页面明确提示使用两张内存示例图片，不为预览创建真实库。刷新页面后清空模拟业务状态。
+
+定向验收使用 `node test/acceptance/verify-browser-comments-ui.mjs`，空库图片解码与作者树使用 `node test/acceptance/verify-browser-comments-empty-ui.mjs`。验收时固定源码，禁用测试页 HMR，调用页面实际加载的服务模块 URL，避免带时间戳模块与无时间戳模块产生两份模拟状态。发行副本的真实任务与作者/包协议使用 `verify-browser-comments-native.mjs`，真实大库测量使用 `verify-browser-comments-scale.mjs`，APX 安装还原与收据使用 `verify-browser-comments-apx-native.mjs`；入口均位于 `test/acceptance/`，需要本轮构建报告和独立桌面启动器。浏览器示例不作为原生安装证据。
 
 原生验收默认使用独立 Windows desktop；运行前读对应脚本，显式设置它要求的 `APMM_BACKGROUND_LAUNCHER`、`APMM_TEST_PYTHON` 与隔离目录。缺少配置不回退为可见测试窗口。只有用户明确要求展示的应用/预览才保持可见。
 

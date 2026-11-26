@@ -1,6 +1,23 @@
 use super::*;
 
 #[test]
+fn diagnostic_redaction_handles_secret_key_prefixes_and_suffixes() {
+    let safe = frontend_text(
+        r#"{"credentials":"credential-value","passwordHash":"password-value","tokenValue":"token-value","clientSecretId":"client-value","context":"import"}"#,
+        16384,
+    );
+    for value in [
+        "credential-value",
+        "password-value",
+        "token-value",
+        "client-value",
+    ] {
+        assert!(!safe.contains(value), "秘密键前后缀不能泄露值：{value}");
+    }
+    assert!(safe.contains("import"));
+}
+
+#[test]
 fn diagnostic_redaction_removes_nested_json_url_and_authorization_secrets() {
     let inner =
         serde_json::json!({"password": "prefix\"tail-secret", "access_token": "token-secret"})

@@ -22,7 +22,7 @@ fn patterns() -> &'static Patterns {
         url: Regex::new(r"(?i)(\b[a-z][a-z0-9+.-]{0,24}://)[^\s/@]+@").expect("诊断 URL 正则有效"),
         query: Regex::new(r#"([?&#])([^=&#\s]+)=([^&#\s"']*)"#).expect("诊断查询正则有效"),
         authorization: Regex::new(r#"(?i)(["']?\b(?:proxy[-_ ]?)?authorization["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^,;}\r\n]*)"#).expect("诊断请求头正则有效"),
-        field: Regex::new(r#"(?i)(["']?\b(?:password|passwd|pwd|[a-z0-9_-]{0,96}(?:token|secret|credential|cookie)|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|signing[-_ ]?key)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^,;&}\]\r\n]*)"#).expect("诊断字段正则有效"),
+        field: Regex::new(r#"(?i)(["']?[a-z0-9_-]*(?:password|passwd|pwd|token|secret|credential|cookie|authorization|api[-_ ]?key|access[-_ ]?key|private[-_ ]?key|signing[-_ ]?key)[a-z0-9_-]*["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|[^,;&}\]\r\n]*)"#).expect("valid diagnostic field regex"),
         unicode: Regex::new(r"\\u([0-9a-fA-F]{4})").expect("诊断 Unicode 正则有效"),
         escape: Regex::new(r#"\\(["'\\/])"#).expect("诊断转义正则有效"),
     })

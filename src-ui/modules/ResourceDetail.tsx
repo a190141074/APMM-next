@@ -1,6 +1,6 @@
 // 详情页保留皮肤、部位和整组操作；候选行与直接列表使用相同的状态和命令。
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import {
   variantGroups,
@@ -47,7 +47,8 @@ export function ResourceDetail({
 }) {
   const [byPart, setByPart] = useState(false);
   const actions = useResourceActions(resources);
-  const { choices, apply, pending, notice } = actions;
+  const { choices, apply, pending, pendingTargets, notice } = actions;
+  const groupPending = resources.some((r) => Object.hasOwn(pendingTargets, r.key));
   const first = resources[0];
   const paired = ["lands", "cursors"].includes(first.category);
   const visible = filterResources(
@@ -72,7 +73,7 @@ export function ResourceDetail({
       aria-label={`${first.entityName}资源详情`}
     >
       <div className="detail-top">
-        <button className="button subtle" onClick={onClose}>
+        <button className="button subtle detail-back" onClick={onClose}>
           <ArrowLeft size={17} />
           返回列表
         </button>
@@ -117,9 +118,14 @@ export function ResourceDetail({
               Mod。点击候选即应用，点击原版还原。
             </p>
           </div>
-          <Badge tone={pending ? "" : "success"}>
-            {pending ? `${pending} 次切换处理中` : "与资源库同步"}
-          </Badge>
+          <span role="status" aria-atomic="true">
+            <Badge tone={pending ? "" : "success"}>
+              {pending > 0 && (
+                <LoaderCircle size={12} className="resource-pending-spinner" aria-hidden="true" />
+              )}
+              {pending ? `${pending} 项切换处理中` : "与资源库同步"}
+            </Badge>
+          </span>
         </div>
         {paired && (
           <div className="selectionbar">
@@ -127,19 +133,31 @@ export function ResourceDetail({
             <button
               className="button primary"
               disabled={
+                groupPending ||
                 resources.length !== 2 ||
                 resources.some((r) => !choices[r.key] && !r.activeHash)
               }
+              aria-busy={groupPending}
               onClick={() => void apply(resources)}
             >
               应用整组候选
             </button>
             <button
               className="button"
+              disabled={groupPending}
+              aria-busy={groupPending}
               onClick={() => void apply(resources, null)}
             >
               还原整组
             </button>
+            <span className="resource-group-status" role="status" aria-atomic="true">
+              {groupPending && (
+                <>
+                  <LoaderCircle size={14} className="resource-pending-spinner" aria-hidden="true" />
+                  本组资源处理中…
+                </>
+              )}
+            </span>
           </div>
         )}
         {!visible.length && (

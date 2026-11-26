@@ -8,13 +8,13 @@ import {
   type ResourceSize,
 } from "../core/domain/resourcePresentation";
 import { useResourceLayout } from "../hooks/useResourceLayout";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useResourceDetailMotion } from "../hooks/useResourceDetailMotion";
+import "../resource-feedback.css";
+import { useState, useMemo, useRef, useEffect, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   LayoutGrid,
   List,
-  Undo2,
-  Download,
   FolderOpen,
   CheckSquare,
 } from "lucide-react";
@@ -28,11 +28,12 @@ import {
   type Filter,
   type SearchMode,
   resourceGroupKey,
-  storageCategory,
 } from "../core/domain/resources";
 import { useActions } from "../hooks/useApp";
 import { Empty } from "../shared/Ui";
 import { ResourceSizeControls } from "./ResourceSizeControls";
+import { ResourceSelectionBar } from "./ResourceSelectionBar";
+import { resourceSelection, toggleCurrentResults } from "../core/domain/resourceSelection";
 import { ThemedSelect } from "../shared/ThemedSelect";
 const memory = new Map<
   string,
@@ -80,7 +81,9 @@ export function ResourcePage({
     new Set(initial?.selected),
   );
   const [detail, setDetail] = useState<string | null>(null);
-  const { api, act, notice, setNotice } = useActions();
+  const { api, act, applyResources, pendingTargets, notice, setNotice } = useActions();
+  const page = useRef<HTMLDivElement>(null);
+  const detailOpener = useRef<HTMLElement | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const {
     layout,
@@ -155,10 +158,31 @@ export function ResourcePage({
         .map((r) => [r.section, r.sectionLabel]),
     ).entries(),
   ];
-  const detailGroup = groupResources(
-    resources.filter((r) => r.category === route),
-    route,
-  ).find((g) => g.key === detail);
+  const fullGroups = useMemo(
+    () => groupResources(resources.filter((r) => r.category === route), route),
+    [resources, route],
+  );
+  const detailGroup = fullGroups.find((g) => g.key === detail);
+  useResourceDetailMotion(page, detailGroup?.key ?? null);
+  const openDetail = (key: string) => {
+    const active = document.activeElement;
+    detailOpener.current =
+      active instanceof HTMLElement && page.current?.contains(active) ? active : null;
+    setDetail(key);
+  };
+  useLayoutEffect(() => {
+    if (detailGroup) {
+      page.current?.querySelector<HTMLButtonElement>(".detail-back")
+        ?.focus({ preventScroll: true });
+    } else {
+      // 返回时恢复触发按钮的焦点，不抢走侧栏或搜索框的后续焦点。
+      const active = document.activeElement;
+      if (detailOpener.current?.isConnected &&
+          (active === document.body || (active && page.current?.contains(active))))
+        detailOpener.current.focus({ preventScroll: true });
+      detailOpener.current = null;
+    }
+  }, [detailGroup?.key]);
   useEffect(() => {
     const row = resources.find((r) => r.key === focusKey);
     if (row) {
@@ -196,17 +220,24 @@ export function ResourcePage({
     if (next) localStorage.setItem("apmm.resource-size-global", size);
     else setSize(readResourceSize(localStorage, stateKey));
   };
-  const selectedRows = groups
-    .filter((g) => selected.has(g.key))
-    .flatMap((g) => g.resources);
+  const selectionGroups = useMemo(
+    () => layout === "list" ? groupResources(filtered, route) : groups,
+    [layout, filtered, route, groups],
+  );
+  const selection = useMemo(
+    () => resourceSelection(selectionGroups, selected, pendingTargets),
+    [selectionGroups, selected, pendingTargets],
+  );
   return (
-    <div className={`resource-page ${detailGroup ? "showing-detail" : ""}`}>
+    <div ref={page} className={`resource-page ${detailGroup ? "showing-detail" : ""}`}>
       <div className="resource-toolbar">
         <div className="resource-heading">
           <h1>
             {title || labels[route]}
             <span className="heading-count">
-              {layout === "list" ? filtered.length : groups.length}
+              {layout === "list"
+                ? `${filtered.length} 个资源`
+                : `${groups.length} 个资源组`}
             </span>
           </h1>
         </div>
@@ -271,13 +302,12 @@ export function ResourcePage({
           />
           <button
             className="icon-button"
-            title="全选当前结果"
+            title={selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"}
+            aria-label={selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"}
+            aria-pressed={selection.allVisibleSelected}
+            disabled={!selectionGroups.length}
             onClick={() =>
-              setSelected(
-                selected.size === groups.length
-                  ? new Set()
-                  : new Set(groups.map((g) => g.key)),
-              )
+              setSelected((current) => toggleCurrentResults(selectionGroups, current))
             }
           >
             <CheckSquare size={18} />
@@ -291,61 +321,23 @@ export function ResourcePage({
           </button>
         </div>
       </div>
-      {selected.size > 0 && (
-        <div className="selectionbar">
-          <strong>已选择 {selected.size} 项</strong>
-          <button
-            className="button"
-            disabled={selectedRows.some((r) => r.category === "temporary")}
-            onClick={() =>
-              void act(() =>
-                api.apply(
-                  selectedRows.map((r) => ({
-                    entityId: r.entityId,
-                    section: r.section,
-                    canonical: r.canonical,
-                    hash: null,
-                  })),
-                ),
-              )
-            }
-          >
-            <Undo2 size={14} />
-            还原所选
-          </button>
-          <button
-            className="button"
-            onClick={() =>
-              void act(async () => {
-                const destination = await api.saveFile("APMM-selected.zip");
-                if (destination)
-                  return api.task("quick-export", "批量导出", {
-                    destination,
-                    mode: "zip",
-                    items: selectedRows.flatMap((r) =>
-                      r.files.map((f) => ({
-                        category: storageCategory(r),
-                        entityId: r.entityId,
-                        sectionKey: r.section,
-                        canonical: r.canonical,
-                        hash: f.hash,
-                      })),
-                    ),
-                  });
-              })
-            }
-          >
-            <Download size={14} />
-            导出所选 Mod
-          </button>
-          <button
-            className="text-button"
-            onClick={() => setSelected(new Set())}
-          >
-            取消选择
-          </button>
-        </div>
-      )}
+      <ResourceSelectionBar
+        selection={selection}
+        wholeGroups={layout !== "list"}
+        onRestore={(items) => void applyResources(items, "所选资源已还原")}
+        onExport={(items) =>
+          void act(async () => {
+            const destination = await api.saveFile("APMM-selected.zip");
+            if (destination)
+              return api.task("quick-export", "批量导出", {
+                destination,
+                mode: "zip",
+                items,
+              });
+          })
+        }
+        onClear={() => setSelected(new Set())}
+      />
       <div
         className="resource-scroll"
         data-layout={layout}
@@ -369,7 +361,7 @@ export function ResourcePage({
             width={width}
             selected={selected}
             onSelect={toggle}
-            onMore={setDetail}
+            onMore={openDetail}
           />
         ) : (
           <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
@@ -393,7 +385,7 @@ export function ResourcePage({
                       compact={compact}
                       selected={selected.has(g.key)}
                       onSelect={() => toggle(g.key)}
-                      onOpen={() => setDetail(g.key)}
+                      onOpen={() => openDetail(g.key)}
                     />
                   ))}
               </div>

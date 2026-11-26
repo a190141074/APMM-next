@@ -1,19 +1,56 @@
 import { IPC } from "../core/ipc/commands";
-import { useEffect, useState, useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { appService } from "../core/services/app";
+import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import { appService, resourceApplyState } from "../core/services/app";
+import { ResourceApplyBusyError } from "../core/domain/resourceApply";
+import { createWorkspaceSync } from "../core/domain/workspaceSync";
+import type { ResourceAction } from "../core/ipc/generated/ResourceAction";
 import { PLUGIN_STATUS_KEYS } from "../core/services/pluginMarket";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { errorText } from "../core/domain/resources";
 import { reportFrontendError } from "../core/services/diagnostics";
 import { mergeTasks, activeTask } from "../core/domain/tasks";
-import {
-  mergeWorkspaceDelta,
-  acceptWorkspaceSnapshot,
-} from "../core/domain/workspace";
+import { acceptWorkspaceSnapshot } from "../core/domain/workspace";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import type { DirectorySyncStatus } from "../core/ipc/generated/DirectorySyncStatus";
 import type { DropEvent } from "../core/domain/dropImport";
+// 同一 QueryClient 的事件和所有页面动作共用补取状态，避免同时重建整个工作区。
+const workspaceSyncs = new WeakMap<
+  QueryClient,
+  ReturnType<typeof createWorkspaceSync>
+>();
+function workspaceSync(client: QueryClient) {
+  let sync = workspaceSyncs.get(client);
+  if (!sync) {
+    sync = createWorkspaceSync({
+      read: () => client.getQueryData<WorkspaceSnapshot>(["workspace"]),
+      write: (snapshot) => client.setQueryData(["workspace"], snapshot),
+      refresh: async () => {
+        // 旧查询在命令前启动时不能作为提交结果；取消时不回滚已合并的新事件。
+        await client.cancelQueries(
+          { queryKey: ["workspace"], exact: true },
+          { revert: false },
+        );
+        return client.fetchQuery({
+          queryKey: ["workspace"],
+          queryFn: appService.snapshot,
+          staleTime: 0,
+          structuralSharing: (old, next) =>
+            acceptWorkspaceSnapshot(
+              old as WorkspaceSnapshot | undefined,
+              next as WorkspaceSnapshot,
+            ),
+        });
+      },
+    });
+    workspaceSyncs.set(client, sync);
+  }
+  return sync;
+}
 export function useWorkspace() {
   return useQuery({
     queryKey: ["workspace"],
@@ -61,11 +98,9 @@ export function useTasks() {
     void appService
       .listenWorkspaceDelta((delta) => {
         const current = client.getQueryData<WorkspaceSnapshot>(["workspace"]);
-        const result = mergeWorkspaceDelta(current, delta);
-        if (result.refresh)
-          void client.invalidateQueries({ queryKey: ["workspace"] });
-        else if (result.snapshot !== current)
-          client.setQueryData(["workspace"], result.snapshot);
+        void workspaceSync(client)
+          .accept(delta)
+          .catch((error) => reportFrontendError("ui.workspace.delta", error));
         if (delta.revision > (current?.revision ?? 0))
           void client.invalidateQueries({ queryKey: ["preset-detail"] });
       })
@@ -111,14 +146,19 @@ export function useTasks() {
 }
 export function useActions() {
   const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [actionsInFlight, setActionsInFlight] = useState(0);
   const [notice, setNotice] = useState("");
+  const applyState = useSyncExternalStore(
+    resourceApplyState.subscribe,
+    resourceApplyState.getSnapshot,
+    resourceApplyState.getSnapshot,
+  );
   const act = useCallback(
     async <T>(
       action: () => Promise<T>,
       message = "操作完成",
     ): Promise<T | undefined> => {
-      setBusy(true);
+      setActionsInFlight((count) => count + 1);
       try {
         const result = await action();
         setNotice(message);
@@ -131,12 +171,56 @@ export function useActions() {
         await client.invalidateQueries({ queryKey: ["workspace"] });
         return undefined;
       } finally {
-        setBusy(false);
+        setActionsInFlight((count) => count - 1);
       }
     },
     [client],
   );
-  return { act, busy, notice, setNotice, api: appService };
+  const applyResources = useCallback(
+    async (
+      items: ResourceAction[],
+      message = "应用状态已刷新",
+    ): Promise<boolean> => {
+      setActionsInFlight((count) => count + 1);
+      try {
+        const delta = await appService.apply(items);
+        try {
+          await workspaceSync(client).accept(delta);
+          setNotice(message);
+        } catch (error) {
+          reportFrontendError("ui.apply.refresh", error);
+          // 持久提交已经成功，刷新失败不能被误报成应用失败，也不能猜测 activeHash。
+          setNotice("应用已完成，界面刷新失败：" + errorText(error));
+        }
+        void client.invalidateQueries({ queryKey: ["preset-detail"] });
+        return true;
+      } catch (error) {
+        setNotice(errorText(error));
+        if (!(error instanceof ResourceApplyBusyError)) {
+          reportFrontendError("ui.apply", error);
+          await workspaceSync(client)
+            .accept(null)
+            .catch((refreshError) =>
+              reportFrontendError("ui.apply.recover", refreshError),
+            );
+        }
+        return false;
+      } finally {
+        setActionsInFlight((count) => count - 1);
+      }
+    },
+    [client],
+  );
+  return {
+    act,
+    applyResources,
+    busy: actionsInFlight > 0,
+    notice,
+    setNotice,
+    pending: applyState.pending,
+    pendingTargets: applyState.pendingTargets,
+    api: appService,
+  };
 }
 export function useDrop(handler: (event: DropEvent) => void) {
   useEffect(() => {

@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Maximize2,
   MoreHorizontal,
+  LoaderCircle,
 } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { useResourceActions } from "../hooks/useResourceActions";
@@ -30,9 +31,12 @@ export function ResourceCandidateRow({
   onSelect?: () => void;
   onMore?: () => void;
 }) {
-  const { api, act, apply, setChoices, setZoom, setManage, setImporting } =
+  const { api, act, apply, pendingTargets, setZoom, setManage, setImporting } =
     actions;
   const { outimgPath } = r;
+  // null 是还原目标；必须区分已登记的还原与没有待处理操作。
+  const applying = Object.hasOwn(pendingTargets, r.key);
+  const target = pendingTargets[r.key];
   return (
     <article
       id={`${compact ? "list-part" : "part"}-${r.key}`}
@@ -40,6 +44,7 @@ export function ResourceCandidateRow({
       data-drop-resource-key={
         r.applicationSlot && r.section !== "temporary" ? r.key : undefined
       }
+      data-applying={applying || undefined}
       className={`part-row ${compact ? "compact-part" : ""} ${selected ? "selected" : ""} ${r.key === focusKey ? "search-focus" : ""}`}
       key={r.key}
     >
@@ -57,8 +62,15 @@ export function ResourceCandidateRow({
         <h3>{compact ? r.entityName : r.resourceLabel || r.sectionLabel}</h3>
         {byPart && <Badge>{r.variantLabel}</Badge>}
         <code>{r.fullName}</code>
-        <small>
-          {r.files.length} 个候选 {r.disabled ? "· 已禁用" : ""}
+        <small className="resource-row-status" role="status" aria-atomic="true">
+          {applying ? (
+            <>
+              <LoaderCircle size={12} className="resource-pending-spinner" aria-hidden="true" />
+              {target === null ? "还原处理中…" : "应用处理中…"}
+            </>
+          ) : (
+            <>{r.files.length} 个候选 {r.disabled ? "· 已禁用" : ""}</>
+          )}
         </small>
         {!r.originalUrl && (
           <button
@@ -95,15 +107,17 @@ export function ResourceCandidateRow({
           </button>
         )}
       </div>
-      <div className="candidate-strip">
+      <div className="candidate-strip" aria-busy={applying}>
         <div
-          className={`candidate ${!r.activeHash || r.disabled ? "applied" : ""}`}
+          className={`candidate ${!r.activeHash || r.disabled ? "applied" : ""} ${applying && target === null ? "is-pending" : ""}`}
         >
           <button
             className="candidate-apply"
             aria-label={`还原 ${r.canonical}`}
             title={`原版 · ${!r.activeHash || r.disabled ? "当前应用" : "点击还原"}`}
-            disabled={r.category === "temporary"}
+            disabled={applying || r.category === "temporary"}
+            aria-busy={applying && target === null}
+            aria-pressed={!r.activeHash || r.disabled}
             onClick={() => void apply([r], null)}
           >
             <AssetImage
@@ -112,6 +126,12 @@ export function ResourceCandidateRow({
               label={`${r.resourceLabel}原版`}
               status={r.originalStatus}
             />
+            {applying && target === null && (
+              <span className="candidate-pending-overlay" aria-hidden="true">
+                <LoaderCircle size={18} className="resource-pending-spinner" />
+                <span>还原中</span>
+              </span>
+            )}
             <strong>原版</strong>
             <small>
               {!r.activeHash || r.disabled ? (
@@ -134,18 +154,17 @@ export function ResourceCandidateRow({
         </div>
         {r.files.slice(0, compact ? 3 : undefined).map((f) => (
           <div
-            className={`candidate ${!r.disabled && r.activeHash === f.hash ? "applied" : ""}`}
+            className={`candidate ${!r.disabled && r.activeHash === f.hash ? "applied" : ""} ${applying && target === f.hash ? "is-pending" : ""}`}
             key={f.hash}
           >
             <button
               className="candidate-apply"
               title={`${f.sourceName}\n${f.hash}`}
               aria-label={`应用 ${f.sourceName} ${f.hash.slice(0, 8)}`}
-              disabled={r.disabled || r.category === "temporary"}
-              onClick={() => {
-                setChoices((c) => ({ ...c, [r.key]: f.hash }));
-                void apply([r], f.hash);
-              }}
+              disabled={applying || r.disabled || r.category === "temporary"}
+              aria-busy={applying && target === f.hash}
+              aria-pressed={!r.disabled && r.activeHash === f.hash}
+              onClick={() => void apply([r], f.hash)}
             >
               <AssetImage
                 thumbnail
@@ -153,6 +172,12 @@ export function ResourceCandidateRow({
                 revision={f.hash}
                 label={f.sourceName}
               />
+              {applying && target === f.hash && (
+                <span className="candidate-pending-overlay" aria-hidden="true">
+                  <LoaderCircle size={18} className="resource-pending-spinner" />
+                  <span>应用中</span>
+                </span>
+              )}
               <strong>{f.sourceName}</strong>
               <small>
                 {!r.disabled && r.activeHash === f.hash ? (

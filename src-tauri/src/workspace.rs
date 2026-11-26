@@ -123,17 +123,34 @@ pub(crate) async fn workspace_snapshot(
 pub(crate) async fn resources_apply(
     items: Vec<ResourceAction>,
     state: tauri::State<'_, AppState>,
-) -> Result<(), String> {
+    app: tauri::AppHandle,
+) -> Result<Option<WorkspaceDelta>, String> {
     let mutation = state.mutation.clone();
     // 同步提交期间的锁等待和应用前的内容校验都不能占用窗口线程。
-    tauri::async_runtime::spawn_blocking(move || apply_items(items, &mutation))
+    tauri::async_runtime::spawn_blocking(move || {
+        apply_items_with(items, &mutation, |before, lib, items| {
+            crate::workspace_cache::applied(&app, before, lib, items)
+        })
+    })
         .await
         .map_err(|e| format!("应用资源失败：{e}"))?
 }
 
 pub(super) fn apply_items(items: Vec<ResourceAction>, mutation: &Mutex<()>) -> Result<(), String> {
+    apply_items_with(items, mutation, |_, _, _| ())
+}
+
+fn apply_items_with<T>(
+    items: Vec<ResourceAction>,
+    mutation: &Mutex<()>,
+    committed: impl FnOnce(&str, &Library, &[ResourceAction]) -> T,
+) -> Result<T, String> {
+    let started = Instant::now();
     let _lock = mutation.lock().map_err(|_| "库写入锁不可用")?;
+    let lock_wait = started.elapsed();
+    let prepared_at = Instant::now();
     let mut lib = load_library();
+    let before_token = crate::file_verification::library_token(&lib);
     if lib.settings.modimg_path.is_empty() {
         return Err("请先在设置中选择游戏目录".into());
     }
@@ -183,5 +200,18 @@ pub(super) fn apply_items(items: Vec<ResourceAction>, mutation: &Mutex<()>) -> R
         resource.disabled = false;
         prepared.push((item.canonical.clone(), source));
     }
-    crate::resource_transaction::apply_batch(&modimg, &prepared, || save_library(&lib))
+    let prepare_time = prepared_at.elapsed();
+    let commit_at = Instant::now();
+    crate::resource_transaction::apply_batch(&modimg, &prepared, || save_library(&lib))?;
+    let commit_time = commit_at.elapsed();
+    let display_at = Instant::now();
+    let result = committed(&before_token, &lib, &items);
+    if started.elapsed() >= Duration::from_millis(250) {
+        write_log("info", "resources.apply", "资源应用耗时", Some(&serde_json::json!({
+            "items": items.len(), "totalMs": started.elapsed().as_millis(),
+            "lockWaitMs": lock_wait.as_millis(), "prepareMs": prepare_time.as_millis(),
+            "commitMs": commit_time.as_millis(), "displayMs": display_at.elapsed().as_millis(),
+        }).to_string()));
+    }
+    Ok(result)
 }

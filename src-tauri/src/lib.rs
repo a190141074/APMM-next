@@ -69,6 +69,7 @@ mod update_gate;
 mod update_install;
 mod vault_sync;
 mod workspace_cache;
+mod workspace_apply_delta;
 pub(crate) use management_types::GlobalPreset;
 mod author;
 mod remote_source;

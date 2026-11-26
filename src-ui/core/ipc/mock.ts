@@ -6,6 +6,8 @@ import { IPC } from "./commands";
 import { version as appVersion } from "../../../package.json";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
 import type { ResourceRecord } from "./generated/ResourceRecord";
+import type { ResourceAction } from "./generated/ResourceAction";
+import type { WorkspaceDelta } from "./generated/WorkspaceDelta";
 const rows: ResourceRecord[] = [];
 let loaded = false;
 export const demo: WorkspaceSnapshot = {
@@ -57,11 +59,35 @@ export async function mockCall<T>(
   if (command === IPC.ui_preview_status)
     return { installed: false, valid: false } as T;
   if (command === IPC.resources_apply) {
-    for (const x of args.items) {
-      const r = demo.resources.find((r) => r.canonical === x.canonical);
-      if (r) r.activeHash = x.hash;
-    }
-    return undefined as T;
+    const items = args.items as ResourceAction[];
+    if (!items.length) throw new Error("请选择资源");
+    const updates = items.map((item) => {
+      const row = demo.resources.find(
+        (row) =>
+          row.entityId === item.entityId &&
+          row.section === item.section &&
+          row.canonical === item.canonical,
+      );
+      if (!row || !row.applicationSlot) throw new Error("不支持的应用槽位");
+      if (item.hash !== null) {
+        if (row.disabled) throw new Error("请先启用被禁用的资源");
+        if (!row.files.some((file) => file.hash === item.hash))
+          throw new Error("所选 Mod 不存在");
+      }
+      return { ...row, activeHash: item.hash, disabled: false };
+    });
+    // 演示提交也先验证整组，再一次性发布，避免前端验收掩盖真实失败语义。
+    const byKey = new Map(updates.map((row) => [row.key, row]));
+    const baseRevision = demo.revision;
+    demo.resources = demo.resources.map((row) => byKey.get(row.key) ?? row);
+    demo.revision += 1;
+    return structuredClone({
+      baseRevision,
+      revision: demo.revision,
+      resources: updates,
+      removedKeys: [],
+      fullRefresh: false,
+    } satisfies WorkspaceDelta) as T;
   }
   if (command === IPC.settings_set) {
     if ("authorMode" in args.patch)

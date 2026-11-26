@@ -1,0 +1,72 @@
+/* 资源切换仅动画缩略图与小图标，避免虚拟列表重新排版。 */
+.resource-row-status,
+.resource-group-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.resource-page > .selectionbar,
+.detail-page .selectionbar {
+  flex-wrap: wrap;
+}
+.resource-group-status {
+  color: var(--accent);
+  font-size: 12px;
+}
+.resource-pending-spinner {
+  flex: none;
+  animation: resource-pending-spin 850ms linear infinite;
+}
+.candidate-apply {
+  position: relative;
+  transition: transform 100ms ease-out;
+}
+.candidate-apply:not(:disabled):active {
+  transform: scale(.97);
+}
+.candidate:has(.candidate-apply:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.part-row[data-applying="true"] .candidate-apply:disabled {
+  opacity: .72;
+  cursor: progress;
+}
+.candidate.is-pending .candidate-apply:disabled {
+  opacity: 1;
+}
+.candidate.is-pending {
+  border-color: var(--accent);
+}
+.candidate-pending-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+@keyframes resource-pending-spin {
+  to { transform: rotate(360deg); }
+}
+[data-reduce-motion="true"] .resource-pending-spinner {
+  animation: none;
+}
+[data-reduce-motion="true"] .candidate-apply {
+  transition: none;
+}
+[data-reduce-motion="true"] .candidate-apply:not(:disabled):active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-pending-spinner { animation: none; }
+  .candidate-apply { transition: none; }
+  .candidate-apply:not(:disabled):active { transform: none; }
+}

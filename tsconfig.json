@@ -18,6 +18,7 @@
   },
   "include": [
     "src-ui",
+    "test/frontend",
     "vite.config.ts"
   ]
 }

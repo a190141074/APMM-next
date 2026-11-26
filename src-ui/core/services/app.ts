@@ -10,7 +10,9 @@ import type { WorkspaceDelta } from "../ipc/generated/WorkspaceDelta";
 import type { ImageDropMatch } from "../ipc/generated/ImageDropMatch";
 import type { DropTarget, DropResult } from "../domain/dropImport";
 import { orderedQueue } from "../domain/applyQueue";
+import { createResourceApplyState } from "../domain/resourceApply";
 const enqueueApply = orderedQueue();
+export const resourceApplyState = createResourceApplyState();
 let latestWorkspaceRevision = 0;
 // 结果页等待真实终态；界面关闭时由调用方停止等待，后台任务仍由后端任务队列管理。
 async function waitTask(
@@ -40,8 +42,22 @@ export const appService = {
     return result;
   },
   tasks: () => call<TaskSnapshot[]>(IPC.tasks_list),
-  apply: (items: ResourceAction[]) =>
-    enqueueApply(() => call(IPC.resources_apply, { items })),
+  apply: (items: ResourceAction[]): Promise<WorkspaceDelta | null> => {
+    const submitted = items.map((item) => ({ ...item }));
+    return resourceApplyState.run(submitted, () =>
+      enqueueApply(async () => {
+        const delta = await call<WorkspaceDelta | null>(IPC.resources_apply, {
+          items: submitted,
+        });
+        if (delta)
+          latestWorkspaceRevision = Math.max(
+            latestWorkspaceRevision,
+            delta.revision,
+          );
+        return delta ?? null;
+      }),
+    );
+  },
   task: (kind: string, title: string, args: Record<string, unknown> = {}) =>
     call<string>(IPC.task_execute, { kind, title, args }),
   cancel: (id: string) => call(IPC.task_cancel, { id }),

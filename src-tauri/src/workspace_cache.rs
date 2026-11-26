@@ -1,5 +1,5 @@
 //! 展示快照的派生缓存和版本事件；资源库仍是唯一可写状态，发布前核对库版本。
-use crate::dto::{WorkspaceDelta, WorkspaceSnapshot};
+use crate::dto::{ResourceAction, WorkspaceDelta, WorkspaceSnapshot};
 use crate::file_verification::{library_token, write_cache};
 use crate::*;
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -26,7 +26,6 @@ fn state() -> &'static Mutex<Option<Saved>> {
 }
 fn key(lib: &Library) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(library_token(lib));
     hasher.update(env!("CARGO_PKG_VERSION"));
     hasher.update(data_dir().to_string_lossy().as_bytes());
     for dir in std::iter::once(data_dir().join("assets/maps")).chain(outimg_dirs(&lib.settings)) {
@@ -47,7 +46,8 @@ fn key(lib: &Library) -> String {
             }
         }
     }
-    format!("{:x}", hasher.finalize())
+    // 库提交只替换前缀，保留原图/映射的环境指纹，外部变化仍由正常读取和监听校验。
+    format!("{}:{:x}", library_token(lib), hasher.finalize())
 }
 
 pub(crate) fn delta(old: &WorkspaceSnapshot, next: &WorkspaceSnapshot) -> WorkspaceDelta {
@@ -87,6 +87,41 @@ pub(crate) fn delta(old: &WorkspaceSnapshot, next: &WorkspaceSnapshot) -> Worksp
             || old.migrated != next.migrated
             || old.version != next.version,
     }
+}
+
+/// 调用方持有库写入锁且事务已提交；这里只接续匹配基线，不等待快照构建锁。
+pub(crate) fn applied(
+    app: &tauri::AppHandle,
+    before_token: &str,
+    lib: &Library,
+    items: &[ResourceAction],
+) -> Option<WorkspaceDelta> {
+    let next_token = library_token(lib);
+    let mut cache = state().lock().ok()?;
+    let saved = cache.as_mut()?;
+    let change = advance(saved, before_token, &next_token, items)?;
+    // 权威库已持久提交；此派生快照仅更新内存，重启时旧磁盘指纹会触发完整重建。
+    drop(cache);
+    if change.revision > change.base_revision {
+        let _ = app.emit("workspace-updated", &change);
+    }
+    Some(change)
+}
+
+fn advance(
+    saved: &mut Saved,
+    before_token: &str,
+    next_token: &str,
+    items: &[ResourceAction],
+) -> Option<WorkspaceDelta> {
+    let (token, environment) = saved.key.split_once(':')?;
+    if token != before_token || saved.snapshot.version != env!("CARGO_PKG_VERSION") {
+        return None;
+    }
+    let next_key = format!("{next_token}:{environment}");
+    let change = crate::workspace_apply_delta::apply(&mut saved.snapshot, items)?;
+    saved.key = next_key;
+    Some(change)
 }
 
 /// 构建只读取元数据和缓存，图片验证由独立后台阶段完成。
@@ -171,3 +206,7 @@ pub(crate) fn get(
     }
     Err("资源库正在变化，请稍后重试".into())
 }
+
+#[cfg(test)]
+#[path = "../../test/rust/workspace_cache_tests.rs"]
+mod tests;

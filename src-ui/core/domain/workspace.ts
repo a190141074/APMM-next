@@ -1,4 +1,5 @@
 // 增量只能接在匹配版本上；缺失基线时重新获取快照，迟到事件不能回退展示状态。
+import { replaceEqualDeep } from "@tanstack/react-query";
 import type { WorkspaceSnapshot } from "../ipc/generated/WorkspaceSnapshot";
 import type { WorkspaceDelta } from "../ipc/generated/WorkspaceDelta";
 
@@ -32,5 +33,7 @@ export function acceptWorkspaceSnapshot(
   current: WorkspaceSnapshot | undefined,
   next: WorkspaceSnapshot,
 ): WorkspaceSnapshot {
-  return current && next.revision < current.revision ? current : next;
+  return current && next.revision < current.revision
+    ? current
+    : replaceEqualDeep(current, next);
 }

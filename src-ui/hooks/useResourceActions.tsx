@@ -18,8 +18,15 @@ export function useResourceActions(resources: ResourceRecord[]) {
   } | null>(null);
   const [importing, setImporting] = useState<ResourceRecord | null>(null);
   const [choices, setChoices] = useState<Record<string, string>>({});
-  const [pending, setPending] = useState(0);
-  const { api, act, notice, setNotice } = useActions();
+  const {
+    api,
+    act,
+    notice,
+    setNotice,
+    pending,
+    pendingTargets,
+    applyResources,
+  } = useActions();
   const zoomFile = zoom?.file
     ? resources
         .find((r) => r.key === zoom.row.key)
@@ -28,20 +35,24 @@ export function useResourceActions(resources: ResourceRecord[]) {
         ) || zoom.file
     : undefined;
   const apply = async (rows: ResourceRecord[], hash?: string | null) => {
-    setPending((n) => n + 1);
-    await act(
-      () =>
-        api.apply(
-          rows.map((r) => ({
-            entityId: r.entityId,
-            section: r.section,
-            canonical: r.canonical,
-            hash: hash === undefined ? choices[r.key] || r.activeHash : hash,
-          })),
-        ),
-      "应用状态已刷新",
-    );
-    setPending((n) => n - 1);
+    const items = rows.map((r) => ({
+      entityId: r.entityId,
+      section: r.section,
+      canonical: r.canonical,
+      hash: hash === undefined ? choices[r.key] || r.activeHash : hash,
+    }));
+    const committed = await applyResources(items, "应用状态已刷新");
+    if (committed)
+      setChoices((current) => {
+        const next = { ...current };
+        rows.forEach((row, index) => {
+          const target = items[index].hash;
+          if (target === null) delete next[row.key];
+          else next[row.key] = target;
+        });
+        return next;
+      });
+    return committed;
   };
   return {
     api,
@@ -49,6 +60,7 @@ export function useResourceActions(resources: ResourceRecord[]) {
     notice,
     setNotice,
     pending,
+    pendingTargets,
     choices,
     setChoices,
     setZoom,

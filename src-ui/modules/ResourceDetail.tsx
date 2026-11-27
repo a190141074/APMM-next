@@ -1,4 +1,5 @@
 // 详情页保留皮肤、部位和整组操作；候选行与直接列表使用相同的状态和命令。
+// 修改日期：2026-11-28。独立打开详情时也默认使用标准预览尺寸。
 import { useEffect, useState } from "react";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
@@ -26,7 +27,7 @@ export function ResourceDetail({
   section = "",
   search = "",
   searchMode = "smart",
-  size = "medium",
+  size = "standard",
   unified = true,
   onSizeChange,
   onUnifiedChange,

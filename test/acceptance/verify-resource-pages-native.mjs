@@ -1,4 +1,5 @@
 // 使用当前发行包和真实 IPC 复核资源页；窗口、库、Mod 目录均隔离到 B 盘。
+// 修改日期：2026-11-28。资源布局仅保留分组和部位展开，旧紧凑偏好迁移为部位展开。
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
@@ -19,6 +20,7 @@ const python = process.env.APMM_TEST_PYTHON;
 assert.ok(launcher && python, "需要独立桌面启动器及 Python，避免可见测试窗口");
 const output = path.join(
   process.env.APMM_RESOURCE_UI_WORK ||
+    process.env.APMM_WORK_DIR ||
     "B:/APMM-next-work/resource-ui-validation",
   "native",
   randomUUID(),
@@ -40,6 +42,7 @@ for (const directory of [
   outimg,
   path.join(app, "data"),
   path.join(output, "input"),
+  path.join(output, "temp"),
 ])
   mkdirSync(directory, { recursive: true });
 writeFileSync(
@@ -87,8 +90,8 @@ const child = spawn(
     stdio: ["pipe", "pipe", "pipe"],
     env: {
       ...process.env,
-      TEMP: "B:/APMM-next-work/temp",
-      TMP: "B:/APMM-next-work/temp",
+      TEMP: path.join(output, "temp"),
+      TMP: path.join(output, "temp"),
       WEBVIEW2_USER_DATA_FOLDER: path.join(output, "webview"),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
     },
@@ -181,7 +184,9 @@ try {
   assert.ok(a.outimgPath);
   assert.equal(
     path.toNamespacedPath(a.outimgPath).toLowerCase(),
-    path.toNamespacedPath(path.join(outimg, "UT_Hero_Card_101.png")).toLowerCase(),
+    path
+      .toNamespacedPath(path.join(outimg, "UT_Hero_Card_101.png"))
+      .toLowerCase(),
   );
   assert.equal(b.outimgPath, undefined);
   await assert.rejects(
@@ -219,7 +224,11 @@ try {
   snapshot = await call("workspace_snapshot");
   const heroes = snapshot.resources.filter((r) => r.category === "heroes");
   const total = new Set(heroes.map((r) => r.entityId)).size;
-  const count = () => page.locator(".heading-count").first().textContent();
+  const count = async () =>
+    Number.parseInt(
+      await page.locator(".heading-count").first().textContent(),
+      10,
+    );
   const filter = async (name) => {
     await page
       .locator(".resource-toolbar")
@@ -263,51 +272,147 @@ try {
     1,
   );
   await page.getByRole("button", { name: "返回列表", exact: true }).click();
-  await page.getByRole("button", { name: "紧凑模式", exact: true }).click();
-  await page.locator(".hero-compact-card").first().waitFor();
-  assert.equal(await page.locator(".compact-part").count(), 0);
-  const heights = [];
-  for (const name of ["小", "中", "大", "特大"]) {
-    await select("预览尺寸", name);
-    await delay(120);
-    heights.push(
-      await page
-        .locator(".hero-compact-card .asset-image")
-        .first()
-        .evaluate((el) => el.getBoundingClientRect().height),
-    );
-  }
-  assert.deepEqual(heights, [44, 56, 72, 84]);
-  const avatar = hero.locator(".hero-avatar img");
-  await avatar.evaluate((img) => img.decode());
-  assert.match(
-    decodeURIComponent(await avatar.getAttribute("src")),
-    /UT_Item_Hero_101\.png/,
-  );
-  await hero.locator(".resource-open").click();
   assert.equal(
     await page
-      .locator(".detail-page .candidate-apply .asset-image")
+      .getByRole("combobox", { name: "预览尺寸", exact: true })
+      .textContent(),
+    "标准",
+  );
+  assert.equal(await page.locator(".resource-view-mode button").count(), 2);
+  await page.getByRole("button", { name: "紧凑", exact: true }).click();
+  await page
+    .locator('.resource-scroll[data-layout="list"] .compact-part')
+    .first()
+    .waitFor();
+  const firstEntityKey = JSON.parse(
+    await page
+      .locator(".resource-list-entity")
       .first()
-      .evaluate((el) => el.getBoundingClientRect().height),
-    208,
+      .getAttribute("data-group-key"),
+  );
+  assert.equal(firstEntityKey[0], "entity");
+  assert.equal(firstEntityKey[1], "heroes");
+  assert.ok(
+    await page.locator(".resource-list-child .resource-list-heading").count(),
+  );
+  const heights = [];
+  for (const name of ["特小", "小", "中", "标准", "大", "特大"]) {
+    await select("预览尺寸", name);
+    await delay(160);
+    heights.push(
+      await page
+        .locator(".compact-part .candidate")
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().height),
+    );
+    const boxes = await page
+      .locator(".resource-list-position")
+      .evaluateAll((nodes) =>
+        nodes
+          .map((node) => ({
+            top: node.getBoundingClientRect().top,
+            bottom: node.getBoundingClientRect().bottom,
+          }))
+          .sort((a, b) => a.top - b.top),
+      );
+    assert.ok(
+      boxes.slice(1).every((box, index) => box.top >= boxes[index].bottom - 1),
+      "原生部位虚拟行不重叠",
+    );
+  }
+  assert.deepEqual(heights, [52, 64, 76, 88, 112, 144]);
+  await select("预览尺寸", "标准");
+  await page.locator(".compact-part .candidate-more").first().click();
+  const detailHeroId = firstEntityKey[2];
+  const detailRows = heroes.filter((row) => row.entityId === detailHeroId);
+  assert.equal(
+    await page.locator(".detail-page .part-row").count(),
+    detailRows.length,
+  );
+  assert.equal(
+    await page.locator(".detail-page .skin-group").count(),
+    new Set(detailRows.map((row) => row.variantKey)).size,
+  );
+  await page.getByRole("button", { name: "按部位", exact: true }).click();
+  assert.equal(
+    await page.locator(".detail-page .skin-group").count(),
+    new Set(detailRows.map((row) => row.section)).size,
+  );
+  await page.getByRole("button", { name: "按皮肤", exact: true }).click();
+  assert.equal(
+    await page.locator(".detail-page .skin-group").count(),
+    new Set(detailRows.map((row) => row.variantKey)).size,
+  );
+  assert.equal(
+    await page
+      .locator(".detail-page .candidate")
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().height),
+    88,
   );
   await page.getByRole("button", { name: "返回列表", exact: true }).click();
-  await page.screenshot({ path: path.join(output, "heroes-compact.png") });
-  checks.push("发行 WebView 角色头像、四档预览、原图定位按钮及目录边界");
+  await page.screenshot({ path: path.join(output, "heroes-entity-parts.png") });
+  const partHeading = page
+    .locator(".resource-list-child .resource-list-heading")
+    .first();
+  const partKey = await partHeading.getAttribute("data-group-key");
+  await partHeading.click();
+  assert.equal(await partHeading.getAttribute("aria-expanded"), "false");
+  await partHeading.click();
+  assert.equal(await partHeading.getAttribute("data-group-key"), partKey);
+  assert.equal(await partHeading.getAttribute("aria-expanded"), "true");
+  const scroller = page.locator(".resource-scroll");
+  const layout = async (name, value) => {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.locator(`.resource-scroll[data-layout="${value}"]`).waitFor();
+    await delay(350);
+  };
+  await scroller.evaluate((element) => {
+    element.scrollTop = 900;
+  });
+  await delay(150);
+  const listScroll = await scroller.evaluate((element) => element.scrollTop);
+  assert.ok(listScroll > 0);
+  await layout("分组浏览", "grid");
+  await scroller.evaluate((element) => {
+    element.scrollTop = 1600;
+  });
+  await delay(150);
+  const gridScroll = await scroller.evaluate((element) => element.scrollTop);
+  assert.ok(gridScroll > 0);
+  await layout("紧凑", "list");
+  assert.ok(
+    Math.abs(
+      (await scroller.evaluate((element) => element.scrollTop)) - listScroll,
+    ) < 2,
+    "原生部位浏览滚动位置恢复",
+  );
+  await layout("分组浏览", "grid");
+  assert.ok(
+    Math.abs(
+      (await scroller.evaluate((element) => element.scrollTop)) - gridScroll,
+    ) < 2,
+    "原生分组浏览滚动位置恢复",
+  );
+  checks.push(
+    "发行 WebView 标准默认、实体/部位层级与折叠、六档候选尺寸、虚拟行不重叠、独立滚动及皮肤/部位详情切换",
+  );
   await page.evaluate(() =>
-    localStorage.setItem("apmm.resource-layout.heroes", "list"),
+    localStorage.setItem("apmm.resource-layout.heroes", "compact"),
   );
   await page.reload();
   await page.locator(".nav-item").filter({ hasText: "角色" }).first().click();
-  await page.locator('.resource-scroll[data-layout="compact"]').waitFor();
+  await page
+    .locator('.resource-scroll[data-layout="list"] .resource-list-entity')
+    .first()
+    .waitFor();
   await page.locator(".nav-item").filter({ hasText: "卡面" }).first().click();
   await page.locator('.resource-scroll[data-layout="list"]').waitFor();
   await select("预览尺寸", "特大");
   await delay(120);
   assert.equal(
     await page
-      .locator(".compact-part .candidate-apply .asset-image")
+      .locator(".compact-part .candidate")
       .first()
       .evaluate((el) => el.getBoundingClientRect().height),
     144,
@@ -333,7 +438,7 @@ try {
     path: path.join(output, "settings-directories.png"),
   });
   checks.push(
-    "旧角色 list 偏好迁为 compact，卡面独立默认列表且支持特大；设置默认页和顺序正确",
+    "旧角色 compact 偏好迁为部位展开，卡面独立默认部位展开且支持特大；设置默认页和顺序正确",
   );
   assert.deepEqual(errors, []);
   const report = {

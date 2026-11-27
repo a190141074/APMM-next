@@ -1,5 +1,6 @@
 // 原版、候选、比较和管理按钮共用同一布局，列表模式仅控制标题、选择和候选数量。
 // 修改日期：2026-11-26。单张补图保持精确范围，并支持进入资产工作台。
+// 修改日期：2026-11-28。皮肤标题下不重复标记；资产与定位位于原图左侧，原版和候选之间独立分隔。
 import {
   Plus,
   Check,
@@ -7,6 +8,7 @@ import {
   Maximize2,
   MoreHorizontal,
   LoaderCircle,
+  Images,
 } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { useResourceActions } from "../hooks/useResourceActions";
@@ -18,6 +20,7 @@ export function ResourceCandidateRow({
   row: r,
   actions,
   byPart = false,
+  showVariant = byPart,
   focusKey,
   compact = false,
   selected,
@@ -27,6 +30,7 @@ export function ResourceCandidateRow({
   row: ResourceRecord;
   actions: ReturnType<typeof useResourceActions>;
   byPart?: boolean;
+  showVariant?: boolean;
   focusKey?: string;
   compact?: boolean;
   selected?: boolean;
@@ -61,17 +65,27 @@ export function ResourceCandidateRow({
             {selected && <Check size={12} />}
           </button>
         )}
-        <h3>{compact ? r.entityName : r.resourceLabel || r.sectionLabel}</h3>
-        {byPart && <Badge>{r.variantLabel}</Badge>}
+        <h3>
+          {compact && !byPart
+            ? r.entityName
+            : r.resourceLabel || r.sectionLabel}
+        </h3>
+        {showVariant && <Badge>{r.variantLabel}</Badge>}
         <code>{r.fullName}</code>
         <small className="resource-row-status" role="status" aria-atomic="true">
           {applying ? (
             <>
-              <LoaderCircle size={12} className="resource-pending-spinner" aria-hidden="true" />
+              <LoaderCircle
+                size={12}
+                className="resource-pending-spinner"
+                aria-hidden="true"
+              />
               {target === null ? "还原处理中…" : "应用处理中…"}
             </>
           ) : (
-            <>{r.files.length} 个候选 {r.disabled ? "· 已禁用" : ""}</>
+            <>
+              {r.files.length} 个候选 {r.disabled ? "· 已禁用" : ""}
+            </>
           )}
         </small>
         {(!r.originalUrl || r.originalStatus === "cache") && (
@@ -88,11 +102,6 @@ export function ResourceCandidateRow({
           >
             {r.originalUrl ? "提取无损原图" : "补齐本地原图"}
           </button>
-        )}
-        {r.section !== "temporary" && (
-          <button className="text-button" onClick={() => openAssetWorkbench({
-            resourceKey: r.key, category: r.category, entityId: r.entityId, section: r.section,
-          })}>在资产工具中查看</button>
         )}
         {r.disabled && (
           <button
@@ -114,6 +123,49 @@ export function ResourceCandidateRow({
           </button>
         )}
       </div>
+      {(r.section !== "temporary" || outimgPath) && (
+        <div className="candidate-resource-actions">
+          {r.section !== "temporary" && (
+            <button
+              type="button"
+              className="candidate-asset"
+              aria-label={`资产 ${r.canonical}`}
+              title="在资产工具中查看"
+              onClick={() =>
+                openAssetWorkbench({
+                  resourceKey: r.key,
+                  category: r.category,
+                  entityId: r.entityId,
+                  section: r.section,
+                })
+              }
+            >
+              <Images size={15} />
+              <span>资产</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="candidate-reveal"
+            aria-label={"定位原图文件 " + r.canonical}
+            title={
+              outimgPath
+                ? "在文件资源管理器中定位原图"
+                : "尚未提取本地 outimg 原图"
+            }
+            disabled={!outimgPath}
+            onClick={() =>
+              outimgPath &&
+              void act(() =>
+                api.command(IPC.outimg_reveal, { path: outimgPath }),
+              )
+            }
+          >
+            <FolderOpen size={15} />
+            <span>定位</span>
+          </button>
+        </div>
+      )}
       <div className="candidate-strip" aria-busy={applying}>
         <div
           className={`candidate ${!r.activeHash || r.disabled ? "applied" : ""} ${applying && target === null ? "is-pending" : ""}`}
@@ -159,6 +211,7 @@ export function ResourceCandidateRow({
             <Maximize2 size={14} />
           </button>
         </div>
+        <span className="candidate-divider" aria-hidden="true" />
         {r.files.slice(0, compact ? 3 : undefined).map((f) => (
           <div
             className={`candidate ${!r.disabled && r.activeHash === f.hash ? "applied" : ""} ${applying && target === f.hash ? "is-pending" : ""}`}
@@ -181,7 +234,10 @@ export function ResourceCandidateRow({
               />
               {applying && target === f.hash && (
                 <span className="candidate-pending-overlay" aria-hidden="true">
-                  <LoaderCircle size={18} className="resource-pending-spinner" />
+                  <LoaderCircle
+                    size={18}
+                    className="resource-pending-spinner"
+                  />
                   <span>应用中</span>
                 </span>
               )}
@@ -230,22 +286,6 @@ export function ResourceCandidateRow({
           </button>
         )}
       </div>
-      {outimgPath && (
-        <button
-          type="button"
-          className="candidate-reveal"
-          aria-label={"定位原图文件 " + r.canonical}
-          title="在文件资源管理器中定位原图"
-          onClick={() =>
-            void act(() =>
-              api.command(IPC.outimg_reveal, { path: outimgPath }),
-            )
-          }
-        >
-          <FolderOpen size={16} />
-          <span>定位</span>
-        </button>
-      )}
     </article>
   );
 }

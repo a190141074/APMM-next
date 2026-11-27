@@ -1,7 +1,12 @@
 // 列表与卡片按可见资源的位置衔接；动画只影响展示，快速切换和卸载均可取消。
+// 修改日期：2026-11-28。两种浏览模式保留各自滚动位置，并迁移旧紧凑布局。
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useAppearance } from "./useAppearance";
-type Layout = "grid" | "list" | "compact";
+import {
+  readResourceLayout,
+  type ResourceLayout,
+} from "../core/domain/resourcePresentation";
+type Layout = ResourceLayout;
 const positions = new Map<string, number>();
 export function useResourceLayout(
   ref: RefObject<HTMLElement>,
@@ -9,26 +14,22 @@ export function useResourceLayout(
   initialScroll = 0,
   category = route,
 ) {
-  const [layout, setLayout] = useState<Layout>(() => {
-    const saved = localStorage.getItem(`apmm.resource-layout.${route}`);
-    if (category === "heroes" && (saved === "list" || saved === "compact"))
-      return "compact";
-    return saved === "grid" || saved === "list"
-      ? saved
-      : category === "cards"
-        ? "list"
-        : "grid";
-  });
+  const [layout, setLayout] = useState<Layout>(() =>
+    readResourceLayout(localStorage, route, category),
+  );
   const { appearance } = useAppearance();
   const rects = useRef(new Map<string, DOMRect>());
   const animations = useRef<Animation[]>([]);
   const frame = useRef(0);
+  const restoreFrame = useRef(0);
   const generation = useRef(0);
   const pendingScroll = useRef<number | null>(
     positions.get(`${route}.${layout}`) ?? initialScroll,
   );
-  const rememberScroll = (top: number) =>
-    positions.set(`${route}.${layout}`, top);
+  const rememberScroll = (top: number) => {
+    if (pendingScroll.current === null)
+      positions.set(`${route}.${layout}`, top);
+  };
   const cancel = () => {
     cancelAnimationFrame(frame.current);
     animations.current.forEach((a) => a.cancel());
@@ -56,12 +57,21 @@ export function useResourceLayout(
   };
   useLayoutEffect(() => {
     const root = ref.current;
+    const top = pendingScroll.current;
+    if (!root || top === null) return;
+    // 等新虚拟列表完成首帧测量后恢复；期间的截断事件不能覆盖目标布局的位置。
+    restoreFrame.current = requestAnimationFrame(() => {
+      root.scrollTop = top;
+      restoreFrame.current = requestAnimationFrame(() => {
+        pendingScroll.current = null;
+        positions.set(`${route}.${layout}`, root.scrollTop);
+      });
+    });
+    return () => cancelAnimationFrame(restoreFrame.current);
+  }, [layout, route, ref]);
+  useLayoutEffect(() => {
+    const root = ref.current;
     if (!root) return;
-    // 每种角色布局保留自己的位置；先挂载新布局再恢复，避免被旧高度截断。
-    if (pendingScroll.current !== null) {
-      root.scrollTop = pendingScroll.current;
-      pendingScroll.current = null;
-    }
     if (!rects.current.size) {
       delete root.dataset.layoutSwitching;
       return;

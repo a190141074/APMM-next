@@ -157,7 +157,7 @@ async function reset(name = "卡面", route = "cards") {
   await page.locator(".nav-item").filter({ hasText: "卡面" }).first().waitFor();
   assert.equal(await page.evaluate(async () => (await import("/src-ui/core/ipc/transport.ts")).native), false);
   await go(name, route);
-  await page.getByRole("button", { name: "列表模式", exact: true }).click();
+  await page.getByRole("button", { name: "紧凑", exact: true }).click();
   await page.locator('.resource-scroll[data-layout="list"]').waitFor();
   await page.locator(".compact-part").first().waitFor();
 }

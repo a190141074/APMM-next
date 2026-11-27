@@ -1,3 +1,4 @@
+// 修改日期：2026-11-28。紧凑列表保留实体归属，角色支持皮肤优先和部位优先。
 import { rankScopedSearch, type SearchMode } from "./resourceSearch";
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 import sectionDefinitions from "../../../config/sections.json";
@@ -43,7 +44,14 @@ export const labels: Record<Route, string> = {
   settings: "设置",
 };
 export type Filter = "all" | "applied" | "has-mod" | "no-mod";
-export { searchText, matchesSearch, editDistance, searchScore, rankSearch, type SearchMode } from "./resourceSearch";
+export {
+  searchText,
+  matchesSearch,
+  editDistance,
+  searchScore,
+  rankSearch,
+  type SearchMode,
+} from "./resourceSearch";
 export function slotOfResource(r: ResourceRecord) {
   return {
     category: registeredCategory(r),
@@ -142,6 +150,90 @@ export function groupResources(rows: ResourceRecord[], route: Route) {
   return [...groups.entries()].map(([key, resources]) => ({ key, resources }));
 }
 export type ResourceGroup = ReturnType<typeof groupResources>[number];
+export type ResourceListEntry =
+  | {
+      kind: "heading";
+      key: string;
+      label: string;
+      count: number;
+      depth: 0 | 1;
+      entity: boolean;
+    }
+  | { kind: "resource"; key: string; row: ResourceRecord; depth: 0 | 1 };
+/** 展示层保留原记录与槽位身份；折叠键包含实体，避免同名部位跨组联动。 */
+export function resourceListEntries(
+  rows: ResourceRecord[],
+  collapsed: ReadonlySet<string> = new Set(),
+  order: "skin" | "part" = "skin",
+): ResourceListEntry[] {
+  const entries: ResourceListEntry[] = [];
+  const hierarchical = ["heroes", "monsters", "chips"].includes(
+    rows[0]?.category,
+  );
+  const entities = hierarchical
+    ? groupResources(rows, rows[0].category as Route)
+    : [{ key: "flat", resources: rows }];
+  for (const group of entities) {
+    const entityKey = JSON.stringify([
+      "entity",
+      group.resources[0]?.category,
+      group.key,
+    ]);
+    if (hierarchical) {
+      entries.push({
+        kind: "heading",
+        key: entityKey,
+        label: group.resources[0].entityName,
+        count: group.resources.length,
+        depth: 0,
+        entity: true,
+      });
+      if (collapsed.has(entityKey)) continue;
+    }
+    const skinFirst =
+      group.resources[0]?.category === "heroes" && order === "skin";
+    const parts = hierarchical
+      ? variantGroups(group.resources, !skinFirst)
+      : [
+          ...group.resources
+            .reduce((parts, row) => {
+              const part = parts.get(row.section) ?? {
+                key: row.section,
+                label: row.sectionLabel,
+                rows: [],
+              };
+              part.rows.push(row);
+              parts.set(row.section, part);
+              return parts;
+            }, new Map<string, { key: string; label: string; rows: ResourceRecord[] }>())
+            .values(),
+        ];
+    for (const part of parts) {
+      const partKey = JSON.stringify([
+        skinFirst ? "skin" : "part",
+        entityKey,
+        part.key,
+      ]);
+      entries.push({
+        kind: "heading",
+        key: partKey,
+        label: part.label,
+        count: part.rows.length,
+        depth: hierarchical ? 1 : 0,
+        entity: false,
+      });
+      if (collapsed.has(partKey)) continue;
+      for (const row of part.rows)
+        entries.push({
+          kind: "resource",
+          key: row.key,
+          row,
+          depth: hierarchical ? 1 : 0,
+        });
+    }
+  }
+  return entries;
+}
 export function resourceGroupSummary({ resources }: ResourceGroup) {
   return {
     cover:

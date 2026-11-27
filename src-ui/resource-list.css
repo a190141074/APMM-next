@@ -1,4 +1,5 @@
 /* 直接列表采用紧凑候选行，保留原版、应用、比较和管理的独立点击区域。 */
+/* 修改日期：2026-11-28。图标浏览入口保留紧凑切换，并区分实体与下属分组。 */
 .resource-view-mode {
   display: flex;
   gap: 3px;
@@ -55,9 +56,11 @@
   color: var(--accent);
 }
 .resource-view-mode button {
-  display: grid;
-  place-items: center;
-  width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 7px;
   height: 28px;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -170,6 +173,13 @@
   margin-left: auto;
   color: var(--muted);
   font-size: 11px;
+}
+.resource-list-entity {
+  background: var(--surface-alt);
+  border-left: 3px solid var(--accent);
+}
+.resource-list-child {
+  padding-left: 14px;
 }
 .resource-list .compact-part {
   position: relative;

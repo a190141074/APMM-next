@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isResourceSize,
   readResourceSize,
+  readResourceLayout,
   resourceSizeOptions,
   resourceSizeOrder,
   resourceSizes,
@@ -38,10 +39,16 @@ describe("六档资源尺寸偏好", () => {
       ).toBe(true);
     }
   });
-  it("默认统一中档，不沿用不同板块的独立值", () => {
+  it("默认统一标准档，不沿用不同板块的独立值", () => {
     const s = storage({ "apmm.resource-size.heroes": "xlarge" });
-    expect(readResourceSize(s, "heroes")).toBe("medium");
-    expect(readResourceSize(s, "cards")).toBe("medium");
+    expect(readResourceSize(s, "heroes")).toBe("standard");
+    expect(readResourceSize(s, "cards")).toBe("standard");
+    expect(
+      readResourceSize(
+        storage({ "apmm.resource-size-unified": "false" }),
+        "monsters",
+      ),
+    ).toBe("standard");
   });
   it("统一大小读取全局值，取消后读取各板块独立值", () => {
     const values = {
@@ -64,7 +71,41 @@ describe("六档资源尺寸偏好", () => {
           storage({ "apmm.resource-size-global": value }),
           "heroes",
         ),
-      ).toBe("medium");
+      ).toBe("standard");
     }
+  });
+});
+
+describe("资源浏览偏好迁移", () => {
+  it("旧角色紧凑模式迁为紧凑列表，显式卡片与列表偏好保留", () => {
+    expect(
+      readResourceLayout(
+        storage({ "apmm.resource-layout.heroes": "compact" }),
+        "heroes",
+      ),
+    ).toBe("list");
+    expect(
+      readResourceLayout(
+        storage({ "apmm.resource-layout.heroes": "grid" }),
+        "heroes",
+      ),
+    ).toBe("grid");
+    expect(
+      readResourceLayout(
+        storage({ "apmm.resource-layout.monsters": "list" }),
+        "monsters",
+      ),
+    ).toBe("list");
+  });
+  it("卡面默认展开，实体分类默认分组，板块偏好仍按独立 key 读取", () => {
+    expect(readResourceLayout(storage({}), "cards")).toBe("list");
+    expect(readResourceLayout(storage({}), "heroes")).toBe("grid");
+    expect(
+      readResourceLayout(
+        storage({ "apmm.resource-layout.custom": "list" }),
+        "custom",
+        "heroes",
+      ),
+    ).toBe("list");
   });
 });

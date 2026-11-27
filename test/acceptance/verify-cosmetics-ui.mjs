@@ -246,7 +246,7 @@ try {
 
   await card("portraits").click();
   await page.locator(".resource-page h1").filter({ hasText: "头像" }).waitFor();
-  await page.getByRole("button", { name: "列表模式", exact: true }).click();
+  await page.getByRole("button", { name: "紧凑", exact: true }).click();
   await page.getByRole("button", { name: "全部装扮", exact: true }).click();
   await card("profile-backgrounds").click();
   await page.locator(".resource-page h1").filter({ hasText: "名片与背景" }).waitFor();

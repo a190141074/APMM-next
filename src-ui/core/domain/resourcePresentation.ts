@@ -1,4 +1,5 @@
 // 六档预览共用尺寸定义；列表与详情的候选卡必须使用相同的实际边长。
+// 修改日期：2026-11-28。缺省尺寸使用标准档，紧凑布局与角色排列独立保存。
 import type { CSSProperties } from "react";
 export const resourceSizes = {
   tiny: {
@@ -73,7 +74,7 @@ export function isResourceSize(
 ): value is ResourceSize {
   return !!value && Object.hasOwn(resourceSizes, value);
 }
-/** 统一模式只读全局档位，独立模式保留各板块偏好；无效旧值回退到中档。 */
+/** 统一模式只读全局档位，独立模式保留各板块偏好；缺省或无效值使用标准档。 */
 export function readResourceSize(
   storage: Pick<Storage, "getItem">,
   route: string,
@@ -83,7 +84,29 @@ export function readResourceSize(
       ? "apmm.resource-size-global"
       : "apmm.resource-size." + route;
   const value = storage.getItem(key);
-  return isResourceSize(value) ? value : "medium";
+  return isResourceSize(value) ? value : "standard";
+}
+export type ResourceLayout = "grid" | "list";
+export type ResourceListOrder = "skin" | "part";
+/** 角色紧凑排列独立保存，不改变资源身份或其他分类的实体、部位层级。 */
+export function readResourceListOrder(
+  storage: Pick<Storage, "getItem">,
+  route: string,
+): ResourceListOrder {
+  return storage.getItem(`apmm.resource-list-order.${route}`) === "part"
+    ? "part"
+    : "skin";
+}
+/** 迁移旧角色紧凑布局，保留分类和装扮板块独立保存的有效选择。 */
+export function readResourceLayout(
+  storage: Pick<Storage, "getItem">,
+  route: string,
+  category = route,
+): ResourceLayout {
+  const saved = storage.getItem(`apmm.resource-layout.${route}`);
+  if (saved === "grid" || saved === "list") return saved;
+  if (category === "heroes" && saved === "compact") return "list";
+  return category === "cards" ? "list" : "grid";
 }
 export function resourceSizeStyle(size: ResourceSize): CSSProperties {
   const metrics = resourceSizes[size];

@@ -1,24 +1,20 @@
-// 旧版式列表按部位直接展开；虚拟化仅裁剪界面，候选身份和应用继续使用原始记录。
+// 紧凑列表按实体及其皮肤或部位展开；虚拟化仅裁剪界面，候选操作使用原始记录。
+// 修改日期：2026-11-28。角色支持皮肤优先和部位优先，怪物保留实体、部位层级。
 import { useMemo, useState, useLayoutEffect, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
-import { resourceGroupKey } from "../core/domain/resources";
+import {
+  resourceGroupKey,
+  resourceListEntries,
+} from "../core/domain/resources";
 import {
   resourceSizes,
   type ResourceSize,
+  type ResourceListOrder,
 } from "../core/domain/resourcePresentation";
 import { useResourceActions } from "../hooks/useResourceActions";
 import { ResourceCandidateRow } from "./ResourceCandidateRow";
-type Entry =
-  | {
-      key: string;
-      kind: "heading";
-      label: string;
-      count: number;
-      section: string;
-    }
-  | { key: string; kind: "resource"; row: ResourceRecord };
 export function ResourceList({
   rows,
   scrollRef,
@@ -27,6 +23,7 @@ export function ResourceList({
   selected,
   onSelect,
   onMore,
+  order = "skin",
 }: {
   rows: ResourceRecord[];
   scrollRef: RefObject<HTMLDivElement>;
@@ -35,33 +32,14 @@ export function ResourceList({
   selected: Set<string>;
   onSelect: (key: string) => void;
   onMore: (key: string) => void;
+  order?: ResourceListOrder;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const actions = useResourceActions(rows);
-  const entries = useMemo(() => {
-    const groups = new Map<string, ResourceRecord[]>();
-    for (const row of rows) {
-      const group = groups.get(row.section) || [];
-      group.push(row);
-      groups.set(row.section, group);
-    }
-    return [...groups].flatMap(([section, items]): Entry[] => [
-      {
-        kind: "heading",
-        key: `section:${section}`,
-        label: items[0].sectionLabel,
-        count: items.length,
-        section,
-      },
-      ...(collapsed.has(section)
-        ? []
-        : items.map((row) => ({
-            kind: "resource" as const,
-            key: row.key,
-            row,
-          }))),
-    ]);
-  }, [rows, collapsed]);
+  const entries = useMemo(
+    () => resourceListEntries(rows, collapsed, order),
+    [rows, collapsed, order],
+  );
   const virtual = useVirtualizer({
     count: entries.length,
     getScrollElement: () => scrollRef.current,
@@ -79,7 +57,7 @@ export function ResourceList({
         .forEach((element) => virtual.measureElement(element));
     });
     return () => cancelAnimationFrame(frame);
-  }, [size, width, virtual, scrollRef]);
+  }, [size, width, order, virtual, scrollRef]);
   return (
     <>
       <div
@@ -93,36 +71,44 @@ export function ResourceList({
               key={item.key}
               data-index={item.index}
               ref={virtual.measureElement}
-              className="resource-list-position"
+              className={`resource-list-position ${entry.depth ? "resource-list-child" : ""}`}
               style={{ transform: `translateY(${item.start}px)` }}
             >
               {entry.kind === "heading" ? (
                 <button
-                  className="resource-list-heading"
-                  aria-expanded={!collapsed.has(entry.section)}
+                  className={`resource-list-heading ${entry.entity ? "resource-list-entity" : ""}`}
+                  data-group-key={entry.key}
+                  aria-expanded={!collapsed.has(entry.key)}
                   onClick={() =>
                     setCollapsed((current) => {
                       const next = new Set(current);
-                      next.has(entry.section)
-                        ? next.delete(entry.section)
-                        : next.add(entry.section);
+                      next.has(entry.key)
+                        ? next.delete(entry.key)
+                        : next.add(entry.key);
                       return next;
                     })
                   }
                 >
-                  {collapsed.has(entry.section) ? (
+                  {collapsed.has(entry.key) ? (
                     <ChevronRight size={15} />
                   ) : (
                     <ChevronDown size={15} />
                   )}
                   <strong>{entry.label}</strong>
-                  <span>{entry.count} 个资源</span>
+                  <span>
+                    {entry.count} {entry.entity ? "个部位" : "个资源"}
+                  </span>
                 </button>
               ) : (
                 <ResourceCandidateRow
                   row={entry.row}
                   actions={actions}
                   compact
+                  byPart={entry.depth === 1}
+                  showVariant={
+                    entry.depth === 1 &&
+                    !(entry.row.category === "heroes" && order === "skin")
+                  }
                   selected={selected.has(resourceGroupKey(entry.row))}
                   onSelect={() => onSelect(resourceGroupKey(entry.row))}
                   onMore={() => onMore(resourceGroupKey(entry.row))}

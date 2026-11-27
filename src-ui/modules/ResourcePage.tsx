@@ -1,3 +1,4 @@
+// 修改日期：2026-11-28。重复点击紧凑按钮切换角色排列，分组和候选操作保留原资源身份。
 import { ResourceDetail } from "./ResourceDetail";
 import { ResourceList } from "./ResourceList";
 import { ResourceGroupCard } from "./ResourceGroupCard";
@@ -5,6 +6,7 @@ import {
   resourceSizes,
   resourceSizeStyle,
   readResourceSize,
+  readResourceListOrder,
   type ResourceSize,
 } from "../core/domain/resourcePresentation";
 import { useResourceLayout } from "../hooks/useResourceLayout";
@@ -15,6 +17,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   LayoutGrid,
   List,
+  ListTree,
   FolderOpen,
   CheckSquare,
 } from "lucide-react";
@@ -33,7 +36,10 @@ import { useActions } from "../hooks/useApp";
 import { Empty } from "../shared/Ui";
 import { ResourceSizeControls } from "./ResourceSizeControls";
 import { ResourceSelectionBar } from "./ResourceSelectionBar";
-import { resourceSelection, toggleCurrentResults } from "../core/domain/resourceSelection";
+import {
+  resourceSelection,
+  toggleCurrentResults,
+} from "../core/domain/resourceSelection";
 import { ThemedSelect } from "../shared/ThemedSelect";
 const memory = new Map<
   string,
@@ -77,11 +83,15 @@ export function ResourcePage({
   const [size, setSize] = useState<ResourceSize>(() =>
     readResourceSize(localStorage, stateKey),
   );
+  const [listOrder, setListOrder] = useState(() =>
+    readResourceListOrder(localStorage, stateKey),
+  );
   const [selected, setSelected] = useState<Set<string>>(
     new Set(initial?.selected),
   );
   const [detail, setDetail] = useState<string | null>(null);
-  const { api, act, applyResources, pendingTargets, notice, setNotice } = useActions();
+  const { api, act, applyResources, pendingTargets, notice, setNotice } =
+    useActions();
   const page = useRef<HTMLDivElement>(null);
   const detailOpener = useRef<HTMLElement | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -91,6 +101,16 @@ export function ResourcePage({
     rememberScroll,
   } = useResourceLayout(scroll, stateKey, initial?.scroll || 0, route);
   const scrollPosition = useRef(initial?.scroll || 0);
+  const compact = () => {
+    if (layout !== "list") {
+      changeLayout("list");
+    } else if (route === "heroes") {
+      const next = listOrder === "skin" ? "part" : "skin";
+      localStorage.setItem(`apmm.resource-list-order.${stateKey}`, next);
+      setListOrder(next);
+      scroll.current?.scrollTo({ top: 0 });
+    }
+  };
   const [width, setWidth] = useState(900);
   const filtered = useMemo(
     () =>
@@ -109,20 +129,13 @@ export function ResourcePage({
       ),
     [resources, route, search, filter, section, searchMode],
   );
-  const compact = layout === "compact";
   const columns = Math.max(
     1,
-    Math.floor(
-      width /
-        (compact
-          ? resourceSizes[size].heroCardWidth
-          : resourceSizes[size].cardWidth),
-    ),
+    Math.floor(width / resourceSizes[size].cardWidth),
   );
-  const height = compact
-    ? resourceSizes[size].heroRowHeight
-    : resourceSizes[size].cardHeight;
+  const height = resourceSizes[size].cardHeight;
   const virtual = useVirtualizer({
+    enabled: layout === "grid",
     count: layout !== "list" ? Math.ceil(groups.length / columns) : 0,
     getScrollElement: () => scroll.current,
     estimateSize: () => height,
@@ -159,7 +172,11 @@ export function ResourcePage({
     ).entries(),
   ];
   const fullGroups = useMemo(
-    () => groupResources(resources.filter((r) => r.category === route), route),
+    () =>
+      groupResources(
+        resources.filter((r) => r.category === route),
+        route,
+      ),
     [resources, route],
   );
   const detailGroup = fullGroups.find((g) => g.key === detail);
@@ -167,18 +184,23 @@ export function ResourcePage({
   const openDetail = (key: string) => {
     const active = document.activeElement;
     detailOpener.current =
-      active instanceof HTMLElement && page.current?.contains(active) ? active : null;
+      active instanceof HTMLElement && page.current?.contains(active)
+        ? active
+        : null;
     setDetail(key);
   };
   useLayoutEffect(() => {
     if (detailGroup) {
-      page.current?.querySelector<HTMLButtonElement>(".detail-back")
+      page.current
+        ?.querySelector<HTMLButtonElement>(".detail-back")
         ?.focus({ preventScroll: true });
     } else {
       // 返回时恢复触发按钮的焦点，不抢走侧栏或搜索框的后续焦点。
       const active = document.activeElement;
-      if (detailOpener.current?.isConnected &&
-          (active === document.body || (active && page.current?.contains(active))))
+      if (
+        detailOpener.current?.isConnected &&
+        (active === document.body || (active && page.current?.contains(active)))
+      )
         detailOpener.current.focus({ preventScroll: true });
       detailOpener.current = null;
     }
@@ -221,7 +243,7 @@ export function ResourcePage({
     else setSize(readResourceSize(localStorage, stateKey));
   };
   const selectionGroups = useMemo(
-    () => layout === "list" ? groupResources(filtered, route) : groups,
+    () => (layout === "list" ? groupResources(filtered, route) : groups),
     [layout, filtered, route, groups],
   );
   const selection = useMemo(
@@ -229,7 +251,10 @@ export function ResourcePage({
     [selectionGroups, selected, pendingTargets],
   );
   return (
-    <div ref={page} className={`resource-page ${detailGroup ? "showing-detail" : ""}`}>
+    <div
+      ref={page}
+      className={`resource-page ${detailGroup ? "showing-detail" : ""}`}
+    >
       <div className="resource-toolbar">
         <div className="resource-heading">
           <h1>
@@ -274,20 +299,25 @@ export function ResourcePage({
             aria-label="资源布局"
           >
             <button
-              title={route === "heroes" ? "紧凑模式" : "列表模式"}
-              aria-label={route === "heroes" ? "紧凑模式" : "列表模式"}
-              aria-pressed={
-                layout === (route === "heroes" ? "compact" : "list")
+              title={
+                route === "heroes"
+                  ? `紧凑 · ${listOrder === "skin" ? "皮肤优先" : "部位优先"}（再次点击切换）`
+                  : "紧凑"
               }
-              onClick={() =>
-                changeLayout(route === "heroes" ? "compact" : "list")
-              }
+              aria-label="紧凑"
+              aria-pressed={layout === "list"}
+              data-order={route === "heroes" ? listOrder : "part"}
+              onClick={compact}
             >
-              <List size={16} />
+              {route === "heroes" && listOrder === "skin" ? (
+                <ListTree size={16} />
+              ) : (
+                <List size={16} />
+              )}
             </button>
             <button
-              title="卡片模式"
-              aria-label="卡片模式"
+              title="分组浏览"
+              aria-label="分组浏览"
               aria-pressed={layout === "grid"}
               onClick={() => changeLayout("grid")}
             >
@@ -302,12 +332,18 @@ export function ResourcePage({
           />
           <button
             className="icon-button"
-            title={selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"}
-            aria-label={selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"}
+            title={
+              selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"
+            }
+            aria-label={
+              selection.allVisibleSelected ? "取消选择当前结果" : "全选当前结果"
+            }
             aria-pressed={selection.allVisibleSelected}
             disabled={!selectionGroups.length}
             onClick={() =>
-              setSelected((current) => toggleCurrentResults(selectionGroups, current))
+              setSelected((current) =>
+                toggleCurrentResults(selectionGroups, current),
+              )
             }
           >
             <CheckSquare size={18} />
@@ -348,7 +384,7 @@ export function ResourcePage({
           rememberScroll(e.currentTarget.scrollTop);
         }}
       >
-        {!groups.length ? (
+        {!(layout === "list" ? filtered.length : groups.length) ? (
           <Empty
             title="还没有找到资源"
             detail="调整筛选条件，导入 Mod，或安装辅助插件提取游戏原图。"
@@ -362,6 +398,7 @@ export function ResourcePage({
             selected={selected}
             onSelect={toggle}
             onMore={openDetail}
+            order={listOrder}
           />
         ) : (
           <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
@@ -382,7 +419,6 @@ export function ResourcePage({
                       key={g.key}
                       group={g}
                       route={route}
-                      compact={compact}
                       selected={selected.has(g.key)}
                       onSelect={() => toggle(g.key)}
                       onOpen={() => openDetail(g.key)}

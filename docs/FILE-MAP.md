@@ -30,7 +30,7 @@
 
 `src-ui/app/App.tsx` 编排导航和页面生命周期；`modules/` 放置页面与直接子组件；`hooks/` 处理查询和订阅；`core/services/` 封装 IPC；`core/domain/` 保存纯业务规则；`core/ipc/generated/` 由 Rust 生成。
 
-总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 展开候选，`ResourceCandidateRow.tsx` 展示原版、候选及 outimg 定位，`ResourceGroupCard.tsx` 展示完整实体的大卡片与角色横向紧凑卡，`core/domain/resourcePresentation.ts` 统一六档尺寸与偏好读取，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
+总览入口为 `OverviewPage.tsx`；资源页面由 `ResourcePage.tsx` 编排，`ResourceList.tsx` 保留实体归属，角色支持皮肤优先与部位优先，怪物保持实体、部位层级，规则位于 `core/domain/resources.ts`；`ResourceCandidateRow.tsx` 在原图左侧独立展示资产与 outimg 定位按钮，原版与候选之间用竖线区分，`ResourceGroupCard.tsx` 提供完整实体的分组入口，`core/domain/resourcePresentation.ts` 统一六档尺寸、标准默认值、紧凑排列和旧布局偏好迁移，`ResourceSizeControls.tsx` 共用尺寸面板和统一开关；工坊位于 `WorkshopPage.tsx` 与 `modules/workshop/`；作者模式位于 `AuthorPage.tsx` 与 `modules/author/`。关于与作者开关在设置中。
 
 搜索规则位于 `core/domain/resourceSearch.ts`，资源对象的规范化身份、别名与名称词元使用弱引用预处理；`resourceSearchCache.ts` 只缓存当前资源数组版本内的下标和评分，同时限制条目数与结果总量。`resources.ts` 保留筛选与完整实体分组，`ResourcePage.tsx` 通过共享筛选入口读取，资源快照或增量更新产生新数组时自然失效。定向测试为 `test/frontend/core/domain/resourceSearch.test.ts`，规模基准为 `test/benchmarks/resource-search.mjs`；运行说明见[测试入口](../test/README.md)。
 

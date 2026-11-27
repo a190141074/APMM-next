@@ -150,7 +150,7 @@ try {
 
   await page.getByRole("button", { name: "卡面", exact: true }).click();
   await page.locator('main[data-route="cards"]').waitFor();
-  await page.getByRole("button", { name: "列表模式", exact: true }).click();
+  await page.getByRole("button", { name: "紧凑", exact: true }).click();
   const reveal = page.getByRole("button", {
     name: "定位原图文件 UT_Card_10001",
   });

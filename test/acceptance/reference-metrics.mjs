@@ -1,8 +1,8 @@
 // 发行 WebView 的真实性能/故障验收：固定 B 盘夹具、真实 IPC、独立桌面与原生进程采样。
+// 修改记录：2026-11-27，首行指标使用接收时采样，不混入后续等待。
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { spawn, spawnSync } from "node:child_process";
-import { createInterface } from "node:readline";
 import {
   cpSync,
   existsSync,
@@ -21,12 +21,15 @@ import {
   summarize,
   summarizeMemory,
   validateBuild,
+  waitForLauncherLine,
 } from "./reference-metrics-helpers.mjs";
 import {
   attachWebView,
+  captureCloseState,
   incrementalLogCount,
   installProbe,
   invokeNative,
+  requestMetricsWindowClose,
   waitForSync,
 } from "./reference-metrics-webview.mjs";
 
@@ -143,18 +146,12 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
   let browser;
   let sampler;
   let result;
+  const closeDiagnostics = { events: [] };
   try {
-    const native = await new Promise((resolve, reject) => {
-      const lines = createInterface({ input: launcher.stdout });
-      lines.once("line", (line) => {
-        lines.close();
-        resolve(JSON.parse(line));
-      });
-      launcher.once("error", reject);
-      launcher.once("exit", (code) =>
-        reject(new Error(`独立桌面启动失败：${code}`)),
-      );
-    });
+    const { native, launchToLauncherLineMs } = await waitForLauncherLine(
+      launcher,
+      launchStartedAt,
+    );
     assert.ok(native.desktop, "启动器必须返回独立 Windows desktop 标识");
     const processInfo = processCreation(native.pid);
     sampler = spawn(
@@ -182,6 +179,16 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
     );
     browser = attached.browser;
     const page = attached.page;
+    page.on("close", () =>
+      closeDiagnostics.events.push({ event: "page-close", at: Date.now() }),
+    );
+    page.on("pageerror", (error) =>
+      closeDiagnostics.events.push({
+        event: "page-error",
+        message: String(error),
+        at: Date.now(),
+      }),
+    );
     page.setDefaultTimeout(180000);
     await installProbe(page);
     await page.locator(".overview-version-card").first().waitFor();
@@ -223,6 +230,12 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
       clearInterval(value.timer);
       return value.stats;
     });
+    assert.ok(probe.calls > 0, "没有观测到 Tauri custom protocol IPC 请求");
+    assert.equal(
+      probe.unmeasuredBodyCount,
+      0,
+      "存在无法测量请求体字节的 IPC 调用",
+    );
     const samples = [
       processInfo.firstSample,
       ...(existsSync(samplePath)
@@ -239,7 +252,7 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
     result = {
       label,
       createdEpochMs: processInfo.createdEpochMs,
-      launchToLauncherLineMs: Date.now() - launchStartedAt,
+      launchToLauncherLineMs,
       cdpConnectPollMs: attached.connectPollMs,
       cdpPollAttempts: attached.connectAttempts,
       cdpPollUpperBoundMs,
@@ -262,13 +275,18 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
         null,
       ipc: {
         method:
-          "installed wrapper around the real WebView2 __TAURI_INTERNALS__.invoke",
-        encoding: "UTF-8(JSON.stringify({command,args}))",
-        includes: "real command and args for invokes after instrumentation",
-        excludes: "CDP transport and Playwright control traffic",
+          "wrapper around real window.fetch calls to Tauri custom protocol IPC",
+        encoding:
+          "actual fetch init.body bytes; strings use UTF-8 and binary bodies use byteLength",
+        includes:
+          "real IPC request bodies and command paths after instrumentation",
+        excludes:
+          "response bytes, headers, CDP/Playwright traffic, and non-IPC image requests",
         calls: probe.calls,
-        utf8JsonBytes: probe.bytes,
-        byCommand: probe.commands,
+        requestBodyBytes: probe.bytes,
+        callsByCommand: probe.commandCalls,
+        requestBodyBytesByCommand: probe.commands,
+        unmeasuredBodyCount: probe.unmeasuredBodyCount,
       },
       uiHeartbeatMs: heartbeat,
       heartbeatSampler: {
@@ -313,23 +331,52 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
       count,
       "真实后台扫描识别的 PNG 数量与固定夹具不符",
     );
-    const close = page.getByRole("button", { name: "关闭", exact: true });
-    await close.click();
-    const naturalExit = await Promise.race([
+    const diagnoseClose = async (stage) => {
+      closeDiagnostics[stage] = await captureCloseState(
+        page,
+        launcher,
+        heartbeatPath,
+        stage,
+      );
+      writeFileSync(
+        path.join(output, "close-diagnostics.json"),
+        JSON.stringify(closeDiagnostics, null, 2),
+      );
+    };
+    await diagnoseClose("beforeClick");
+    await page.screenshot({ path: path.join(output, "before-close.png") });
+    closeDiagnostics.clickedAt = Date.now();
+    await requestMetricsWindowClose(page);
+    const naturalExitPending = Promise.race([
       launcherExit,
       sleep(8000).then(() => null),
     ]);
+    await diagnoseClose("afterClick");
+    const naturalExit = await naturalExitPending;
+    closeDiagnostics.naturalExit = naturalExit;
+    await diagnoseClose("afterWait");
+    if (naturalExit === null)
+      await page
+        .screenshot({ path: path.join(output, "close-failed.png") })
+        .catch(() => {});
     assert.notEqual(naturalExit, null, "关闭窗口后发行进程未自行退出");
     result.naturalExitCode = naturalExit;
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (launcher.exitCode === null && launcher.stdin.writable)
+    if (launcher.exitCode === null && launcher.stdin.writable) {
+      closeDiagnostics.cleanupStopRequested = true;
       launcher.stdin.end("stop\n");
+    }
     const exitResult = await Promise.race([
       launcherExit,
       sleep(8000).then(() => null),
     ]);
     assert.notEqual(exitResult, null, "独立桌面启动器关闭后未退出");
+    closeDiagnostics.cleanupExitCode = exitResult;
+    writeFileSync(
+      path.join(output, "close-diagnostics.json"),
+      JSON.stringify(closeDiagnostics, null, 2),
+    );
     if (sampler && !sampler.killed) sampler.kill();
     if (result) {
       const rows = existsSync(heartbeatPath)
@@ -345,6 +392,10 @@ async function runRound(label, appDir, gamePath, fixture, profilePath) {
         latencyMs: summarize(rows.map((row) => row.latencyMs)),
       };
       assert.ok(rows.length, "独立桌面窗口消息心跳没有样本");
+      writeFileSync(
+        path.join(output, "round-observed.json"),
+        JSON.stringify(result, null, 2),
+      );
     }
   }
   return result;

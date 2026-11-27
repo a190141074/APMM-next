@@ -1,5 +1,91 @@
 //! 回收中断与凭据边界测试，只使用任务工作盘隔离夹具。
+// 修改记录：2026-11-27，补充活动游戏文件独占锁的诊断与材料保留回归。
 use super::*;
+
+#[cfg(windows)]
+#[test]
+fn candidate_trash_active_game_lock_preserves_files_and_reports_unplanned_materials() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut f = Fixture::new();
+    let game = f.data.parent().unwrap().join("modimg");
+    fs::create_dir(&game).unwrap();
+    let game_file = game.join("cursor_up.png");
+    fs::write(&game_file, b"active game bytes").unwrap();
+    let game_path = game_file.canonicalize().unwrap();
+    let game_identity = crate::directory_files::file_identity(&game_file).unwrap();
+    let source = f.vault.join("shared.png");
+    let source_identity = identity(&source).unwrap();
+    get_resource(
+        &mut f.lib,
+        &f.slot.category,
+        &f.slot.hero_id,
+        &f.slot.section_key,
+        &f.slot.canonical,
+    )
+    .active_hash = Some(f.hash.clone());
+    Fixture::saved(&f.data, &f.lib).unwrap();
+    let library_bytes = fs::read(f.data.join("library.json")).unwrap();
+    let library = token(&f.lib).unwrap();
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&game_file)
+        .unwrap();
+    let reason = fs::File::open(&game_file).unwrap_err().to_string();
+    let data = f.data.clone();
+    let error = remove_at(
+        &f.data,
+        &f.vault,
+        &mut f.lib,
+        &f.slot,
+        &f.hash,
+        |lib, active| {
+            assert!(active);
+            crate::resource_transaction::apply_at(
+                &data,
+                &game,
+                &[("cursor_up".into(), None)],
+                || Fixture::saved(&data, lib),
+            )
+        },
+    )
+    .unwrap_err();
+    drop(lock);
+    eprintln!("活动游戏文件锁诊断：{error}");
+    assert_eq!(token(&f.lib).unwrap(), library);
+    assert_eq!(
+        fs::read(f.data.join("library.json")).unwrap(),
+        library_bytes
+    );
+    assert_eq!(fs::read(&source).unwrap(), b"candidate bytes");
+    assert_eq!(identity(&source).unwrap(), source_identity);
+    assert_eq!(fs::read(&game_file).unwrap(), b"active game bytes");
+    assert_eq!(
+        crate::directory_files::file_identity(&game_file).unwrap(),
+        game_identity
+    );
+    let pending = f.data.join("resource-transactions/pending");
+    let stage = game.join(".apmm-resource-transaction");
+    assert!(pending.is_dir());
+    assert!(!pending.join("plan.json").exists());
+    assert!(stage.is_dir());
+    assert!(crate::resource_journal::recover(&f.data).is_err());
+    assert!(pending.is_dir());
+    assert!(stage.is_dir());
+    let rows = list_at(&f.data, &f.vault).unwrap();
+    assert_eq!(rows[0].status, "aborted");
+    assert!(!rows[0].can_retry_cleanup);
+    assert!(retry_cleanup_at(&f.data, &f.vault, &f.lib, &rows[0].id)
+        .unwrap_err()
+        .contains("没有可重试的收尾操作"));
+    assert!(error.contains(game_path.to_str().unwrap()), "{error}");
+    assert!(error.contains(&reason), "{error}");
+    assert!(error.contains("尚未进入游戏文件发布"), "{error}");
+    assert!(error.contains("准备材料缺少持久计划"), "{error}");
+    assert!(error.contains("不能直接重试"), "{error}");
+    assert!(error.contains(pending.to_str().unwrap()), "{error}");
+    assert!(error.contains(stage.to_str().unwrap()), "{error}");
+}
 
 fn interrupted(f: &mut Fixture) -> String {
     assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -216,6 +302,7 @@ fn pending(f: &mut Fixture) -> String {
     })
     .unwrap();
     assert_eq!(record.status, "cleanup-pending");
+    assert!(record.can_retry_cleanup);
     drop(lock.into_inner());
     record.id
 }

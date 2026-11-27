@@ -1,4 +1,5 @@
 //! 成组资源应用持久事务，库发布通过线程内收据绑定到当前批次。
+// 修改记录：2026-11-27，明确准备失败的材料状态和重试边界。
 use crate::*;
 use std::cell::RefCell;
 static BATCH_LOCK: Mutex<()> = Mutex::new(());
@@ -36,7 +37,20 @@ pub(crate) fn apply_at(
     if ACTIVE.with(|active| active.borrow().is_some()) {
         return Err("资源事务不能嵌套".into());
     }
-    let journal = crate::resource_journal::Journal::begin(data, modimg, items)?;
+    let journal = crate::resource_journal::Journal::begin(data, modimg, items).map_err(|error| {
+        let pending = data.join("resource-transactions/pending");
+        let stage = modimg.join(".apmm-resource-transaction");
+        if pending.exists() || stage.exists() {
+            let boundary = if pending.join("plan.json").is_file() {
+                "准备材料已保留，须先完成资源事务恢复并核对原根、身份和摘要；不能直接重试或使用回收收尾重试"
+            } else {
+                "准备材料缺少持久计划，须先核对中断现场；仅解除占用不能直接重试，也不能使用回收收尾重试"
+            };
+            format!("{error}；本次调用尚未进入游戏文件发布；{boundary}；材料：{}；{}", pending.display(), stage.display())
+        } else {
+            format!("{error}；本次调用尚未进入游戏文件发布；如为文件占用，请关闭占用后核对原路径、身份和摘要再重试")
+        }
+    })?;
     ACTIVE.with(|active| *active.borrow_mut() = Some(journal.directory().to_path_buf()));
     let _guard = ActiveGuard;
     let result = (|| {

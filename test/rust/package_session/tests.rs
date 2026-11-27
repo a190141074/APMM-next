@@ -1,3 +1,4 @@
+// 修改记录：2026-11-27，分开验证可信队列兼容、凭据丢失与载荷完整性。
 use super::super::publication_tests::{fixture, png};
 use super::*;
 
@@ -73,7 +74,7 @@ fn publication_queue_resume_retains_metadata_and_checks_its_own_image_copy() {
     for secret in ["password", "decryptionKey", "credential"] {
         assert!(!String::from_utf8_lossy(&raw).contains(secret));
     }
-    let restored = Arc::new(Mutex::new(None));
+    let restored = state;
     restore_queue(&id, &root, &restored).unwrap();
     let slot = restored.lock().unwrap();
     let queue = slot.as_ref().unwrap();
@@ -86,11 +87,13 @@ fn publication_queue_resume_retains_metadata_and_checks_its_own_image_copy() {
     let mut bad = fs::read(&image_path).unwrap();
     bad[0] ^= 1;
     fs::write(&image_path, bad).unwrap();
-    let empty = Arc::new(Mutex::new(None));
-    assert!(restore_queue(&id, &root, &empty).is_err());
-    assert!(empty.lock().unwrap().is_none());
+    assert!(restore_queue(&id, &root, &restored)
+        .unwrap_err()
+        .contains("附件大小或摘要校验失败"));
     fs::rename(&image_path, image_path.with_extension("missing")).unwrap();
-    assert!(restore_queue(&id, &root, &empty).is_err());
+    assert!(restore_queue(&id, &root, &restored)
+        .unwrap_err()
+        .contains("会话图片缺失"));
     let mut invalid: serde_json::Value = serde_json::from_slice(&raw).unwrap();
     invalid["files"][0]["meta"]["provenance"]["partId"] = "missing".into();
     fs::write(
@@ -98,12 +101,15 @@ fn publication_queue_resume_retains_metadata_and_checks_its_own_image_copy() {
         serde_json::to_vec(&invalid).unwrap(),
     )
     .unwrap();
-    assert!(restore_queue(&id, &root, &empty).is_err());
-    assert!(empty.lock().unwrap().is_none());
+    assert!(restore_queue(&id, &root, &restored)
+        .unwrap_err()
+        .contains("子包不存在"));
+    assert_eq!(restored.lock().unwrap().as_ref().unwrap().files.len(), 2);
 }
 
 #[test]
-fn publication_queue_legacy_record_without_publications_or_attachments_resumes() {
+fn publication_queue_legacy_record_without_publications_or_attachments_resumes_with_trusted_queue()
+{
     let payload = png(8);
     let meta = PackageFileMeta {
         hash: sha256_bytes(&payload),
@@ -120,7 +126,7 @@ fn publication_queue_legacy_record_without_publications_or_attachments_resumes()
         serde_json::from_slice(&fs::read(root.join("queue.json")).unwrap()).unwrap();
     assert!(value.get("publications").is_none());
     assert!(value.get("attachments").is_none());
-    let restored = Arc::new(Mutex::new(None));
+    let restored = state;
     restore_queue(&id, &root, &restored).unwrap();
     assert!(restored.lock().unwrap().as_ref().unwrap().files[0]
         .meta
@@ -146,10 +152,9 @@ fn legacy_package_session_requires_reopening_without_a_trusted_queue() {
     let root = crate::staging::create("legacy-session-credentials").unwrap();
     save_queue(&id, &root, &state).unwrap();
     let restarted = Arc::new(Mutex::new(None));
-    assert!(
-        restore_queue(&id, &root, &restarted).is_err(),
-        "旧记录不能在没有可信内存队列时绕过密码重验"
-    );
+    assert!(restore_queue(&id, &root, &restarted)
+        .unwrap_err()
+        .contains("重新打开原包"));
     assert!(restarted.lock().unwrap().is_none());
     restore_queue(&id, &root, &state).unwrap();
 }
@@ -215,7 +220,9 @@ fn package_session_requires_source_credentials_after_queue_loss() {
     let verified_payload = fs::read(&payload_path).unwrap();
     fs::write(&payload_path, b"changed-payload").unwrap();
     *restarted.lock().unwrap() = None;
-    assert!(unlock(&id, &saved, &restarted, &passwords).is_err());
+    assert!(unlock(&id, &saved, &restarted, &passwords)
+        .unwrap_err()
+        .contains("会话载荷缺失或发生变化"));
     assert!(restarted.lock().unwrap().is_none());
     fs::write(&payload_path, verified_payload).unwrap();
     unlock(&id, &saved, &restarted, &passwords).unwrap();

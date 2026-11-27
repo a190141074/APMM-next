@@ -1,4 +1,5 @@
 //! 将已经解密并验证的队列载荷保存为会话副本；不保存密码，也不信任会话中的任意文件路径。
+// 修改记录：2026-11-27，旧会话恢复也必须持有可信进程内队列。
 use super::*;
 
 const MAX_QUEUE_BYTES: usize = 16 * 1024 * 1024;
@@ -144,8 +145,12 @@ pub(crate) fn restore_queue(
     for source in &saved.sources {
         source.validate()?;
     }
-    if !saved.sources.is_empty() && !authenticated(id, directory, state)? {
-        return Err("请重新输入原包密码并校验来源后继续".into());
+    if !authenticated(id, directory, state)? {
+        return Err(if saved.sources.is_empty() {
+            "旧会话缺少原包来源身份，请重新打开原包创建会话；已有候选会保留".into()
+        } else {
+            "请重新输入原包密码并校验来源后继续".into()
+        });
     }
     restore_saved(saved, directory, state)
 }

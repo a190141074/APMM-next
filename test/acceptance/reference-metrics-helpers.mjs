@@ -1,4 +1,5 @@
 // 固定夹具、摘要和统计口径由验收复用，所有产物限制在 B 盘隔离目录。
+// 修改记录：2026-11-27，在启动器首个完整行到达时固定耗时。
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
@@ -12,6 +13,35 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
+import { createInterface } from "node:readline";
+
+/** 在启动器 stdout 首个完整行到达时取样，后续 WebView 等待不计入该指标。 */
+export function waitForLauncherLine(launcher, launchStartedAt, now = Date.now) {
+  return new Promise((resolve, reject) => {
+    const lines = createInterface({ input: launcher.stdout });
+    const cleanup = () => {
+      lines.close();
+      launcher.off("error", fail);
+      launcher.off("exit", exited);
+    };
+    const fail = (error) => {
+      cleanup();
+      reject(error);
+    };
+    const exited = (code) => fail(new Error(`独立桌面启动失败：${code}`));
+    lines.once("line", (line) => {
+      const launchToLauncherLineMs = now() - launchStartedAt;
+      cleanup();
+      try {
+        resolve({ native: JSON.parse(line), launchToLauncherLineMs });
+      } catch (error) {
+        reject(error);
+      }
+    });
+    launcher.once("error", fail);
+    launcher.once("exit", exited);
+  });
+}
 
 export const sha256 = (value) =>
   createHash("sha256").update(value).digest("hex");

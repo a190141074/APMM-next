@@ -1,5 +1,6 @@
 //! 使用隔离库、游戏与文件锁验证回收行为，不触碰实际用户数据。
 // 修改记录：2026-11-26，补充恢复发布与收尾凭据边界回归。
+// 修改记录：2026-11-27，接入仅测试编译的真实回收中断导出器。
 use super::*;
 struct Fixture {
     data: PathBuf,
@@ -236,3 +237,5 @@ fn candidate_trash_cleanup_retry_refuses_replaced_file_identity() {
 
 #[path = "boundary_tests.rs"]
 mod boundary_tests;
+#[path = "native_fixture_tests.rs"]
+mod native_fixture_tests;

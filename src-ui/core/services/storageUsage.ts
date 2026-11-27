@@ -1,45 +1,12 @@
 // 存储服务仅发送后端类别编号，路径只用于展示。
+// 修改记录：2026-11-27，存储契约统一使用 ts-rs 生成类型。
 import { call } from "./app";
-// 此契约与 storage_usage.rs 同源；集成时由 ts-rs 导出替换类型声明。
-export type StorageCategory =
-  | "vault"
-  | "index"
-  | "originals"
-  | "previews"
-  | "thumbnails"
-  | "derived-cache"
-  | "downloads"
-  | "apx-cache"
-  | "apx-records"
-  | "auxiliary"
-  | "recovery"
-  | "import-staging"
-  | "logs"
-  | "webview";
-export type StorageLocation = {
-  path: string;
-  state: string;
-  canReveal: boolean;
-};
-export type StorageUsageEntry = {
-  category: StorageCategory;
-  label: string;
-  owner: string;
-  rebuildable: boolean;
-  protected: boolean;
-  bytes: number;
-  files: number;
-  errorCount: number;
-  errors: string[];
-  skippedLinks: number;
-  overlapRoots: number;
-  locations: StorageLocation[];
-};
-export type StorageUsage = {
-  entries: StorageUsageEntry[];
-  bytes: number;
-  files: number;
-};
+import type { StorageCategory } from "../ipc/generated/StorageCategory";
+import type { StorageUsage } from "../ipc/generated/StorageUsage";
+export type { StorageCategory } from "../ipc/generated/StorageCategory";
+export type { StorageLocation } from "../ipc/generated/StorageLocation";
+export type { StorageUsageEntry } from "../ipc/generated/StorageUsageEntry";
+export type { StorageUsage } from "../ipc/generated/StorageUsage";
 
 /** 使用二进制单位展示逻辑字节；磁盘实际分配量由文件系统决定。 */
 export function formatStorageBytes(bytes: number): string {

@@ -49,6 +49,22 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 
 真实发行 WebView 需设置本轮 `APMM_BUILD_REPORT`、已有或经单独验证的 `APMM_BACKGROUND_LAUNCHER`、固定 `APMM_TEST_PYTHON`，所有副本、游戏夹具、WebView profile 和输出必须留在 B 盘新目录。`reference-metrics.mjs` 记录固定冷/暖夹具、观测到的首次交互、后台完成、IPC 字节、心跳与内存；`node --test test/tools/reference-metrics.test.mjs` 先校验统计与实际进程采样。冷/暖样本不表示清空了操作系统文件缓存，也不自动构成优化收益。
 
+以下补验入口应逐个串行执行，不与 `reference-metrics.mjs` 或其他原生测量重叠。共用前置环境为 `APMM_BUILD_REPORT`（当前版本、源码输入与程序清单均校验一致的发行报告）、`APMM_BACKGROUND_LAUNCHER`（已验证的独立 Windows desktop/Job 启动器）、`APMM_TEST_PYTHON`（固定 Python）和位于 B 盘的 `APMM_WORK_DIR`；`TEMP/TMP` 同样指向本轮工作盘。每次运行创建新的 UUID 副本、游戏夹具、WebView profile 与证据目录，禁止复用或搬动已建立身份的数据根。
+
+| 入口（在宿主根执行） | 范围与边界 |
+| --- | --- |
+| `node test/acceptance/reference-journal-native.mjs` | 真实 storage 测试子进程在库提交前后硬退出，再由发行程序启动恢复与二次启动验证幂等；先完成正常初始化再采集精确库字节基线。不等同于在发行进程内注入全部故障矩阵。 |
+| `node test/acceptance/reference-maintenance-native.mjs` | 真实设置页恢复确认/取消、共享引用、原路径重占与游戏文件占用，以及只读空间统计、日志脱敏和候选资料并发合并；只写本次 B 盘游戏夹具。 |
+| `node test/acceptance/reference-trash-recovery-native.mjs` | 真实 `remove_at` 测试子进程在库提交前后中断，发行启动处理真实回收凭据，再经 UI 验证占用、恢复和显式收尾；UI 收尾须先独立观察真实终态与隔离副本消失，随后才验证重复 IPC 幂等。 |
+| `node test/acceptance/reference-session-native.mjs` | 空游戏根下的图片成功/包应用失败后续做、实际 `task_cancel` 接受及 `cancelled` 终态、观测真实部分提交后仅终止自有 launcher 并重启续做；`APMM_REFERENCE_SESSION_CASE=partial/cancel/hard-exit` 可单独复现，缺省依次执行。 |
+| `node test/acceptance/reference-preview-lifecycle-native.mjs` | 固定24张1024×1024 PNG的真实候选多图解码、12次原图比较关闭、3轮真实协议请求延迟至离页后放行；记录URL账本、DOM、CDP heap及进程树WS/private。只覆盖宿主vault/thumb预览，不替代独立UI插件或启动峰值测量。 |
+
+journal 与 trash 两项另需显式设置 `APMM_RUST_TEST_BINARY`，指向由当前测试源码编译且已核对摘要的 lib test EXE，不使用旧测试产物。它必须包含 `resource_journal::tests::actual_storage_commit_child` 和 `candidate_trash::tests::native_fixture_tests::export_remove_for_release_startup`；验收脚本只运行现成 EXE，不代为编译。运行前核对回收测试导出器允许的 B 盘根与 `APMM_WORK_DIR` 一致，保持最终 app/data、Vault 和游戏目录的路径及身份不变；不能手写或搬移 journal/回收身份凭据代替真实转换。
+
+工具安全边界可先运行 `node --test test/tools/reference-native.test.mjs`，需要同一固定 `APMM_TEST_PYTHON`，其 Windows 文件锁证据不替代发行 app 验收。实际结果以每个 UUID 目录中的 `report.json`、截图及磁盘事实为准，失败保留现场；脚本存在、工具通过或正常审查态重启均不表示提交中恢复已通过。
+
+预览账本与夹具可先运行 `node --test test/tools/reference-preview-lifecycle.test.mjs`，显式提供B盘 `APMM_WORK_DIR`。原生入口只观察真实 `createObjectURL/revokeObjectURL`，不代为清理；未释放URL数量必须回到初始零基线，零字节URL同样拒绝。当前图片链使用协议URL，Blob计数为0不能证明假想Blob缓存已验证。内存取样从页面就绪后开始，探针和采样有开销；不强制GC或清缓存，不以WS是否回落推断泄漏，也不据此预设新预算或优化收益。
+
 ## 资源搜索与缩略图
 
 在上述隔离环境执行 `node --expose-gc test/benchmarks/resource-search.mjs`。默认读取 `config/resources.json` 的实际目录，另测明确标注的三倍目录与双候选合成压力；不会扫描或修改玩家资源库。`--out <JSON路径>` 指定报告，`--source <resources.ts路径>` 可对照保存的改前源码；`--compare <基线JSON路径>` 会核对每组全局评分排序和完整角色页结果摘要，不一致时退出失败。基准及其 esbuild 输入摘要随 JSON 保存，输出保持在 B 盘 `APMM_WORK_DIR`。

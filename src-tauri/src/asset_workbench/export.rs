@@ -1,4 +1,4 @@
-//! 将已验证原图复制到全新导出目录；不覆盖用户文件。修改记录：2026-11-26。
+//! 将已验证原图复制到全新导出目录；最终清单通过任务提交闸门裁决取消。修改记录：2026-11-27。
 use super::*;
 
 fn component(raw: &str) -> String {
@@ -165,6 +165,38 @@ pub(super) fn run(
         &uuid::Uuid::new_v4().to_string()[..8]
     ));
     fs::create_dir(&directory).map_err(|e| e.to_string())?;
+    copy_rows(
+        &root(),
+        &directory,
+        &index,
+        &rows,
+        cancel,
+        extraction,
+        |done, total| {
+            app.state::<crate::tasks::TaskManager>().update(
+                app,
+                id,
+                "export",
+                "正在导出已验证原图",
+                done as f64,
+                Some(total as f64),
+            );
+        },
+        || crate::tasks::commit_phase(app),
+    )
+}
+
+/// 复制与校验保持逐项完成；进度和最终提交裁决由调用方接入同一任务所有者。
+pub(crate) fn copy_rows(
+    source_root: &Path,
+    directory: &Path,
+    index: &AssetIndex,
+    rows: &[&AssetRecord],
+    cancel: &AtomicBool,
+    extraction: Option<Value>,
+    mut progress: impl FnMut(usize, usize),
+    enter_commit: impl FnOnce() -> Result<(), String>,
+) -> Result<Value, String> {
     let mut errors = Vec::new();
     let mut files = Vec::new();
     let mut names = HashSet::new();
@@ -183,7 +215,7 @@ pub(super) fn run(
                     .clone()
                     .unwrap_or_else(|| format!("资源尚未就绪：{}", row.status)));
             }
-            let source = checked_image(&root(), row)?;
+            let source = checked_image(source_root, row)?;
             let mut relative = relative_path(row, false);
             if !names.insert(relative.to_string_lossy().to_lowercase()) {
                 relative = relative_path(row, true);
@@ -207,16 +239,27 @@ pub(super) fn run(
             Ok(file) => files.push(file),
             Err(message) => errors.push(json!({"id":row.id,"name":row.name,"message":message})),
         }
-        app.state::<crate::tasks::TaskManager>().update(
-            app,
-            id,
-            "export",
-            "正在导出已验证原图",
-            (number + 1) as f64,
-            Some(rows.len() as f64),
-        );
+        progress(number + 1, rows.len());
     }
-    let report = json!({"status":if errors.is_empty(){"ok"}else{"partial"},"message":format!("已导出 {} 张图片，失败 {} 项",files.len(),errors.len()),"exported":files.len(),"failed":errors.len(),"failedIds":errors.iter().filter_map(|v|v["id"].as_str()).collect::<Vec<_>>(),"errors":errors,"files":files,"destination":directory,"catalogFingerprint":index.catalog_fingerprint,"sourceVersion":index.source_version,"extraction":extraction});
+    let mut report = json!({"status":if errors.is_empty(){"ok"}else{"partial"},"message":format!("已导出 {} 张图片，失败 {} 项",files.len(),errors.len()),"exported":files.len(),"failed":errors.len(),"failedIds":errors.iter().filter_map(|v|v["id"].as_str()).collect::<Vec<_>>(),"errors":errors,"files":files,"destination":directory,"catalogFingerprint":index.catalog_fingerprint,"sourceVersion":index.source_version,"extraction":extraction});
+    // 与取消请求共用任务锁：已接受的取消必须返回错误；进入提交后拒绝后续取消。
+    if let Err(diagnostic) = enter_commit() {
+        let message = format!(
+            "导出已取消，已导出 {} 张图片保留在 {}",
+            files.len(),
+            directory.display()
+        );
+        report["status"] = json!("cancelled");
+        report["message"] = json!(message);
+        report["diagnostic"] = json!(diagnostic);
+        return match crate::portable_update::write_json(
+            &directory.join("asset-manifest.json"),
+            &report,
+        ) {
+            Ok(()) => Err(message),
+            Err(error) => Err(format!("{message}；取消诊断清单保存失败：{error}")),
+        };
+    }
     crate::portable_update::write_json(&directory.join("asset-manifest.json"), &report)?;
     Ok(report)
 }

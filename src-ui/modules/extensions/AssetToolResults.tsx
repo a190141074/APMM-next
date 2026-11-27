@@ -81,7 +81,7 @@ export function AssetToolResults({ model }: { model: AssetToolWorkbench }) {
         <div className="asset-tool-results-selection">
           <button
             className="text-button"
-            disabled={!model.supported || !data.total || model.pending}
+            disabled={!model.canAddRange || model.pending}
             onClick={() =>
               model.addCurrentRange(
                 query.search ? `搜索：${query.search}` : "当前筛选结果",
@@ -103,23 +103,23 @@ export function AssetToolResults({ model }: { model: AssetToolWorkbench }) {
                 ? "正在读取图片清单"
                 : data.scannedAt
                   ? "没有匹配的图片"
-                  : "从当前游戏发现图片"}
+                  : "先选择你需要的范围"}
             </h3>
             <p>
               {data.scannedAt
                 ? "试试调整分类、部位、对象或搜索词。"
-                : "先手动扫描游戏目录，再选择你需要的范围。"}
+                : "选择分类、部位或角色与对象，然后直接加载或提取。"}
             </p>
             {!data.scannedAt && (
               <button
                 className="button primary"
-                disabled={!model.canRun || !!model.running}
-                onClick={() => void model.scan()}
+                disabled={!model.canPrepare || !!model.running}
+                onClick={() => void model.prepare()}
               >
-                扫描游戏图片
+                加载所选范围
               </button>
             )}
-            <small>只建立清单，不自动全量提取原图。</small>
+            <small>加载只整理本次范围；提取会直接处理所选范围。</small>
           </div>
         )}
         {!!data.items.length && (

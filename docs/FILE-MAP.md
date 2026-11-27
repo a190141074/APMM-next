@@ -14,6 +14,7 @@
 | `src-ui/assets/`、`src-tauri/icons/` | 界面所用资源与原生程序图标 |
 | `../APMM-plugin-asset-tool/` | 可选的本地游戏资产提取工具                      |
 | `../APMM-plugin-ui-preview/` | 可选 UI 预览插件的查看器与生命周期测试          |
+| `../APMM-asset-tools/` | 面向 AI 的统一资产维护 CLI、独有布局与配置代码；复用资产插件基础解析 |
 | `workshop-service/`   | 本地投稿审核和静态目录生成，HTTP 服务为可选能力 |
 | `tools/`              | 类型生成、构建、打包和隔离验收入口              |
 | `vendor/`             | 固定的第三方源码、运行库及许可                  |
@@ -79,3 +80,5 @@
 已有较大的 `packages.rs`、`resource_mutation.rs`、`preview_engine.rs` 保留历史协议边界；修改时只接入所需适配入口。新的文件校验、目录观察和工坊流程各自独立，避免继续扩充兼容模块。逐文件行数可运行 `tools/source-inventory.py` 输出到本地报告目录。
 
 `app/App.tsx` 是现有超过 500 行的应用编排入口。它负责页面引用与导航回调；插件管理与预览行为分别位于独立页面和领域模块。`vendor/wry` 中超过阈值的文件是保持上游结构的第三方源码，Windows 局部补丁及其测试独立记录于 `APMM-PATCH.md`。
+
+资产工作台的 AssetToolWorkbench.ts 当前为 506 行，负责同一 React hook 的查询、选择、预览修订与全局任务衔接；混合范围的纯规划已独立到 core/services/assetScopePlan.ts。保留 hook 的共享状态和 effect 生命周期，避免仅为行数增加交叉状态包装。对应 AssetToolWorkbenchScope.test.tsx 为 535 行，集中覆盖该 hook 的冷启动、范围组合和兼容边界；按行为分组，不混入生产实现。此处记录超过 500 行评审阈值的职责结论，后续新增独立职责应另建模块。

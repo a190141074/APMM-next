@@ -73,6 +73,7 @@ const inputFiles = [
   ),
   ...[
     "VERSION",
+    "CHANGELOG.md",
     "package.json",
     "pnpm-lock.yaml",
     "src-tauri/Cargo.toml",

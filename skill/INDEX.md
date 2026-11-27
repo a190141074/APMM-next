@@ -12,6 +12,7 @@
 | 推送、CNB/GitHub 令牌、新版本结构与发布 | [发行规范](../docs/RELEASING.md)、[发行补充](apmm-next-modding/references/releases-and-preview.md) |
 | 覆盖更新、助手、启动和增量扫描 | [更新协议](../docs/UPDATING.md)、[更新与启动补充](apmm-next-modding/references/updates-and-startup.md) |
 | 参考了哪些项目 | [参考项目表](../docs/REFERENCE-PROJECTS.md)：GitHub/上游链接、本地位置、参考范围、许可与状态 |
+| AI 资产维护 CLI、配置与布局恢复 | [资产维护入口](../../APMM-asset-tools/README.md)、[整合边界](../../APMM-asset-tools/docs/INTEGRATION.md)；历史数据只读，基础解析复用独立资产插件 |
 | 每次完成后的归档 | [任务报告规则](../docs/CONTRIBUTING.md#任务报告)、[报告模板](apmm-next-modding/references/workflows.md#任务报告与接续) |
 
 完整长期文档索引见 [docs/README.md](../docs/README.md)；许可正文集中于 `docs/legal/`。插件源码及专属构建、测试工具分别维护在同级 `../APMM-plugin-asset-tool/` 与 `../APMM-plugin-ui-preview/`，宿主保留协议、安装、IPC 和集成验收。

@@ -53,4 +53,24 @@ describe("图片工作台服务边界", () => {
       ids: ["one-hero"],
     });
   });
+  it("空清单也能按规范范围加载和提取，不先提交全量扫描", async () => {
+    const task = vi.fn(async () => "scope-task");
+    const command = vi.fn();
+    const api = createAssetWorkbenchService({ task, command } as never);
+    const queries = [
+      { category: "heroes", entityIds: ["101", "101"], offset: 72 },
+      { category: "cards", search: " 新卡面 " },
+    ];
+    await api.prepareScope(queries);
+    await api.extractScope(queries, ["skip-1", "skip-1"]);
+    const clean = [
+      { category: "heroes", entityIds: ["101"] },
+      { category: "cards", search: "新卡面" },
+    ];
+    expect(task.mock.calls).toEqual([
+      ["aux-run", "加载所选范围", { command: "prepare-selection", queries: clean }],
+      ["aux-run", "提取所选范围", { command: "extract-scope", queries: clean, excludedIds: ["skip-1"] }],
+    ]);
+    expect(command).not.toHaveBeenCalled();
+  });
 });

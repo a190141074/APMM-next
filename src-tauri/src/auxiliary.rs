@@ -1,5 +1,6 @@
 //! 按需安装与执行资产插件；已签名版本独立存放，运行时持有版本锁。
 //! 修改记录：2026-11-26，增加工作台只读能力探测与快照选择请求。
+//! 修改记录：2026-11-28，范围命令的部分失败保留结构化结果，供精确身份重试。
 use crate::aux_manifest as manifest;
 use crate::*;
 use serde_json::{json, Value};
@@ -211,11 +212,34 @@ fn run_blocking(
     let command = args["command"].as_str().unwrap_or("check");
     if !matches!(
         command,
-        "check" | "sync" | "extract" | "inspect" | "scan" | "extract-selection"
+        "check"
+            | "sync"
+            | "extract"
+            | "inspect"
+            | "scan"
+            | "extract-selection"
+            | "prepare-selection"
+            | "extract-scope"
     ) {
         return Err("不支持的资产命令".into());
     }
-    let selection = if command == "extract-selection" {
+    let scoped = matches!(command, "prepare-selection" | "extract-scope");
+    if scoped {
+        let mut capabilities = Command::new(path.join(&m.entrypoint));
+        capabilities
+            .current_dir(&path)
+            .args(["capabilities", "--json"]);
+        if !crate::asset_workbench::probe::supports_scoped(&crate::asset_workbench::probe::capture(
+            capabilities,
+        )?) {
+            return Err("当前资产插件不支持免全量扫描的范围提取，请先更新插件。".into());
+        }
+    }
+    let selection = if scoped {
+        Some(crate::asset_workbench::probe::SelectionRequest::scoped(
+            &args,
+        )?)
+    } else if command == "extract-selection" {
         Some(crate::asset_workbench::probe::SelectionRequest::create(
             &args,
         )?)
@@ -296,7 +320,7 @@ fn run_blocking(
                 app,
                 id,
                 "cancel",
-                "等待插件安全回滚",
+                "等待插件安全停止",
                 0.,
                 None,
             );
@@ -335,10 +359,22 @@ fn run_blocking(
         serde_json::to_vec_pretty(&report).unwrap(),
     )
     .map_err(|e| e.to_string())?;
+    run_report(command, status, report)
+}
+
+/// 按真实进程退出状态保留可恢复的逐项结果，供任务中心与精确重试共用。
+pub(crate) fn run_report(
+    command: &str,
+    status: std::process::ExitStatus,
+    report: Value,
+) -> Result<Value, String> {
     // 新命令允许逐项失败；任务中心保留结构化结果并将 partial 标记为可重试失败。
     if status.code() == Some(2)
         && report["status"] == "partial"
-        && matches!(command, "scan" | "extract-selection")
+        && matches!(
+            command,
+            "scan" | "extract-selection" | "prepare-selection" | "extract-scope"
+        )
     {
         return Ok(report);
     }
@@ -353,7 +389,7 @@ pub(crate) fn workbench_check(
     fingerprint: &str,
 ) -> Result<crate::asset_workbench::AssetWorkbenchCheck, String> {
     use crate::asset_workbench::{probe, AssetWorkbenchCheck};
-    static SUPPORTED: OnceLock<Mutex<HashMap<PathBuf, bool>>> = OnceLock::new();
+    static SUPPORTED: OnceLock<Mutex<HashMap<PathBuf, (bool, bool)>>> = OnceLock::new();
     let cache = SUPPORTED.get_or_init(|| Mutex::new(HashMap::new()));
     let path = match current() {
         Ok(path) => path,
@@ -363,20 +399,22 @@ pub(crate) fn workbench_check(
                 needs_scan: true,
                 message: Some(message),
                 source_version: None,
+                scoped_extraction: Some(false),
             })
         }
     };
     let Ok(_guard) = version_lock().try_lock() else {
-        let supported = cache
+        let (supported, scoped) = cache
             .lock()
             .ok()
             .and_then(|c| c.get(&path).copied())
-            .unwrap_or(false);
+            .unwrap_or((false, false));
         return Ok(AssetWorkbenchCheck {
             supported,
             needs_scan: fingerprint.is_empty(),
             message: Some("资产工具任务正在运行，结束后可检查游戏变化".into()),
             source_version: None,
+            scoped_extraction: Some(scoped),
         });
     };
     let manifest = manifest::load(&path)?;
@@ -385,17 +423,20 @@ pub(crate) fn workbench_check(
     capabilities
         .current_dir(&path)
         .args(["capabilities", "--json"]);
-    let supported = probe::capture(capabilities).is_ok_and(|v| probe::supports_workbench(&v));
+    let capabilities = probe::capture(capabilities).unwrap_or(Value::Null);
+    let supported = probe::supports_workbench(&capabilities);
+    let scoped = probe::supports_scoped(&capabilities);
     cache
         .lock()
         .map_err(|_| "资产工具能力缓存不可用")?
-        .insert(path.clone(), supported);
+        .insert(path.clone(), (supported, scoped));
     if !supported {
         return Ok(AssetWorkbenchCheck {
             supported: false,
             needs_scan: fingerprint.is_empty(),
             message: Some("当前资产插件不支持图片工作台，请更新插件；原有提取功能仍可使用".into()),
             source_version: None,
+            scoped_extraction: Some(false),
         });
     }
     let lib = load_library();
@@ -408,6 +449,7 @@ pub(crate) fn workbench_check(
             needs_scan: true,
             message: Some("请先连接游戏目录".into()),
             source_version: None,
+            scoped_extraction: Some(scoped),
         });
     };
     let mut command = Command::new(path.join(&manifest.entrypoint));
@@ -452,5 +494,6 @@ pub(crate) fn workbench_check(
             .into(),
         ),
         source_version: report["version"].as_str().map(String::from),
+        scoped_extraction: Some(scoped),
     })
 }

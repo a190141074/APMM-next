@@ -10,9 +10,22 @@ import {
   assetStatusLabel,
   assetTaskErrors,
   assetDefaultCategory,
+  assetSelectionQueries,
+  assetHasDirection,
+  assetRequiresDiscovery,
+  splitAssetDiscoveryQueries,
 } from "../../../../src-ui/core/domain/assetWorkbench";
 
 describe("图片资产工作台的范围与选择", () => {
+  it("全部分类本身不是定向范围，其他有效条件仍可限制范围", () => {
+    expect(assetHasDirection({ category: "all" })).toBe(false);
+    expect(assetHasDirection({ category: "all", sections: ["card"] })).toBe(
+      true,
+    );
+    expect(assetHasDirection({ category: "all", ids: ["one"] })).toBe(true);
+    expect(assetHasDirection({ category: "all", search: "Hero" })).toBe(true);
+    expect(assetHasDirection({ category: "all", search: "   " })).toBe(false);
+  });
   it("范围保留分类、对象和部位，保存时去掉分页位置", () => {
     expect(
       savedAssetScope(
@@ -116,5 +129,54 @@ describe("图片资产工作台的范围与选择", () => {
     expect(assetDefaultCategory("relic")).toBe("chips");
     expect(assetDefaultCategory("all")).toBe("");
     expect(assetDefaultCategory("unknown-old-value")).toBe("");
+  });
+  it("范围提交优先组合清单与手选身份，不混入正在浏览的其他分类", () => {
+    expect(
+      assetSelectionQueries(
+        { category: "chips" },
+        [
+          {
+            id: "hero",
+            name: "角色",
+            query: { category: "heroes", offset: 72 },
+          },
+        ],
+        ["one", "one"],
+      ),
+    ).toEqual([{ category: "heroes" }, { ids: ["one"] }]);
+    expect(
+      assetSelectionQueries({ category: "heroes", entityIds: ["101"] }, [], []),
+    ).toEqual([{ category: "heroes", entityIds: ["101"] }]);
+  });
+  it("UI与未分类方向保留深度发现边界，混合范围也不走具名纹理入口", () => {
+    expect(assetRequiresDiscovery([{ category: "heroes" }])).toBe(false);
+    expect(assetRequiresDiscovery([{ category: "ui" }])).toBe(true);
+    expect(
+      assetRequiresDiscovery([
+        { category: "heroes" },
+        { category: "unclassified" },
+      ]),
+    ).toBe(true);
+    expect(assetRequiresDiscovery([{ ids: ["fgui-sprite"] }])).toBe(false);
+    for (const section of [
+      "ui_sprites",
+      "ui_atlases",
+      "texture",
+      "unclassified",
+    ])
+      expect(assetRequiresDiscovery([{ sections: [section] }])).toBe(true);
+  });
+  it("混合注册与深度部位拆成并集，其他条件在每条查询中保持交集", () => {
+    const query = {
+      sections: ["card", "ui_sprites"],
+      entityIds: ["101"],
+      search: "Portrait",
+      status: "ready",
+    };
+    expect(splitAssetDiscoveryQueries([query])).toEqual([
+      { ...query, sections: ["card"] },
+      { ...query, sections: ["ui_sprites"] },
+    ]);
+    expect(query.sections).toEqual(["card", "ui_sprites"]);
   });
 });

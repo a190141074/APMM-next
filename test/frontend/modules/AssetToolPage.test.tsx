@@ -43,10 +43,24 @@ describe("资产工作台页面", () => {
     expect(html).toContain('aria-label="分类与提取范围"');
     expect(html).toContain('aria-label="图片资源结果"');
     expect(html).toContain('aria-label="原图预览与信息"');
-    expect(html).toContain("扫描游戏图片");
-    expect(html).toContain("游戏更新后手动扫描");
+    expect(html).toContain("扫描全部图片（较慢）");
+    expect(html).toContain("加载所选范围");
+    expect(html).toContain("提取所选范围");
+    expect(html).toContain("尚未全量扫描");
+    expect(html).not.toContain("先手动扫描游戏目录");
     expect(html).toContain("独立素材为主");
     expect(html).not.toContain("已安装文件");
+  });
+  it("只有旧工作台能力的插件提示升级，不把范围按钮展示为可用", () => {
+    state.native = true;
+    const client = new QueryClient();
+    client.setQueryData(["asset-workbench", "check"], { supported: true, needsScan: true });
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}><AssetToolPage onOpenMarket={() => {}} /></QueryClientProvider>,
+    );
+    expect(html).toContain("按范围直接加载和提取");
+    expect(html).toContain("升级");
+    expect(appService.task).not.toHaveBeenCalled();
   });
   it("旧插件保留基础操作并明确要求升级，不伪装工作台扫描可用", () => {
     state.native = true;

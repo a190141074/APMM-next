@@ -43,6 +43,8 @@
 .asset-tool-header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .asset-tool-header-actions .button {
@@ -136,7 +138,7 @@
   display: grid;
   grid-template-columns: 210px minmax(265px, 1fr) minmax(275px, 31%);
   flex: 1;
-  min-height: 270px;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -285,5 +287,27 @@
 @media (prefers-reduced-motion: reduce) {
   .asset-tool-progress.indeterminate > span {
     animation: none;
+  }
+}
+/* 低高度窗口优先保留任务栏，面板内容在自己的滚动区内浏览。 */
+@media (max-height: 720px) {
+  .asset-tool-preview,
+  .asset-tool-results,
+  .asset-tool-filters {
+    overflow-y: auto;
+  }
+  .asset-tool-results-scroll,
+  .asset-tool-filter-scroll {
+    flex: none;
+    min-height: 100px;
+  }
+  .asset-tool-preview-stage,
+  .asset-tool-preview-toolbar,
+  .asset-tool-preview-background,
+  .asset-tool-preview-details {
+    flex-shrink: 0;
+  }
+  .asset-tool-preview-stage {
+    flex-basis: 140px;
   }
 }

@@ -45,14 +45,18 @@ export function AssetToolTaskStrip({ model }: { model: AssetToolWorkbench }) {
         <div className="asset-tool-selected-count">
           <ListChecks size={19} />
           <span>
-            已选 <strong>{model.selected.length.toLocaleString()}</strong> 张
+            {model.selected.length ? (
+              <>已选 <strong>{model.selected.length.toLocaleString()}</strong> 张</>
+            ) : (
+              <>本次范围 <strong>{model.ranges.length || (model.canPrepare || model.canExtract ? 1 : 0)}</strong> 组</>
+            )}
             <small>
               {model.ranges.length
                 ? `${model.ranges.length} 个范围 · 提交时重新匹配`
-                : "可组合多个分类与对象"}
+                : model.canPrepare ? "当前筛选范围 · 提交时匹配" : "可组合多个分类与对象"}
             </small>
           </span>
-          {!!model.selected.length && (
+          {(!!model.selected.length || !!model.ranges.length) && (
             <button className="text-button" onClick={model.clear}>
               清空
             </button>
@@ -90,11 +94,11 @@ export function AssetToolTaskStrip({ model }: { model: AssetToolWorkbench }) {
           </button>
           <button
             className="button primary"
-            disabled={!model.canRun || !model.selected.length}
+            disabled={!model.canExtract}
             onClick={() => void model.extract()}
           >
             <Play size={14} />
-            提取并回填
+            提取所选范围
           </button>
         </div>
       </div>
@@ -131,7 +135,7 @@ export function AssetToolTaskStrip({ model }: { model: AssetToolWorkbench }) {
           <button
             className="text-button"
             disabled={!model.canRun}
-            onClick={() => void model.retryFailed()}
+            onClick={() => task && void model.retry(task.id)}
           >
             <RotateCcw size={12} />
             重试失败项

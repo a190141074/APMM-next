@@ -1,9 +1,9 @@
 //! 长任务统一所有权；快照修订号、排队、重试和取消不依赖页面生命周期。
-//! 修改日期：2026-11-26。资产部分完成保留逐项结果，并只重试失败图片。
+//! 修改日期：2026-11-27。资产部分完成保留逐项结果，并只重试原选择中的失败图片。
 use crate::dto::TaskSnapshot;
 use serde_json::Value;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -225,8 +225,10 @@ fn complete_success(snapshot: &mut TaskSnapshot, value: Value) {
     {
         snapshot.status = "failed".into();
         snapshot.phase = "partial".into();
-        snapshot.message = value["message"].as_str()
-            .unwrap_or("部分资源未完成，成功项已保留；请查看诊断并重试失败项。").into();
+        snapshot.message = value["message"]
+            .as_str()
+            .unwrap_or("部分资源未完成，成功项已保留；请查看诊断并重试失败项。")
+            .into();
     } else {
         snapshot.status = "completed".into();
         snapshot.message = "已完成".into();
@@ -234,16 +236,72 @@ fn complete_success(snapshot: &mut TaskSnapshot, value: Value) {
     snapshot.result = Some(value);
 }
 
-/// 来源指纹不变时，只缩小资产提取的重试范围，不改变其他任务的参数。
+/// 只裁决顶层资产任务的完成状态；不能用于导出内部提取，以免提前关闭导出的取消入口。
+pub(crate) fn complete_asset_run(
+    report: Value,
+    enter_commit: impl FnOnce() -> Result<(), String>,
+) -> Result<Value, String> {
+    enter_commit().map_err(|_| {
+        "资产任务已取消；插件已提交的内容会保留，请刷新工作台核对索引和原图。".to_string()
+    })?;
+    Ok(report)
+}
+
+/// 兼容插件的逐项 errors，并只在原选择内缩小重试范围，保留来源指纹和其他参数。
 fn asset_retry_args(kind: &str, mut args: Value, result: Option<&Value>) -> Value {
-    let selected = kind == "aux-export" ||
-        (kind == "aux-run" && args["command"].as_str() == Some("extract-selection"));
-    if selected {
-        if let Some(ids) = result.and_then(|v| v["failedIds"].as_array()) {
-            if !ids.is_empty() && ids.iter().all(|v| v.as_str().is_some()) {
-                args["ids"] = Value::Array(ids.clone());
+    if kind == "aux-run" && args["command"].as_str() == Some("extract-scope") {
+        if let Some(report) =
+            result.filter(|report| report["catalogFingerprint"].as_str().is_some())
+        {
+            let failed: BTreeSet<_> = report["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item["id"].as_str())
+                .collect();
+            let ids: BTreeSet<_> = report["selectedIds"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|id| failed.contains(id))
+                .collect();
+            if !ids.is_empty() {
+                args["command"] = serde_json::json!("extract-selection");
+                args["ids"] = serde_json::json!(ids);
+                args["catalogFingerprint"] = report["catalogFingerprint"].clone();
             }
         }
+        return args;
+    }
+    let selected = kind == "aux-export"
+        || (kind == "aux-run" && args["command"].as_str() == Some("extract-selection"));
+    let Some(report) = result.filter(|_| selected) else {
+        return args;
+    };
+    let failed: BTreeSet<_> =
+        if let Some(ids) = report["failedIds"].as_array().filter(|ids| !ids.is_empty()) {
+            ids.iter().filter_map(Value::as_str).collect()
+        } else {
+            report["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|error| error["id"].as_str())
+                .collect()
+        };
+    let mut seen = BTreeSet::new();
+    let retry: Vec<_> = args["ids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|id| failed.contains(id) && seen.insert(*id))
+        .map(|id| Value::String(id.to_string()))
+        .collect();
+    // 只有派生图集失败时，保留原导出请求重新解析关联，不能接受报告扩大的显式选择。
+    if !retry.is_empty() {
+        args["ids"] = Value::Array(retry);
     }
     args
 }
@@ -357,7 +415,9 @@ pub fn task_retry(id: String, app: tauri::AppHandle) -> Result<String, String> {
             e.snapshot.title.clone(),
             asset_retry_args(
                 &e.snapshot.kind,
-                e.args.clone().ok_or("此任务的密码或临时队列未保存，请重新打开导入或导出窗口")?,
+                e.args
+                    .clone()
+                    .ok_or("此任务的密码或临时队列未保存，请重新打开导入或导出窗口")?,
                 e.snapshot.result.as_ref(),
             ),
         )
@@ -401,8 +461,8 @@ pub fn bridge(app: &tauri::AppHandle) {
 }
 
 #[cfg(test)]
-#[path = "../../test/rust/tasks/commit_tests.rs"]
-mod commit_tests;
-#[cfg(test)]
 #[path = "../../test/rust/tasks/asset_result_tests.rs"]
 mod asset_result_tests;
+#[cfg(test)]
+#[path = "../../test/rust/tasks/commit_tests.rs"]
+mod commit_tests;

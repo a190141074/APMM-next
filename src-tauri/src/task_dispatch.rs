@@ -198,8 +198,13 @@ pub fn task_execute(
                     .map_err(|e| e.to_string())?
                 }
                 "aux-install" => crate::auxiliary::install(&app, &id, args.clone(), &cancel).await,
-                "aux-run" => crate::auxiliary::run(&app, &id, args.clone(), &cancel).await,
-                "aux-export" => crate::asset_workbench::export(&app, &id, args.clone(), &cancel).await,
+                "aux-run" => {
+                    let report = crate::auxiliary::run(&app, &id, args.clone(), &cancel).await?;
+                    crate::tasks::complete_asset_run(report, || crate::tasks::commit_phase(&app))
+                }
+                "aux-export" => {
+                    crate::asset_workbench::export(&app, &id, args.clone(), &cancel).await
+                }
                 "ui-preview-install" => {
                     crate::ui_preview_plugin::install(&app, &id, args.clone(), &cancel).await
                 }

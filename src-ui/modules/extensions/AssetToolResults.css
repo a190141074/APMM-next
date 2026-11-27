@@ -68,6 +68,9 @@
   font-size: 10px;
 }
 .asset-tool-results-selection .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
   white-space: nowrap;
 }
@@ -238,6 +241,7 @@
 }
 .asset-tool-pagination {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

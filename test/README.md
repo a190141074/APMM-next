@@ -84,3 +84,25 @@ journal 与 trash 两项另需显式设置 `APMM_RUST_TEST_BINARY`，指向由�
 移动测试文件时同步相对导入、mock 目标、`import.meta.url`、Python `__file__` 和 PowerShell `$PSScriptRoot`；Rust 保留私有测试接线，不扩大生产可见性。
 
 完整开发与验收流程见 [开发指南](../docs/CONTRIBUTING.md)。
+
+## 图片资产工作台定向验收
+
+前端规则、服务和页面的定向入口如下；沿用上文 B 盘 `APMM_WORK_DIR`、`TEMP/TMP` 约定，不启动浏览器或真实插件：
+
+```powershell
+node node_modules/vitest/vitest.mjs run --config test/vitest.config.ts test/frontend/core/domain/assetWorkbench.test.ts test/frontend/core/domain/assetWorkbenchNavigation.test.ts test/frontend/core/services/assetWorkbench.test.ts test/frontend/modules/AssetToolWorkbenchScope.test.tsx test/frontend/modules/AssetToolPage.test.tsx test/frontend/modules/AssetToolTaskStrip.test.tsx test/frontend/modules/ResourceCandidateAssetTool.test.tsx
+```
+
+覆盖空索引首次选择角色直接加载/提取、不自动 `scan`、静态方向计数不阻止选择、多范围并集、分页移除、旧插件能力守卫、空方向和状态筛选拒绝扩大范围，以及精确单图、导出、已有 UI/未分类清单的兼容路径。保存方案的显式 FGUI IDs 与注册方向组合必须完整传给作用域协议；前端断言只证明请求未丢失，插件实际处理仍需独立验证。
+
+Rust 定向使用 `node tools/cargo.mjs test --lib --no-default-features --features tauri/test --locked --offline asset_workbench:: -- --test-threads=1`。插件源码回归从同级 `APMM-plugin-asset-tool` 根设置 `PYTHONPATH=src`，执行 `.venv/Scripts/python.exe -X utf8 -B -m unittest discover -s tests -t . -p 'test_workbench_scoped*.py'`；测试应证明准备阶段不打开包、只处理所选依赖、保留范围外旧条目，以及已有 FGUI 精确 ID 的混合范围兼容。两类单元测试都不替代真实游戏来源和 IPC 证据。
+
+`verify-asset-workbench-ui.mjs` 使用 `asset-workbench-fixture.html` 中的真实 React 组件，所有模拟命令仅修改当前页内存。设置独立 Vite 回环地址 `APMM_UI_URL`，并将 `APMM_WORK_DIR` 指向工作盘任务目录；脚本不下载浏览器。截图和交互断言不能替代原生提取证据。
+
+`verify-asset-workbench-native.mjs` 验证本轮发行副本与签名插件的真实 IPC。必须显式设置 `APMM_BUILD_REPORT`、`APMM_PLUGIN_BUILD_REPORT`、`APMM_BACKGROUND_LAUNCHER`、`APMM_TEST_PYTHON`、`APMM_ASSET_SAMPLE`（已完成扫描与代表项提取的插件输出）、`APMM_ASSET_GAME` 和 B 盘 `APMM_WORK_DIR`。可用 `APMM_ASSET_LOCALLOW` 指定只读缓存，`APMM_OLD_PLUGIN_ZIP` 指定旧签名包以验证能力兼容。
+
+原生脚本只在新的隔离副本内安装插件、保存方案和导出。样本需包含官方纹理、FGUI 切片及图集、尚未提取的具名纹理；部分失败使用脚本明确标注的隔离来源故障，不要求真实游戏存在不支持项。验证新解码与复用、完整 PNG 摘要和 100% 显示、导出不覆盖、部分失败及精确重试、有界精确提取取消，不启动全量扫描或分类同步。动态方案用隔离索引新增条目模拟更新，验证后恢复索引原始字节，必须与真实游戏扫描证据分别记录。
+
+该原生入口从既有扫描样本开始，不能单独证明“首次没有索引直接按方向提取”已通过。首次范围使用 `verify-asset-workbench-scope-native.mjs`，设置上述构建、插件、启动器、Python、游戏与 B 盘工作目录变量；`APMM_ASSET_SCOPE_REFERENCE` 指向已验证的角色101大立绘五张 PNG 基准，仅读基准且不复制其索引。该入口在两个全新副本中分别操作加载和直接提取，核对 `coverage: none → scoped`、零计数静态方向、真实 PNG 摘要、范围增量保留和没有提交全量扫描。只读输入和 PNG 校验集中在 `asset-workbench-scope-native-inputs.mjs`。
+
+无索引的浏览器交互由 `verify-asset-workbench-scope-ui.mjs` 覆盖，使用同一 Vite 与真实 PNG 夹具。准备零包读取与提取仅访问所需闭包由插件来源回归单独验证；原生脚本的 IPC 日志不冒充文件访问追踪。新的 UI/未分类素材仍需用户显式深度扫描。单元测试、浏览器、原生与实际安装分别验收。

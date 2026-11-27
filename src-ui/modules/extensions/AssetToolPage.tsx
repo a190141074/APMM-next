@@ -2,6 +2,7 @@
 import {
   AlertCircle,
   Database,
+  FolderOpen,
   RefreshCw,
   ScanLine,
   Store,
@@ -33,14 +34,17 @@ export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
     message?: string;
   }>(IPC.auxiliary_status);
   const unavailable = !appService.native
-    ? "浏览器只展示工作台结构；扫描、提取和导出请使用桌面版。"
+    ? "浏览器只展示工作台结构；加载、提取和导出请使用桌面版。"
     : model.check.data && !model.supported
       ? model.check.data.message ||
         "当前插件尚不支持图片工作台，请在插件市场升级。"
-      : !workspace.data?.gameDir
-        ? "先在设置中连接游戏目录，再扫描本地图片。"
-        : "";
+      : model.check.data && !model.scopedSupported
+        ? "当前插件不支持按范围直接加载和提取，请在插件市场升级。"
+        : !workspace.data?.gameDir
+          ? "先在设置中连接游戏目录，再加载所需图片。"
+          : "";
   const needsScan = model.check.data?.needsScan || model.data.needsScan;
+  const coverage = model.data.coverage || (model.data.scannedAt ? "full" : "none");
   const error = model.error || model.check.error;
   return (
     <div className="asset-tool-page asset-tool-workbench">
@@ -71,11 +75,19 @@ export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
           </button>
           <button
             className="button primary"
+            disabled={!model.canPrepare || !!model.running}
+            onClick={() => void model.prepare()}
+          >
+            <FolderOpen size={15} />
+            加载所选范围
+          </button>
+          <button
+            className="button subtle"
             disabled={!model.canRun || !!model.running}
             onClick={() => void model.scan()}
           >
             <ScanLine size={15} />
-            扫描游戏图片
+            扫描全部图片（较慢）
           </button>
           <button
             className="icon-button"
@@ -95,13 +107,15 @@ export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
         <span className="asset-tool-status-dot" />
         <span>
           {unavailable ||
-            (needsScan
-              ? model.data.scannedAt
-                ? "游戏资源可能已更新，请手动扫描以刷新清单和范围方案。"
-                : "尚未建立图片清单。扫描当前游戏后，新增内容将按规则归类。"
-              : "图片清单已就绪，原图按所选范围提取。")}
+            (coverage === "none"
+              ? "先选择分类、部位或对象，即可加载或提取所选范围，无需全量扫描。"
+              : needsScan
+                ? "游戏资源可能已更新，可重新加载或提取所选范围。"
+                : coverage === "scoped"
+                  ? "当前清单只包含已加载范围，可继续组合其他分类、部位与对象。"
+                  : "全部图片清单已就绪，原图按所选范围提取。")}
         </span>
-        <small>游戏更新后手动扫描</small>
+        <small>{coverage === "full" ? "已全量扫描" : "尚未全量扫描"}</small>
       </div>
       {appService.native &&
         status.data?.installed &&
@@ -121,7 +135,7 @@ export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
       )}
       {!!model.data.warnings.length && (
         <details className="asset-tool-warnings">
-          <summary>{model.data.warnings.length} 条扫描提示</summary>
+          <summary>{model.data.warnings.length} 条资源提示</summary>
           {model.data.warnings.map((warning, index) => (
             <p key={index}>{warning}</p>
           ))}

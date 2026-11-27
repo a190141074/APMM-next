@@ -1,76 +1,27 @@
-// 图片工作台的范围、选择和预览规则；修改于 2026-11-26。
+// 图片工作台的范围、选择和预览规则；修改于 2026-11-27。
 import sectionDefinitions from "../../../config/sections.json";
 import { labels } from "./resources";
 
+import type { AssetQuery as AssetQueryWire } from "../ipc/generated/AssetQuery";
+import type { AssetScope as AssetScopeWire } from "../ipc/generated/AssetScope";
+import type { AssetWorkbenchCheck as AssetCheckWire } from "../ipc/generated/AssetWorkbenchCheck";
+import type { AssetQueryResult } from "../ipc/generated/AssetQueryResult";
+
+// 筛选器允许省略尚未启用的条件；字段名称与值类型直接继承宿主生成协议。
 export type AssetQuery = {
-  category?: string;
-  sections?: string[];
-  entityIds?: string[];
-  ids?: string[];
-  search?: string;
-  status?: string;
-  offset?: number;
-  limit?: number;
+  [Key in keyof AssetQueryWire]?: Exclude<AssetQueryWire[Key], null>;
 };
-export type AssetScope = {
-  id: string;
-  name: string;
+export type AssetScope = Omit<AssetScopeWire, "query" | "queries"> & {
   query: AssetQuery;
   queries?: AssetQuery[];
 };
-export type AssetRecord = {
-  id: string;
-  name: string;
-  kind: "texture" | "sprite" | "fgui-sprite";
-  category: string;
-  section: string;
-  entityId: string | null;
-  entityName: string | null;
-  resourceKey: string | null;
-  canonical: string | null;
-  packageName: string | null;
-  width: number | null;
-  height: number | null;
-  status: string;
-  imagePath: string | null;
-  sha256: string | null;
-  atlasId: string | null;
-  diagnostic: string | null;
-};
-export type AssetQueryResult = {
-  items: AssetRecord[];
-  total: number;
-  catalogFingerprint: string;
-  sourceVersion: string;
-  scannedAt: number;
-  needsScan: boolean;
-  warnings: string[];
-  facets: {
-    categories: Array<{ key: string; label: string; count: number }>;
-    sections: Array<{
-      key: string;
-      label: string;
-      category: string;
-      count: number;
-    }>;
-    entities: Array<{
-      id: string;
-      name: string;
-      category: string;
-      count: number;
-    }>;
-  };
-};
-export type AssetCheck = {
-  supported: boolean;
-  needsScan: boolean;
-  message?: string;
-  sourceVersion?: string;
-};
-export type AssetResolvedSelection = {
-  ids: string[];
-  catalogFingerprint: string;
-};
+export type { AssetRecord } from "../ipc/generated/AssetRecord";
+export type { AssetQueryResult };
+export type { AssetResolvedSelection } from "../ipc/generated/AssetResolvedSelection";
+export type AssetCheck = Pick<AssetCheckWire, "supported" | "needsScan"> &
+  Partial<
+    Pick<AssetCheckWire, "message" | "sourceVersion" | "scopedExtraction">
+  >;
 export type AssetNavigationRequest = {
   resourceKey?: string;
   category?: string;
@@ -156,6 +107,71 @@ export function savedCombinedAssetScope(
   };
 }
 
+/** 已加入的范围与手选图片优先于当前浏览条件，分页不参与范围任务。 */
+export function assetSelectionQueries(
+  current: AssetQuery,
+  ranges: AssetScope[],
+  manualIds: readonly string[],
+): AssetQuery[] {
+  const queries = [
+    ...ranges.flatMap(assetScopeQueries),
+    ...(manualIds.length ? [{ ids: [...manualIds] }] : []),
+  ];
+  return savedCombinedAssetScope("", queries.length ? queries : [current], "")
+    .queries!;
+}
+
+/** 未选方向的空查询不能隐式代表全部图片。 */
+export function assetHasDirection(query: AssetQuery): boolean {
+  return !!(
+    (query.category && query.category !== "all") ||
+    query.sections?.length ||
+    query.entityIds?.length ||
+    query.ids?.length ||
+    query.search?.trim()
+  );
+}
+
+const registeredAssetSections = new Set(
+  sectionDefinitions.map((part) => part.key),
+);
+
+/** 非注册部位来自实际发现索引，也可能由未指定分类的部位筛选进入。 */
+export function assetRequiresDiscovery(queries: AssetQuery[]): boolean {
+  return queries.some(
+    (query) =>
+      query.category === "ui" ||
+      query.category === "unclassified" ||
+      query.sections?.some((section) => !registeredAssetSections.has(section)),
+  );
+}
+
+/** 部位列表本身取并集；拆开注册与发现部位时保留其余条件的交集。 */
+export function splitAssetDiscoveryQueries(
+  queries: AssetQuery[],
+): AssetQuery[] {
+  return queries.flatMap((query) => {
+    if (
+      query.category === "ui" ||
+      query.category === "unclassified" ||
+      !query.sections?.length
+    )
+      return [query];
+    const registered = query.sections.filter((section) =>
+      registeredAssetSections.has(section),
+    );
+    const discovered = query.sections.filter(
+      (section) => !registeredAssetSections.has(section),
+    );
+    return registered.length && discovered.length
+      ? [
+          { ...query, sections: registered },
+          { ...query, sections: discovered },
+        ]
+      : [query];
+  });
+}
+
 export function toggleAssetSelection(
   selected: readonly string[],
   id: string,
@@ -219,6 +235,7 @@ export function emptyAssetResult(): AssetQueryResult {
     sourceVersion: "",
     scannedAt: 0,
     needsScan: true,
+    coverage: "none",
     warnings: [],
     facets: { categories: [], sections: [], entities: [] },
   };

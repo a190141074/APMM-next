@@ -1,9 +1,10 @@
-// 页面只持有筛选与待处理选择，后台任务生命周期由宿主维护；修改于 2026-11-26。
+// 页面只持有筛选与待处理选择，后台任务生命周期由宿主维护；修改于 2026-11-28。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTasks, useWorkspace } from "../../hooks/useApp";
 import { appService } from "../../core/services/app";
 import { assetWorkbenchService as service } from "../../core/services/assetWorkbench";
+import { resolveAssetScopePlan } from "../../core/services/assetScopePlan";
 import { activeTask } from "../../core/domain/tasks";
 import {
   ASSET_PAGE_SIZE,
@@ -12,7 +13,10 @@ import {
   assetDefaultCategory,
   assetNavigationQuery,
   assetScopeQueries,
-  assetTaskErrors,
+  assetSelectionQueries,
+  assetHasDirection,
+  assetRequiresDiscovery,
+  splitAssetDiscoveryQueries,
   emptyAssetResult,
   savedAssetScope,
   savedCombinedAssetScope,
@@ -50,6 +54,12 @@ export function useAssetToolWorkbench() {
   const [rangeIds, setRangeIds] = useState<string[]>([]);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [focused, setFocused] = useState<AssetRecord | null>(null);
+  const [previewRequests, setPreviewRequests] = useState<
+    Record<string, string>
+  >({});
+  const [previewRevisions, setPreviewRevisions] = useState<
+    Record<string, number>
+  >({});
   const [mobilePane, setMobilePane] = useState<
     "filters" | "results" | "preview"
   >("results");
@@ -127,6 +137,38 @@ export function useAssetToolWorkbench() {
     .join("|");
   const supported = !!check.data?.supported && appService.native;
   const canRun = supported && !!workspace.data?.gameDir && !pending;
+  const scopedSupported = !!check.data?.scopedExtraction && supported;
+  const scopeQueries = splitAssetDiscoveryQueries(
+    assetSelectionQueries(query, ranges, manualIds),
+  );
+  const hasDirection = scopeQueries.every(assetHasDirection);
+  const requiresDiscovery = assetRequiresDiscovery(scopeQueries);
+  const discoveryHint =
+    "界面与未分类图片需显式扫描全部图片（较慢）以发现素材；已有清单可直接提取。";
+  const scopeStatusSupported = scopeQueries.every(
+    (value) =>
+      assetRequiresDiscovery([value]) ||
+      !value.status ||
+      value.status === "all",
+  );
+  const scopeIssue = !scopeStatusSupported
+    ? "请先用全部状态加载范围，再按状态选择具体图片。"
+    : requiresDiscovery
+      ? discoveryHint
+      : "";
+  const canPrepare =
+    canRun &&
+    scopedSupported &&
+    hasDirection &&
+    scopeStatusSupported &&
+    !requiresDiscovery;
+  const canExtract =
+    canPrepare ||
+    (canRun &&
+      hasDirection &&
+      ((!!data.scannedAt &&
+        (!scopedSupported || (requiresDiscovery && scopeStatusSupported))) ||
+        (!ranges.length && !!manualIds.length)));
   const setQuery = useCallback((next: AssetQuery) => {
     setQueryState(next);
     setPage(0);
@@ -155,8 +197,30 @@ export function useAssetToolWorkbench() {
   }, [assetTasks, client]);
 
   useEffect(() => {
+    const finished = assetTasks.filter(
+      (task) => !activeTask(task) && previewRequests[task.id],
+    );
+    if (!finished.length) return;
+    // 显式校验可能复用同一 SHA；只在对应任务完成后重载，普通查询刷新不解码原图。
+    setPreviewRevisions((old) => {
+      const next = { ...old };
+      for (const task of finished) {
+        if (task.status !== "completed") continue;
+        const resourceId = previewRequests[task.id];
+        next[resourceId] = (next[resourceId] || 0) + 1;
+      }
+      return next;
+    });
+    setPreviewRequests((old) => {
+      const next = { ...old };
+      for (const task of finished) delete next[task.id];
+      return next;
+    });
+  }, [assetTasks, previewRequests]);
+
+  useEffect(() => {
     const revision = ++requestRevision.current;
-    if (!ranges.length || !appService.native) {
+    if (!ranges.length || !appService.native || !data.scannedAt) {
       setRangeIds([]);
       return;
     }
@@ -193,7 +257,16 @@ export function useAssetToolWorkbench() {
   const toggle = (id: string) => {
     if (rangeIds.includes(id))
       setExcludedIds((old) => toggleAssetSelection(old, id));
-    else setManualIds((old) => toggleAssetSelection(old, id));
+    else {
+      // 移除范围后重新手选，必须同时解除该图片遗留的范围排除。
+      const wasSelected = selected.includes(id);
+      setExcludedIds((old) => old.filter((excluded) => excluded !== id));
+      setManualIds((old) =>
+        wasSelected
+          ? old.filter((manual) => manual !== id)
+          : addAssetSelection(old, [id]),
+      );
+    }
   };
   const addRange = (scope: AssetScope) => {
     const key = JSON.stringify(assetScopeQueries(scope));
@@ -214,22 +287,77 @@ export function useAssetToolWorkbench() {
     setExcludedIds([]);
   };
   const resolveSelection = async () => {
-    const result = await service.resolve(ranges, manualIds);
+    const chosenRanges =
+      ranges.length || manualIds.length
+        ? ranges
+        : [savedAssetScope("当前范围", query, "current")];
+    const result = await service.resolve(chosenRanges, manualIds);
     const ids = result.ids.filter((id) => !excludedIds.includes(id));
     if (!ids.length)
-      throw new Error("所选范围中没有当前版本可处理的图片，请扫描或调整选择。");
+      throw new Error(
+        requiresDiscovery
+          ? discoveryHint
+          : "所选范围中没有当前版本可处理的图片，请加载范围或调整选择。",
+      );
     return { ...result, ids };
   };
+  const scopePlan = () => {
+    if (requiresDiscovery) throw new Error(discoveryHint);
+    if (!scopedSupported)
+      throw new Error("当前插件不支持按范围直接加载和提取，请在插件市场升级。");
+    if (!hasDirection)
+      throw new Error(
+        "请先选择具体分类、部位或对象；全部图片请使用明确的全量扫描入口。",
+      );
+    if (!scopeStatusSupported) throw new Error(scopeIssue);
+    return scopeQueries;
+  };
+  const prepare = () =>
+    run(
+      () => service.prepareScope(scopePlan()),
+      "所选范围加载已加入后台队列。",
+    );
   const extract = () =>
     run(async () => {
+      if (
+        requiresDiscovery ||
+        (!scopedSupported &&
+          data.scannedAt &&
+          (ranges.length || !manualIds.length))
+      ) {
+        if (!data.scannedAt) throw new Error(discoveryHint);
+        if (!hasDirection) throw new Error("请先选择具体分类、部位或对象。");
+        if (scopedSupported && !scopeStatusSupported)
+          throw new Error(scopeIssue);
+        const plan = await resolveAssetScopePlan(
+          scopeQueries,
+          service.resolve,
+          !scopedSupported,
+        );
+        if (
+          scopedSupported &&
+          scopeQueries.some((value) => !assetRequiresDiscovery([value]))
+        )
+          return service.extractScope(plan.queries, excludedIds);
+        const ids = addAssetSelection(
+          [],
+          plan.queries.flatMap((value) => value.ids || []),
+        ).filter((id) => !excludedIds.includes(id));
+        if (!ids.length)
+          throw new Error("所选图片已全部排除，请恢复图片或调整选择。");
+        return service.extract(ids, plan.catalogFingerprint);
+      }
+      if (ranges.length || !manualIds.length)
+        return service.extractScope(scopePlan(), excludedIds);
       const plan = await resolveSelection();
       return service.extract(plan.ids, plan.catalogFingerprint);
     }, "提取任务已加入后台队列，离开页面后继续处理。");
   const preview = (row: AssetRecord) =>
-    run(
-      () => service.extract([row.id], data.catalogFingerprint),
-      "单张原图提取已加入后台队列。",
-    );
+    run(async () => {
+      const id = await service.extract([row.id], data.catalogFingerprint);
+      setPreviewRequests((old) => ({ ...old, [id]: row.id }));
+      return id;
+    }, "单张原图提取已加入后台队列。");
   const exportSelected = (includeAtlases: boolean) =>
     run(async () => {
       const destination = await appService.chooseDirectory(
@@ -270,7 +398,7 @@ export function useAssetToolWorkbench() {
         [...queryPrefix, "scopes"],
         await service.scopes(next),
       );
-    }, "范围方案已保存；手动扫描后按条件重新匹配。");
+    }, "范围方案已保存；加载或提取时按条件重新匹配。");
   const removeSavedScope = (id: string) =>
     run(async () => {
       const next = (scopesQuery.data || []).filter((scope) => scope.id !== id);
@@ -292,6 +420,7 @@ export function useAssetToolWorkbench() {
     ranges,
     selected,
     focus,
+    previewRevision: focus ? previewRevisions[focus.id] || 0 : 0,
     setFocus: (row: AssetRecord) => {
       setFocused(row);
       setMobilePane("preview");
@@ -302,9 +431,13 @@ export function useAssetToolWorkbench() {
     addRange,
     clear,
     pending,
-    notice,
+    notice: notice || scopeIssue,
     supported,
+    scopedSupported,
     canRun,
+    canPrepare,
+    canExtract,
+    canAddRange: supported && assetHasDirection(query),
     running,
     latest,
     activeCount,
@@ -317,6 +450,7 @@ export function useAssetToolWorkbench() {
       setRanges((old) => old.filter((scope) => scope.id !== id)),
     saveScope,
     removeSavedScope,
+    prepare,
     extract,
     preview,
     exportSelected,
@@ -333,33 +467,29 @@ export function useAssetToolWorkbench() {
         () => appService.command("task_retry", { id }),
         "重试任务已加入后台队列。",
       ),
-    retryFailed: () =>
-      run(async () => {
-        const ids = assetTaskErrors(latest?.result).flatMap((error) =>
-          error.id ? [error.id] : [],
-        );
-        if (!ids.length)
-          throw new Error(
-            "该任务没有可精确重试的图片身份，请重新选择失败图片。",
-          );
-        const plan = await service.resolve([], ids);
-        return service.extract(plan.ids, plan.catalogFingerprint);
-      }, "失败图片已单独加入重试队列。"),
     viewAtlas: (id: string) =>
       run(async () => {
         const result = await service.query({ ids: [id], limit: 1 });
         if (!result.items.length)
-          throw new Error("当前清单中没有对应的来源图集，请重新扫描。");
+          throw new Error(
+            "当前清单中没有对应的来源图集，请加载包含该图集的范围。",
+          );
         setFocused(result.items[0]);
       }, "已定位来源图集。"),
     viewScope: (scope: AssetScope) =>
       run(async () => {
+        if (!data.scannedAt || data.coverage === "scoped") {
+          addRange(scope);
+          setQuery(scope.query);
+          setMobilePane("results");
+          return;
+        }
         const result = await service.resolve([scope]);
         if (!result.ids.length)
-          throw new Error("这个范围当前没有匹配的图片，请扫描或调整方案。");
+          throw new Error("这个范围当前没有匹配的图片，请加载范围或调整方案。");
         setQuery({ ids: result.ids });
         setMobilePane("results");
-      }, "已展示方案当前匹配的图片。"),
+      }, "已选择范围方案，可加载或提取当前组合。"),
     legacyRun: (command: "check" | "sync", category?: string) =>
       run(
         () =>

@@ -1,4 +1,4 @@
-// 使用宿主分类组织筛选与可重复匹配的范围方案；修改于 2026-11-26。
+// 使用宿主分类组织筛选与可重复匹配的范围方案；修改于 2026-11-27。
 import { useState } from "react";
 import {
   Bookmark,
@@ -143,7 +143,7 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
                 </label>
               ))
             ) : (
-              <p className="muted">扫描后显示当前可用部位。</p>
+              <p className="muted">当前分类没有可选部位。</p>
             )}
           </div>
         </details>
@@ -252,7 +252,7 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
             disabled={
               model.pending ||
               !model.supported ||
-              (combined && (!model.selected.length || !!model.excludedCount))
+              (combined && ((!model.ranges.length && !model.selected.length) || !!model.excludedCount))
             }
             onClick={save}
           >
@@ -261,7 +261,7 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
           </button>
           <button
             className="button"
-            disabled={!model.supported || !data.total}
+            disabled={!model.canAddRange || model.pending}
             onClick={() => model.addCurrentRange(name)}
           >
             <Plus size={14} />

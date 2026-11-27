@@ -251,3 +251,45 @@ fn capability_detection_requires_real_workbench_commands() {
         &json!({"workbench":1,"commands":["scan","extract-selection","check"]})
     ));
 }
+
+#[test]
+fn scope_file_write_limit_matches_read_limit_and_preserves_previous_schemes() {
+    let root = crate::staging::create("asset-scope-byte-limit").unwrap();
+    let path = root.join("scopes.json");
+    let mut scopes = vec![AssetScope {
+        id: "large-selection".into(),
+        name: "原方案".into(),
+        query: AssetQuery {
+            ids: (0..1024)
+                .map(|number| format!("{number:04}{}", "x".repeat(2044)))
+                .collect(),
+            ..Default::default()
+        },
+        queries: None,
+    }];
+    let mut excess = serde_json::to_vec_pretty(&scopes).unwrap().len() - MAX_SCOPE_BYTES;
+    for id in &mut scopes[0].query.ids {
+        let remove = excess.min(id.len() - 32);
+        id.truncate(id.len() - remove);
+        excess -= remove;
+    }
+    assert_eq!(excess, 0);
+    assert_eq!(
+        serde_json::to_vec_pretty(&scopes).unwrap().len(),
+        MAX_SCOPE_BYTES
+    );
+    save_scopes(&path, &scopes).unwrap();
+    let original = fs::read(&path).unwrap();
+    assert_eq!(original.len(), MAX_SCOPE_BYTES);
+    scopes[0].query.ids[0].push('x');
+    assert_eq!(
+        serde_json::to_vec_pretty(&scopes).unwrap().len(),
+        MAX_SCOPE_BYTES + 1
+    );
+    assert!(save_scopes(&path, &scopes)
+        .unwrap_err()
+        .contains("动态范围"));
+    assert_eq!(fs::read(&path).unwrap(), original);
+    assert!(!path.with_extension("json.pending").exists());
+    crate::staging::remove(root).unwrap();
+}

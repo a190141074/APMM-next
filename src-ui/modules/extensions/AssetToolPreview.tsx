@@ -35,7 +35,7 @@ export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
     setZoom("fit");
     setNatural({ width: 0, height: 0 });
     setFailed("");
-  }, [row?.id, row?.sha256]);
+  }, [row?.id, row?.sha256, model.previewRevision]);
   useEffect(() => {
     if (!stage.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) =>
@@ -56,8 +56,11 @@ export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
     viewport.height,
     zoom,
   );
+  const imageRevision = model.previewRevision
+    ? `${row?.sha256 || "original"}-preview-${model.previewRevision}`
+    : row?.sha256;
   const image = row?.imagePath
-    ? appService.image(row.imagePath, false, row.sha256)
+    ? appService.image(row.imagePath, false, imageRevision)
     : "";
   const canPreview = row && !["unsupported", "retired"].includes(row.status);
   return (

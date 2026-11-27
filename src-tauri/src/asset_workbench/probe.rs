@@ -13,6 +13,17 @@ pub(crate) fn supports_workbench(value: &Value) -> bool {
         })
 }
 
+pub(crate) fn supports_scoped(value: &Value) -> bool {
+    value["scopedSelection"] == 1
+        && value["commands"].as_array().is_some_and(|commands| {
+            ["prepare-selection", "extract-scope"].iter().all(|name| {
+                commands
+                    .iter()
+                    .any(|command| command.as_str() == Some(name))
+            })
+        })
+}
+
 pub(crate) fn capture(mut command: Command) -> Result<Value, String> {
     command
         .stdin(Stdio::null())
@@ -78,6 +89,16 @@ pub(crate) struct SelectionRequest {
     pub path: PathBuf,
 }
 impl SelectionRequest {
+    pub fn scoped(args: &Value) -> Result<Self, String> {
+        let request = super::scope::request(args, &load_library())?;
+        let directory = crate::staging::create("asset-scope")?;
+        let path = directory.join("request.json");
+        if let Err(error) = crate::portable_update::write_json(&path, &request) {
+            let _ = crate::staging::remove(&directory);
+            return Err(error);
+        }
+        Ok(Self { directory, path })
+    }
     pub fn create(args: &Value) -> Result<Self, String> {
         let index = load_index(&root())?;
         if args["catalogFingerprint"].as_str() != Some(index.catalog_fingerprint.as_str())

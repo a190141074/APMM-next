@@ -2,4 +2,4 @@
 import type { AssetFacets } from "./AssetFacets";
 import type { AssetRecord } from "./AssetRecord";
 
-export type AssetQueryResult = { items: Array<AssetRecord>, total: number, catalogFingerprint: string, sourceVersion: string, scannedAt: number, needsScan: boolean, warnings: Array<string>, facets: AssetFacets, };
+export type AssetQueryResult = { items: Array<AssetRecord>, total: number, catalogFingerprint: string, sourceVersion: string, scannedAt: number, needsScan: boolean, warnings: Array<string>, facets: AssetFacets, coverage?: string, };

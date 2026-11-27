@@ -46,6 +46,8 @@ pub struct AssetIndex {
     pub resources: Vec<AssetRecord>,
     #[serde(default)]
     pub warnings: Vec<String>,
+    #[serde(default)]
+    pub coverage: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -127,6 +129,9 @@ pub struct AssetQueryResult {
     pub needs_scan: bool,
     pub warnings: Vec<String>,
     pub facets: AssetFacets,
+    #[serde(default)]
+    #[ts(optional)]
+    pub coverage: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -145,4 +150,7 @@ pub struct AssetWorkbenchCheck {
     pub needs_scan: bool,
     pub message: Option<String>,
     pub source_version: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub scoped_extraction: Option<bool>,
 }

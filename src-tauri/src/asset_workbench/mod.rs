@@ -1,8 +1,15 @@
 //! 图片资产工作台的索引、范围和任务适配。修改记录：2026-11-26，新增工作台。
+#[cfg(not(test))]
 mod export;
+#[cfg(test)]
+pub(crate) mod export;
 mod index;
 #[cfg(test)]
 use index::validate_index;
+mod scope;
+#[cfg(test)]
+#[path = "../../../test/rust/asset_workbench/scoped_tests.rs"]
+mod scoped_tests;
 use index::{checked_image, load_index};
 pub(crate) mod probe;
 mod types;
@@ -14,6 +21,7 @@ pub use types::*;
 
 const MAX_ITEMS: usize = 500_000;
 const MAX_INDEX_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_SCOPE_BYTES: usize = 2 * 1024 * 1024;
 
 pub(crate) fn root() -> PathBuf {
     data_dir().join("assets")
@@ -196,7 +204,15 @@ fn query_index(
 ) -> Result<AssetQueryResult, String> {
     validate_query(&query)?;
     enrich(&mut index.resources, lib);
-    let facets = facets(&index.resources);
+    let facets = scope::extend_facets(facets(&index.resources), lib);
+    let coverage = index.coverage.clone().unwrap_or_else(|| {
+        if index.scanned_at == 0 {
+            "none"
+        } else {
+            "full"
+        }
+        .into()
+    });
     let mut rows: Vec<_> = index
         .resources
         .into_iter()
@@ -240,6 +256,7 @@ fn query_index(
         needs_scan: index.scanned_at == 0,
         warnings: index.warnings,
         facets,
+        coverage: Some(coverage),
     })
 }
 
@@ -359,14 +376,13 @@ pub async fn asset_workbench_scopes(
         let _guard = LOCK.lock().map_err(|_| "方案存储锁不可用")?;
         let path = root().join("workbench/scopes.json");
         if let Some(scopes) = scopes {
-            validate_scopes(&scopes)?;
-            crate::portable_update::write_json(&path, &scopes)?;
+            save_scopes(&path, &scopes)?;
             return Ok(scopes);
         }
         if !path.exists() {
             return Ok(vec![]);
         }
-        if fs::metadata(&path).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
+        if fs::metadata(&path).map_err(|e| e.to_string())?.len() > MAX_SCOPE_BYTES as u64 {
             return Err("范围方案文件过大".into());
         }
         let result: Vec<AssetScope> =
@@ -377,6 +393,19 @@ pub async fn asset_workbench_scopes(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn save_scopes(path: &Path, scopes: &[AssetScope]) -> Result<(), String> {
+    validate_scopes(scopes)?;
+    // 与原子写入使用同样的 pretty 编码量，不能保存成功后又被读取上限拒绝。
+    if serde_json::to_vec_pretty(scopes)
+        .map_err(|error| error.to_string())?
+        .len()
+        > MAX_SCOPE_BYTES
+    {
+        return Err("范围方案超过 2 MiB，请使用动态范围减少单张身份；原方案已保留。".into());
+    }
+    crate::portable_update::write_json(path, &scopes)
 }
 
 pub async fn export(

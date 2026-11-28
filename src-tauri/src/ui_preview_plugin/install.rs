@@ -1,4 +1,5 @@
 //! 逐流验证离线 ZIP 并在提交阶段原子切换版本，失败保留当前安装。
+//! 修改日期：2026-11-28。读取清单前验证归档双头，保留签名和流式文件校验。
 use super::*;
 fn install_dir(args: &Value) -> Result<PathBuf, String> {
     let text = args["path"]
@@ -24,7 +25,7 @@ pub(super) fn unpack_archive(
     cancel: &AtomicBool,
 ) -> Result<PreviewManifest, String> {
     let mut archive =
-        zip::ZipArchive::new(fs::File::open(archive_path).map_err(|error| error.to_string())?)
+        crate::zip_archive::open(fs::File::open(archive_path).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
     let raw = {
         let file = archive
@@ -59,7 +60,7 @@ pub(super) fn unpack_archive(
     let mut seen = HashSet::new();
     for index in 0..archive.len() {
         let file = archive.by_index(index).map_err(|error| error.to_string())?;
-        let name = file.name().to_string();
+        let name = file.name().map_err(|error| error.to_string())?.into_owned();
         if file.is_dir()
             || !seen.insert(name.to_ascii_lowercase())
             || !expected.contains(&name.to_ascii_lowercase())

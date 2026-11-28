@@ -1,4 +1,5 @@
 //! 更新包预检和安全展开；保留发行清单中的相对路径，并兼容旧版使用的平铺包。
+//! 修改日期：2026-11-28。展开前统一拒绝 ZIP 双头身份与元数据差异。
 use crate::portable_update::{self as portable, ReleaseManifest};
 use std::{collections::HashSet, fs, path::Path};
 
@@ -8,7 +9,7 @@ pub(crate) fn unpack(
     output: &Path,
     version: &str,
 ) -> Result<ReleaseManifest, String> {
-    let mut zip = zip::ZipArchive::new(fs::File::open(archive).map_err(|e| e.to_string())?)
+    let mut zip = crate::zip_archive::open(fs::File::open(archive).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     if zip.len() > 64 {
         return Err("软件更新包包含过多文件".into());
@@ -16,7 +17,11 @@ pub(crate) fn unpack(
     let mut prefix = None;
     for index in 0..zip.len() {
         let entry = zip.by_index(index).map_err(|e| e.to_string())?;
-        if entry.name().ends_with("release-manifest.json") {
+        if entry
+            .name()
+            .map_err(|e| e.to_string())?
+            .ends_with("release-manifest.json")
+        {
             let rel = entry.enclosed_name().ok_or("更新包包含越界路径")?;
             if rel.file_name().and_then(|v| v.to_str()) == Some("release-manifest.json") {
                 if prefix.is_some() {

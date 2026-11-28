@@ -1,4 +1,4 @@
-//! 修改日期：2026-11-27。注册专用恢复与导入会话重新认证命令。
+//! 修改日期：2026-11-28。接入统一 ZIP 双头校验，并保留恢复与导入会话注册。
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -73,6 +73,7 @@ mod update_install;
 mod vault_sync;
 mod workspace_apply_delta;
 mod workspace_cache;
+mod zip_archive;
 pub(crate) use management_types::GlobalPreset;
 mod author;
 mod remote_source;

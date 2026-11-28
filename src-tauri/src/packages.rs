@@ -1,5 +1,6 @@
 //! Encrypted .apmod package domain.
 //! IPC names and package persistence formats remain compatible.
+//! 修改日期：2026-11-28。加密层认证后统一验证 ZIP 双头，保留历史包协议。
 
 use crate::*;
 use aes_gcm::{
@@ -24,8 +25,8 @@ mod session_persistence;
 #[path = "packages/session_sources.rs"]
 mod session_sources;
 pub(crate) use session_persistence::{
-    restore_queue as restore_session_queue, save_queue as save_session_queue,
-    authenticated as session_queue_authenticated, sources as session_queue_sources,
+    authenticated as session_queue_authenticated, restore_queue as restore_session_queue,
+    save_queue as save_session_queue, sources as session_queue_sources,
     unlock as unlock_session_queue,
 };
 #[cfg(test)]
@@ -684,8 +685,9 @@ fn unpack_package_v3_bounded(
             return Err("分卷数据不完整".into());
         }
         drop(zip_out);
-        let mut zip = zip::ZipArchive::new(fs::File::open(&zip_path).map_err(|e| e.to_string())?)
-            .map_err(|e| format!("加密包内容无效：{}", e))?;
+        let mut zip =
+            crate::zip_archive::open(fs::File::open(&zip_path).map_err(|e| e.to_string())?)
+                .map_err(|e| format!("加密包内容无效：{}", e))?;
         let manifest = attachments::read_manifest(&mut zip, &[3], file_limit)?;
         let mut paths = Vec::with_capacity(manifest.files.len());
         let mut expanded = 0u64;
@@ -1012,8 +1014,8 @@ fn package_contents_bounded(
     if plain.len() > limit {
         return Err("旧版单文件解密内容超过 1 GiB 上限".into());
     }
-    let mut zip =
-        zip::ZipArchive::new(Cursor::new(plain)).map_err(|e| format!("加密包内容无效：{}", e))?;
+    let mut zip = crate::zip_archive::open(Cursor::new(plain))
+        .map_err(|e| format!("加密包内容无效：{}", e))?;
     let manifest = attachments::read_manifest(&mut zip, &[1, 2], file_limit)?;
     let mut data = Vec::with_capacity(manifest.files.len());
     let mut total = 0usize;

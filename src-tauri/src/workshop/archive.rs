@@ -1,4 +1,5 @@
 //! 有界下载、归档检查和独立暂存，原 PNG 字节保持不变。
+//! 修改日期：2026-11-28。作品归档读取前验证双头，保留发布清单与 PNG 校验。
 use super::*;
 pub(super) fn cache_archive(
     base: &str,
@@ -29,7 +30,7 @@ pub(super) fn unpack_checked(
     stage: &Path,
 ) -> Result<Vec<PathBuf>, String> {
     let file = fs::File::open(archive).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("作品 ZIP 损坏：{e}"))?;
+    let mut zip = crate::zip_archive::open(file).map_err(|e| format!("作品 ZIP 损坏：{e}"))?;
     if zip.len() != work.files.len() {
         return Err("ZIP 文件数与清单不符".into());
     }
@@ -38,7 +39,7 @@ pub(super) fn unpack_checked(
     let mut seen = HashSet::new();
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|e| e.to_string())?;
-        let name = entry.name().to_string();
+        let name = entry.name().map_err(|e| e.to_string())?.into_owned();
         if entry.is_dir()
             || !safe_name(&name)
             || !seen.insert(name.to_lowercase())

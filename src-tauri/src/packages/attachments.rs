@@ -1,4 +1,5 @@
 //! 附件与游戏载荷分离；所有版本共用清单、路径、大小和摘要验证。
+//! 修改日期：2026-11-28。适配 ZIP 名称解码结果，保留附件身份与路径规则。
 use super::*;
 use crate::publication::{PublicationImage, MAX_IMAGE_BYTES};
 use std::io::Seek;
@@ -81,7 +82,7 @@ pub(super) fn read_manifest<R: Read + Seek>(
     let mut names = HashSet::new();
     for index in 0..zip.len() {
         let entry = zip.by_index(index).map_err(|e| e.to_string())?;
-        let name = entry.name();
+        let name = entry.name().map_err(|e| e.to_string())?;
         if name.contains('\\')
             || name.starts_with('/')
             || name.contains(':')
@@ -90,7 +91,7 @@ pub(super) fn read_manifest<R: Read + Seek>(
         {
             return Err("包内路径无效或重名".into());
         }
-        if name.starts_with("attachments/") && !expected.contains(name) {
+        if name.starts_with("attachments/") && !expected.contains(name.as_ref()) {
             return Err("存在未列入清单的附件".into());
         }
     }

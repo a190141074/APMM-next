@@ -1,4 +1,5 @@
 //! 作品资料的旧数据、树引用与来源合并回归测试。
+//! 修改日期：2026-11-28。适配 ZIP 名称解码结果并保留资料往返断言。
 use super::*;
 use crate::management_types::Provenance;
 use crate::publication::{PublicationInfo, PublicationPart};
@@ -215,7 +216,7 @@ fn author_publication_offline_roundtrip_over_64k_and_rejects_dangling_references
     let mut output = zip::ZipWriter::new(fs::File::create(&broken).unwrap());
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes).unwrap();
         if name == "submission.json" {

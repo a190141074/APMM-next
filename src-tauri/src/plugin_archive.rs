@@ -1,11 +1,11 @@
 //! 在不解压文件的前提下识别受信插件 ZIP，并复用安装器的清单验证规则。
+//! 修改日期：2026-11-28。插件识别前校验双头，拒绝本地头与签名清单视图不同的归档。
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
-use zip::ZipArchive;
 
 const MAX_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
@@ -96,7 +96,7 @@ fn inspect_plugin_archive_with_key(
         return Err("插件 ZIP 文件类型或大小无效".into());
     }
     let file = fs::File::open(path).map_err(|error| error.to_string())?;
-    let mut archive = ZipArchive::new(file).map_err(|_| "插件 ZIP 格式无效")?;
+    let mut archive = crate::zip_archive::open(file).map_err(|_| "插件 ZIP 格式无效")?;
     if archive.len() < 2 || archive.len() > MAX_PLUGIN_FILES + 2 {
         return Err("插件 ZIP 文件数量无效".into());
     }
@@ -143,7 +143,10 @@ fn inspect_plugin_archive_with_key(
     let mut seen = HashSet::new();
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|error| error.to_string())?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|error| error.to_string())?
+            .into_owned();
         if entry.is_dir() || !seen.insert(name.to_ascii_lowercase()) {
             return Err("插件 ZIP 存在目录或重复路径".into());
         }

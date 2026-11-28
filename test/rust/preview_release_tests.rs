@@ -1,4 +1,5 @@
 //! 预览发布协议回归；真实包安装只在显式指定的独立数据目录执行。
+//! 修改日期：2026-11-28。适配 ZIP 名称解码的借用生命周期。
 use crate::*;
 
 #[test]
@@ -105,7 +106,8 @@ fn preview_release_artifacts_install_with_real_protocol() {
         let mut actual = HashSet::new();
         for index in 0..archive.len() {
             let entry = archive.by_index(index).unwrap();
-            let name = entry.name().strip_prefix("previews/").unwrap();
+            let full_name = entry.name().unwrap();
+            let name = full_name.strip_prefix("previews/").unwrap();
             assert!(!name.contains('/') && !name.contains('\\'));
             assert!(actual.insert(name.to_string()));
         }

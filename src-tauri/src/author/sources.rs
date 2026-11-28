@@ -1,4 +1,5 @@
 //! 本地投稿源解析和预览副本生成，内容 PNG 始终保持原始字节。
+//! 修改日期：2026-11-28。读取 ZIP 前校验双头一致性并适配名称解码错误。
 use super::*;
 use base64::Engine;
 const MAX_BYTES: u64 = 256 * 1024 * 1024;
@@ -24,7 +25,7 @@ pub(super) fn png_zip(path: &Path) -> Result<Vec<AuthorFile>, String> {
     if fs::metadata(path).map_err(|_| "ZIP 不存在")?.len() > 64 * 1024 * 1024 {
         return Err("ZIP 超过 64 MiB".into());
     }
-    let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(|_| "ZIP 读取失败")?)
+    let mut zip = crate::zip_archive::open(fs::File::open(path).map_err(|_| "ZIP 读取失败")?)
         .map_err(|_| "ZIP 无效")?;
     if zip.is_empty() || zip.len() > 512 {
         return Err("ZIP 需要包含 1 至 512 个 PNG".into());
@@ -34,7 +35,7 @@ pub(super) fn png_zip(path: &Path) -> Result<Vec<AuthorFile>, String> {
     let mut seen = HashSet::new();
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|_| "ZIP 条目无效")?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(|_| "ZIP 条目无效")?.replace('\\', "/");
         if name.starts_with('/')
             || name
                 .split('/')

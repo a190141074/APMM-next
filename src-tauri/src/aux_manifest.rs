@@ -1,4 +1,5 @@
 //! 辅助插件信任边界：签名先于解析，文件清单先于启动和安装。
+//! 修改日期：2026-11-28。插件归档在读取清单前统一验证 ZIP 双头。
 use crate::*;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 
@@ -121,8 +122,9 @@ pub fn unpack(
     stage: &Path,
     cancel: &AtomicBool,
 ) -> Result<PluginManifest, String> {
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip_path).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let mut archive =
+        crate::zip_archive::open(fs::File::open(zip_path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
     let raw = {
         let f = archive
             .by_name("plugin.json")
@@ -150,7 +152,7 @@ pub fn unpack(
     let mut names = HashSet::new();
     for i in 0..archive.len() {
         let e = archive.by_index(i).map_err(|e| e.to_string())?;
-        if !names.insert(e.name().to_lowercase()) {
+        if !names.insert(e.name().map_err(|e| e.to_string())?.to_lowercase()) {
             return Err("插件 ZIP 中存在重复路径".into());
         }
     }

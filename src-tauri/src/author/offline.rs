@@ -1,4 +1,5 @@
 //! 离线投稿包恢复和公开基线同步；包内编号不代表作者身份或审核通过。
+//! 修改日期：2026-11-28。投稿包读取统一校验 ZIP 双头，名称解码失败时拒绝导入。
 use super::*;
 
 #[derive(Deserialize)]
@@ -21,7 +22,7 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     if fs::metadata(path).map_err(|_| "投稿包不存在")?.len() > 80 * 1024 * 1024 {
         return Err("投稿包超过 80 MiB".into());
     }
-    let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(|_| "投稿包读取失败")?)
+    let mut zip = crate::zip_archive::open(fs::File::open(path).map_err(|_| "投稿包读取失败")?)
         .map_err(|_| "ZIP 无效")?;
     if zip.by_name("submission.json").is_err() {
         return Ok(None);
@@ -32,17 +33,17 @@ pub(super) fn import(id: &str, path: &Path) -> Result<Option<AuthorDraft>, Strin
     let mut seen = HashSet::new();
     for index in 0..zip.len() {
         let entry = zip.by_index(index).map_err(|_| "投稿条目无效")?;
-        if !entry
-            .name()
+        let name = entry.name().map_err(|_| "投稿条目无效")?;
+        if !name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-            || entry.name().contains("..")
-            || entry.name().len() > 128
+            || name.contains("..")
+            || name.len() > 128
             || entry.is_dir()
             || entry
                 .unix_mode()
                 .is_some_and(|mode| mode & 0o170000 == 0o120000)
-            || !seen.insert(entry.name().to_lowercase())
+            || !seen.insert(name.to_lowercase())
         {
             return Err("投稿包包含非法或重复路径".into());
         }

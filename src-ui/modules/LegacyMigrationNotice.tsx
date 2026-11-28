@@ -1,4 +1,5 @@
 // 旧库发现是只读查询；同目录接续不再要求选择自己，独立安装的缺失候选持续提示。
+// 修改于 2026-11-28：在任务面板中按来源展示实际候选数量与定位入口。
 import { useQuery } from "@tanstack/react-query";
 import { IPC } from "../core/ipc/commands";
 import { appService } from "../core/services/app";
@@ -21,16 +22,42 @@ export function LegacyMigrationNotice({
   onReview: () => void;
 }) {
   const status = useMigrationStatus(revision);
-  const missing = status.data?.sources.find((source) => source.newMods > 0);
-  if (!missing) return null;
+  return <MigrationTaskNotice status={status.data} onReview={onReview} />;
+}
+
+export function MigrationTaskNotice({
+  status,
+  onReview,
+}: {
+  status?: MigrationStatus;
+  onReview: () => void;
+}) {
+  const sources = status?.sources.filter((source) => source.newMods > 0) || [];
+  if (!sources.length) return null;
   return (
-    <div className="migration-reminder" role="status">
-      <span>
-        检测到旧库，仍有 {missing.newMods} 个候选可补齐，包含未应用的备选。
-      </span>
+    <section
+      className="task-reminder"
+      role="status"
+      aria-label="旧库候选待补齐"
+    >
+      <h3>发现可补齐的旧库候选</h3>
+      <p>
+        以下来源仍有未加入当前资源库的候选，包含未应用的备选；检查后再选择导入。
+      </p>
+      <ul>
+        {sources.map((source) => (
+          <li key={source.source}>
+            <strong>
+              {source.newMods} 个候选可补齐
+              {source.version ? " · v" + source.version : ""}
+            </strong>
+            <code>{source.source}</code>
+          </li>
+        ))}
+      </ul>
       <button className="text-button" onClick={onReview}>
         检查旧库备选
       </button>
-    </div>
+    </section>
   );
 }

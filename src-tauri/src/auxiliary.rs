@@ -334,7 +334,7 @@ fn run_blocking(
                         app.state::<tasks::TaskManager>().update(
                             app,
                             id,
-                            if command == "scan" { "scan" } else { "extract" },
+                            progress_phase(command, &v),
                             v["message"].as_str().unwrap_or("提取中"),
                             v["done"].as_f64().unwrap_or(0.),
                             v["total"].as_f64(),
@@ -361,6 +361,22 @@ fn run_blocking(
     .map_err(|e| e.to_string())?;
     run_report(command, status, report)
 }
+
+/// 修改于 2026-11-28：透传新版插件阶段，旧版或未知阶段仍沿用既有命令分类。
+fn progress_phase<'a>(command: &str, event: &'a Value) -> &'a str {
+    match event["phase"].as_str() {
+        Some(
+            phase @ ("prepare" | "extract" | "scan" | "prepare-output" | "validate" | "commit"
+            | "cleanup"),
+        ) => phase,
+        _ if command == "scan" => "scan",
+        _ => "extract",
+    }
+}
+
+#[cfg(test)]
+#[path = "../../test/rust/auxiliary_progress.rs"]
+mod progress_tests;
 
 /// 按真实进程退出状态保留可恢复的逐项结果，供任务中心与精确重试共用。
 pub(crate) fn run_report(

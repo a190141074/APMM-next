@@ -26,7 +26,7 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 | 更新器、升级与启动 | `docs/UPDATING.md`、`references/updates-and-startup.md` |
 | 版本目录、包、清单、压缩预览、CNB/GitHub 发布 | `docs/RELEASING.md`、`references/releases-and-preview.md` |
 | 资源页、APX 与已知行为边界 | `references/ui-and-data.md` |
-| 项目级资产获取、配置文本、布局恢复与来源查询 | 同级 `../APMM-asset-tools/README.md`、`docs/INTEGRATION.md`；基础解析仍在资产插件，历史 apmm-development 只读 |
+| 项目级资产获取、配置文本、布局恢复与来源查询 | 同级 `../APMM-asset-tools/README.md`、`docs/INTEGRATION.md`、`docs/ARCHIVE.md`；基础解析仍在资产插件，固定输入统一在维护项目 archive/ |
 | 旧库与包迁移 | `docs/MIGRATION.md` |
 
 skill 负责路由、操作边界和反复出现的易错点；工程已有 Markdown 是详细规则的唯一正文，不在两处复制维护。`skill/INDEX.md` 是目录入口。
@@ -74,6 +74,6 @@ CNB 源码和资产使用 `Push-Cnb.ps1`；GitHub 源码使用 HTTPS Git，Relea
 
 ## 独立插件与文档归档
 
-资产维护统一从同级 APMM-asset-tools 的 CLI 进入。不要再修改历史 apmm-util 或 apmm-development 中的解析副本；历史原包、索引、报告和上游工具包保持只读。维护项目使用资产插件当前 apmm_util 核心，并在自己的命名空间维护布局与配置能力。新输出、可选分析依赖与临时目录放工作盘；先运行 doctor 核对实际绑定来源与缺失依赖。
+资产维护统一从同级 APMM-asset-tools 的 CLI 进入，固定索引、快照和 OpenFairyGUI 默认从该项目 archive/ 读取，早期工具保存在 archive/legacy-apmm-util/；不回退同级旧目录。历史原包、索引、报告和上游工具包保持只读，原始来源路径及摘要不改写。维护项目使用资产插件当前 apmm_util 核心，并在自己的命名空间维护布局与配置能力。新输出、可选分析依赖与临时目录放工作盘；先运行 doctor 核对实际绑定来源与缺失依赖。维护归档不属于用户预览插件的运行依赖，用户插件必须自带其签名清单声明的全部静态资源。
 
 宿主目录为 `APMM-next-desktop`，完整文档入口为 `docs/README.md`，开发指南为 `docs/CONTRIBUTING.md`，许可正文为 `docs/legal/`。同级 `../APMM-plugin-asset-tool/` 和 `../APMM-plugin-ui-preview/` 各自维护插件源码、测试、依赖和专属构建工具；宿主只维护协议、安装、IPC 与集成验收。插件构建从对应项目根执行 `node tools/build.mjs`，资产分类同步在资产插件根执行 `python tools/sync-definitions.py`，参数以该项目 README 为准。机器报告和临时产物保存在源码外的 B 盘，人工报告使用本项目 Git 忽略的编号 `reports/`。纯文档、skill 与目录整理不升版。

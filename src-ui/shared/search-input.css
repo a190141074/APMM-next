@@ -1,0 +1,20 @@
+/* 放大镜位于输入框内，不拦截点击或改变原有搜索状态。修改于 2026-11-29。 */
+.search-input {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.search-input > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-input > input {
+  width: 100%;
+  padding-left: 34px;
+}

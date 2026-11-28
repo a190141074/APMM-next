@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { ResourceRecord } from "../../../../src-ui/core/ipc/generated/ResourceRecord";
 import type { ResourceAction } from "../../../../src-ui/core/ipc/generated/ResourceAction";
 import type { WorkspaceSnapshot } from "../../../../src-ui/core/ipc/generated/WorkspaceSnapshot";
@@ -87,6 +87,41 @@ beforeEach(() => {
   invoke.mockReset();
 });
 describe("真实前端应用链路", () => {
+  it("提交后替换在途快照时不把主动取消暴露为读取失败", async () => {
+    const h = setup();
+    const errors: unknown[] = [];
+    const observer = new QueryObserver(h.client, {
+      queryKey: ["workspace"],
+      queryFn: appService.snapshot,
+      staleTime: Infinity,
+    });
+    const stop = observer.subscribe((state) => {
+      if (state.isError) errors.push(state.error);
+    });
+    let finishOld!: (value: WorkspaceSnapshot) => void;
+    const oldRequest = h.client.fetchQuery({
+      queryKey: ["workspace"],
+      queryFn: () => new Promise<WorkspaceSnapshot>((resolve) => {
+        finishOld = resolve;
+      }),
+      staleTime: 0,
+    }).catch(() => undefined);
+    try {
+      invoke.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        ...h.base,
+        revision: h.base.revision + 1,
+        resources: [row("a", "mod"), row("b")],
+      });
+      expect(await h.actions().applyResources([item("a")])).toBe(true);
+      finishOld(h.base);
+      await oldRequest;
+      expect(h.current().resources[0].activeHash).toBe("mod");
+      expect(errors).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
   it("应用成功直接接增量，不刷新 workspace 或 tasks，也不提前改应用状态", async () => {
     const h = setup();
     let finish!: (delta: WorkspaceDelta) => void;

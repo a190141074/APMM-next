@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SearchInput } from "../shared/SearchInput";
 
 import { RefreshCw, Store } from "lucide-react";
 import { appService } from "../core/services/app";
@@ -376,7 +377,7 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
                   </label>
                   <label>
                     筛选候选
-                    <input
+                    <SearchInput
                       aria-label="筛选候选"
                       value={candidateFilter}
                       onChange={(event) =>

@@ -42,6 +42,12 @@
 
 `PluginMarketPage.tsx` 和 `modules/plugin-market/` 展示插件目录、安装状态和管理操作。受信 ZIP 安装由 `core/services/pluginMarket.ts` 进入全局队列。`core/domain/extensionSurfaces.ts` 整理已安装插件的入口，清单协议见 [插件页面接口](PLUGIN-EXTENSIONS.md)。`shared/SegmentedTabs.tsx` 统一设置、投稿和市场的分类标签。`ThemedSelect.tsx` 统一主程序选择框。`vendor/wry` 固定版本补丁落实 Windows 初始化脚本的主框架限制，其源码纳入便携构建输入摘要。
 
+任务小窗 `TaskPopover.tsx` 与完整页 `TaskPage.tsx` 共用 `TaskPanel.tsx` 的快照、取消、重试和结果诊断；`LegacyMigrationNotice.tsx` 把只读发现的旧库候选作为可跳转提醒放入任务面板，不额外维护一份任务状态。
+
+`shared/PreviewBackgroundPicker.tsx` 与 `shared/preview-surface.css` 为放大、对比和资产工作台提供磨砂相框、棋盘、浅色及深色背景。只改变展示表面，不改写 PNG，也不创建额外全尺寸背景图片。
+
+`shared/SearchInput.tsx` 与 `shared/search-input.css` 为工坊、预设、资产对象、UI 预览及依赖查找提供统一的放大镜输入外观，保留各模块原有筛选状态。
+
 ## 后端
 
 `startup_recovery.rs` 与 `startup_recovery/` 负责启动格式闸门、进程恢复状态、只读来源预检和专用命令；`app.rs` 统一连接恢复顺序、IPC 与图片协议的闸门。`StartupRecoveryGate.tsx` 位于正常 Provider 之前。`storage_usage.rs` 和 `storage_usage_scan.rs` 只读统计固定所有权类别，设置页展示 `StorageUsagePanel.tsx` 与 `TrashPanel.tsx`。

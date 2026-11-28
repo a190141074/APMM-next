@@ -1,5 +1,5 @@
-/* 仅作用于任务小窗；不改变全局卡片、滚动与动效规则。 */
-.task-popover .task-stage-feedback {
+/* 小窗与完整任务页共用结果样式；不改变面板外的卡片、滚动与动效。修改于 2026-11-28。 */
+.task-panel .task-stage-feedback {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -7,10 +7,10 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.task-popover .task-stage-feedback small {
+.task-panel .task-stage-feedback small {
   opacity: 0.65;
 }
-.task-popover .task-result {
+.task-panel .task-result {
   margin-top: 10px;
   padding: 8px 10px;
   border: 1px solid currentColor;
@@ -19,72 +19,72 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.task-popover .task-result-heading {
+.task-panel .task-result-heading {
   display: block;
   margin-bottom: 6px;
 }
-.task-popover .task-result-danger .task-result-heading,
-.task-popover .task-result-item-heading span {
+.task-panel .task-result-danger .task-result-heading,
+.task-panel .task-result-item-heading span {
   font-weight: 600;
 }
-.task-popover .task-result p {
+.task-panel .task-result p {
   margin: 5px 0;
   font-size: inherit;
 }
-.task-popover .task-result dl {
+.task-panel .task-result dl {
   margin: 6px 0;
 }
-.task-popover .task-result dl > div {
+.task-panel .task-result dl > div {
   display: flex;
   gap: 8px;
   margin: 3px 0;
 }
-.task-popover .task-result dt {
+.task-panel .task-result dt {
   flex-shrink: 0;
   opacity: 0.75;
 }
-.task-popover .task-result dd {
+.task-panel .task-result dd {
   margin: 0;
   min-width: 0;
   white-space: pre-wrap;
 }
-.task-popover .task-result summary {
+.task-panel .task-result summary {
   cursor: pointer;
   padding-block: 5px;
 }
-.task-popover .task-result summary:focus-visible {
+.task-panel .task-result summary:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
-.task-popover .task-result-items ol {
+.task-panel .task-result-items ol {
   padding-left: 18px;
   margin: 4px 0;
 }
-.task-popover .task-result-items li {
+.task-panel .task-result-items li {
   margin-bottom: 10px;
 }
-.task-popover .task-result-item-heading {
+.task-panel .task-result-item-heading {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
 }
-.task-popover .task-result-item-phase {
+.task-panel .task-result-item-phase {
   margin-top: 4px;
   opacity: 0.75;
 }
-.task-popover .task-result-diagnostic pre {
+.task-panel .task-result-diagnostic pre {
   max-height: 240px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.task-popover .task-icon.task-feedback-danger {
+.task-panel .task-icon.task-feedback-danger {
   color: var(--danger, #dc5b65);
 }
-.task-popover .task-icon.task-feedback-warning {
+.task-panel .task-icon.task-feedback-warning {
   color: var(--warning, #b87920);
 }
 
-.task-popover .task-icon.completed.task-feedback-neutral {
+.task-panel .task-icon.completed.task-feedback-neutral {
   color: inherit;
 }

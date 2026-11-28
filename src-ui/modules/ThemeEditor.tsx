@@ -13,6 +13,7 @@ import {
   type ThemeScheme,
 } from "../core/domain/appearance";
 import { ColorControl } from "./ColorControl";
+import { SearchInput } from "../shared/SearchInput";
 
 export function ThemeEditor({
   initial,
@@ -140,7 +141,7 @@ export function ThemeEditor({
             <h3>你的工作区</h3>
             <p className="muted">原图、Mod 与灵感，各就其位。</p>
             <div className="theme-sample-image">Aa</div>
-            <input readOnly value="搜索资源" aria-label="配色示例输入" />
+            <SearchInput readOnly value="搜索资源" aria-label="配色示例输入" />
             <div className="action-row">
               <button className="button primary" type="button">
                 应用

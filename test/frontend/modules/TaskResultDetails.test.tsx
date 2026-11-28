@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { TaskSnapshot } from "../../../src-ui/core/ipc/generated/TaskSnapshot";
-import { TaskResultDetails, TaskStageFeedback } from "../../../src-ui/modules/TaskResultDetails";
+import {
+  TaskResultDetails,
+  TaskStageFeedback,
+} from "../../../src-ui/modules/TaskResultDetails";
 vi.mock("../../../src-ui/hooks/useApp", () => ({
   useActions: () => ({
     api: {},
@@ -47,6 +50,21 @@ const renderPopover = (snapshots: TaskSnapshot[]) =>
   );
 
 describe("任务反馈组件", () => {
+  it("提供独立的完整任务页入口，关闭按钮仍然保留", () => {
+    const html = renderToStaticMarkup(
+      <TaskPopover
+        open
+        onOpenChange={() => {}}
+        tasks={[]}
+        loading={false}
+        error={null}
+        onRefresh={() => {}}
+        {...{ onExpand: () => {} }}
+      />,
+    );
+    expect(html).toContain('aria-label="展开任务进程"');
+    expect(html).toContain('aria-label="关闭任务进程"');
+  });
   it("阶段、done/total 与修订号同时显示，不补造当前文件和子进度", () => {
     const html = renderToStaticMarkup(<TaskStageFeedback task={task()} />);
     expect(html).toContain("阶段：提交");

@@ -1,4 +1,5 @@
 // 版本卡片展示当前程序和所选渠道的真实补丁状态，点击只进入对应管理页。
+// 修改于 2026-11-29：总览仅保留补丁版本，详细清单信息仍在 APX 页面。
 import { useQuery } from "@tanstack/react-query";
 import { Blocks, ChevronRight } from "lucide-react";
 import { overviewService } from "../core/services/overview";
@@ -61,7 +62,7 @@ export function OverviewVersions({
         <div>
           <strong>APX</strong>
           <small>
-            {`远端补丁 ${status?.remoteVersion ? `v${status.remoteVersion}` : "待检查"} · 清单生成 ${status?.remoteGeneratedAt || "未知"}`}
+            {status?.remoteVersion ? `v${status.remoteVersion}` : "版本待检查"}
           </small>
         </div>
         <ChevronRight size={14} />

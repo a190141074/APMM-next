@@ -44,6 +44,11 @@
   flex: 1;
   min-width: 150px;
 }
+.workshop-filters > .search-input {
+  flex: 1;
+  width: auto;
+  min-width: 150px;
+}
 .workshop-slot {
   padding: 12px 0;
   border-bottom: 1px solid var(--border);

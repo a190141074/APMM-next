@@ -30,10 +30,10 @@ function workspaceSync(client: QueryClient) {
       read: () => client.getQueryData<WorkspaceSnapshot>(["workspace"]),
       write: (snapshot) => client.setQueryData(["workspace"], snapshot),
       refresh: async () => {
-        // 旧查询在命令前启动时不能作为提交结果；取消时不回滚已合并的新事件。
+        // 旧查询不能作为提交结果；静默取消且不回滚新事件，避免工作区短暂进入错误页。修改于 2026-11-29。
         await client.cancelQueries(
           { queryKey: ["workspace"], exact: true },
-          { revert: false },
+          { revert: false, silent: true },
         );
         return client.fetchQuery({
           queryKey: ["workspace"],

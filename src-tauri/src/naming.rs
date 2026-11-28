@@ -132,6 +132,19 @@ pub(crate) fn canonicalize_for_section(
     if base.is_empty() || is_censored(base) {
         return None;
     }
+    // 主题、语言、日期和部位后缀都是独立替换槽位，不能套用角色皮肤的截断规则。
+    if matches!(
+        section_key,
+        "gacha_theme" | "banner" | "product_recommendation" | "activity" | "store"
+    ) {
+        let definition = section_defs()
+            .into_iter()
+            .find(|section| section.key == section_key)?;
+        return Regex::new(&definition.regex)
+            .ok()?
+            .is_match(base)
+            .then(|| base.to_string());
+    }
     if section_key == "busts" {
         // busts 必须有战斗交互索引 _0/_1/...，缺索引的裸 canonical 无效
         return canonicalize_busts(base);

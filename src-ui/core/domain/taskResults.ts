@@ -1,4 +1,5 @@
 // 结果只解释已核对的返回契约；任务终态、入库与应用分别结算。
+// 修改于 2026-11-28：显示资产整理索引和清理暂存阶段。
 import type { TaskSnapshot } from "../ipc/generated/TaskSnapshot";
 
 export type ResultTone = "neutral" | "success" | "warning" | "danger";
@@ -38,6 +39,8 @@ const phases: Record<string, string> = {
   download: "下载",
   scan: "扫描",
   validate: "校验",
+  "prepare-output": "整理映射与索引",
+  cleanup: "清理暂存",
   verify: "校验",
   import: "导入",
   export: "导出",

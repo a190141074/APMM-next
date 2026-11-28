@@ -1,5 +1,6 @@
 // 使用宿主分类组织筛选与可重复匹配的范围方案；修改于 2026-11-27。
 import { useState } from "react";
+import { SearchInput } from "../../shared/SearchInput";
 import {
   Bookmark,
   ChevronRight,
@@ -159,7 +160,7 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
                 : "名称／ID"}
             </small>
           </summary>
-          <input
+          <SearchInput
             aria-label="查找角色与对象"
             placeholder="查找名称或 ID"
             value={entitySearch}

@@ -79,7 +79,7 @@ await context.addInitScript(() => {
   localStorage.setItem("apmm.theme", "light");
 });
 
-const fixedNav = () => page.locator('.sidebar .nav-item[title="装扮"]');
+const fixedNav = () => page.locator('.sidebar .nav-item[title="更多"]');
 const card = (key) => page.locator(`[data-cosmetic-board="${key}"] .cosmetic-board-open`);
 const shortcut = (key) => page.locator(`[data-cosmetic-shortcut="${key}"]`);
 const ghost = () => page.locator("[data-cosmetic-dragging]");
@@ -137,7 +137,7 @@ try {
   assert.deepEqual(await keys(), []);
   for (const label of ["地块", "骰子", "道具", "筹码", "鼠标", "地图与事件"])
     assert.equal(await page.locator(`.sidebar .nav-item[title="${label}"]`).count(), 0);
-  for (const key of ["lands", "dice", "items", "chips", "cursors", "maps", "portraits", "profile-backgrounds", "card-appearance", "lobby-effects"])
+  for (const key of ["lands", "dice", "items", "chips", "cursors", "maps", "portraits", "profile-backgrounds", "card-appearance", "lobby-effects", "gacha-themes", "activities-store"])
     assert.equal(await card(key).count(), 1);
   checks.push("装扮总览覆盖大类，常驻侧栏不铺开装扮分类");
   await page.screenshot({ path: path.join(output, "cosmetics-light.png"), fullPage: true });
@@ -145,7 +145,7 @@ try {
   await card("lands").click();
   await page.locator(".resource-page h1").filter({ hasText: "地块" }).waitFor();
   assert.ok(await page.locator(".resource-card").count());
-  await page.getByRole("button", { name: "全部装扮", exact: true }).click();
+  await page.getByRole("button", { name: "全部分类", exact: true }).click();
   await card("lands").waitFor();
   checks.push("短按进入现有地块资源页并返回大类");
 
@@ -247,15 +247,15 @@ try {
   await card("portraits").click();
   await page.locator(".resource-page h1").filter({ hasText: "头像" }).waitFor();
   await page.getByRole("button", { name: "紧凑", exact: true }).click();
-  await page.getByRole("button", { name: "全部装扮", exact: true }).click();
+  await page.getByRole("button", { name: "全部分类", exact: true }).click();
   await card("profile-backgrounds").click();
   await page.locator(".resource-page h1").filter({ hasText: "名片与背景" }).waitFor();
   assert.equal(await page.locator(".resource-scroll").getAttribute("data-layout"), "grid");
-  await page.getByRole("button", { name: "全部装扮", exact: true }).click();
+  await page.getByRole("button", { name: "全部分类", exact: true }).click();
   await card("portraits").click();
   await page.locator(".resource-page h1").filter({ hasText: "头像" }).waitFor();
   assert.equal(await page.locator(".resource-scroll").getAttribute("data-layout"), "list");
-  await page.getByRole("button", { name: "全部装扮", exact: true }).click();
+  await page.getByRole("button", { name: "全部分类", exact: true }).click();
   checks.push("同底层分类的头像与背景各自保存布局偏好");
 
   await beginDrag(card("items"));

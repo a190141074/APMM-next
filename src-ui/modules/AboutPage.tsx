@@ -7,6 +7,7 @@ import notices from "../../docs/legal/THIRD_PARTY_NOTICES.md?raw";
 import { parseCredits, creditGroups } from "../core/domain/credits";
 import { useActions } from "../hooks/useApp";
 import { Badge, Modal } from "../shared/Ui";
+import { SearchInput } from "../shared/SearchInput";
 export default function AboutPage({
   version,
   embedded = false,
@@ -166,6 +167,16 @@ export default function AboutPage({
           </div>
           <div className="credit-row">
             <div>
+              <strong>星趴档案 · AstralParty_Dex</strong>
+              <small>
+                透明 PNG 的磨砂底、白色相框与剪影阴影视觉参考 ·
+                MIT；未复制源码或资产
+              </small>
+            </div>
+            {link("主页", "https://github.com/ZtyanCrany/AstralParty_Dex")}
+          </div>
+          <div className="credit-row">
+            <div>
               <strong>JASM</strong>
               <small>模组管理体验参考</small>
             </div>
@@ -263,7 +274,7 @@ export default function AboutPage({
               </>
             ) : (
               <>
-                <input
+                <SearchInput
                   aria-label="查找第三方依赖"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}

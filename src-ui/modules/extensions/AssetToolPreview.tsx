@@ -1,4 +1,5 @@
 // 完整 PNG 预览只改变显示倍率，拖动用于平移画布；修改于 2026-11-27。
+// 修改于 2026-11-29：与放大和对比预览共用磨砂底和透明度检查背景。
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -16,6 +17,10 @@ import {
 } from "../../core/domain/assetWorkbench";
 import { ASSET_RESOURCE_OPEN_EVENT } from "../../core/domain/assetWorkbenchNavigation";
 import type { AssetToolWorkbench } from "./AssetToolWorkbench";
+import {
+  PreviewBackgroundPicker,
+  type PreviewBackground,
+} from "../../shared/PreviewBackgroundPicker";
 
 export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
   const row = model.focus;
@@ -29,7 +34,7 @@ export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
   const [viewport, setViewport] = useState({ width: 300, height: 260 });
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState<"fit" | number>("fit");
-  const [background, setBackground] = useState("checker");
+  const [background, setBackground] = useState<PreviewBackground>("glass");
   const [failed, setFailed] = useState("");
   useEffect(() => {
     setZoom("fit");
@@ -112,7 +117,7 @@ export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
       </div>
       <div
         ref={stage}
-        className={`asset-tool-preview-stage background-${background}`}
+        className={`asset-tool-preview-stage preview-surface preview-surface-${background}`}
         onDoubleClick={() => setZoom(zoom === 1 ? "fit" : 1)}
         onPointerDown={(event) => {
           if (!image || !stage.current) return;
@@ -188,22 +193,7 @@ export function AssetToolPreview({ model }: { model: AssetToolWorkbench }) {
       </div>
       <div className="asset-tool-preview-background">
         <span>透明背景</span>
-        <div role="group" aria-label="透明图片预览背景">
-          {[
-            ["checker", "棋盘"],
-            ["light", "浅色"],
-            ["dark", "深色"],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              title={label}
-              aria-label={`${label}背景`}
-              aria-pressed={background === key}
-              className={`background-${key}`}
-              onClick={() => setBackground(key)}
-            />
-          ))}
-        </div>
+        <PreviewBackgroundPicker value={background} onChange={setBackground} />
       </div>
       <div className="asset-tool-preview-details">
         {row ? (

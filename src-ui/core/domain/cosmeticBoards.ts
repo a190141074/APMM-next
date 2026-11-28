@@ -36,6 +36,18 @@ export const cosmeticBoards = [
     category: "cosmetics",
     sections: ["main_background_icon", "kill_effect_icon"],
   },
+  {
+    key: "gacha-themes",
+    label: "抽卡主题",
+    category: "cosmetics",
+    sections: ["gacha_theme"],
+  },
+  {
+    key: "activities-store",
+    label: "活动与商店",
+    category: "cosmetics",
+    sections: ["banner", "product_recommendation", "activity", "store"],
+  },
   { key: "other-cosmetics", label: "其他装扮", category: "cosmetics" },
 ] as const;
 

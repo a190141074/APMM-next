@@ -64,17 +64,17 @@ export function CosmeticBoardGrid({
   }, [resources, search, searchMode]);
 
   return (
-    <section className="cosmetic-overview" aria-label="装扮分类">
+    <section className="cosmetic-overview" aria-label="更多分类">
       <div className="resource-toolbar cosmetic-overview-heading">
         <div className="resource-heading">
           <h1>
-            装扮 <span className="heading-count">{boards.length}</span>
+            更多 <span className="heading-count">{boards.length}</span>
           </h1>
           <p>按大类浏览，长按分类卡片可添加侧栏快捷方式。</p>
         </div>
       </div>
       {!boards.length ? (
-        <Empty title="没有匹配的装扮分类" detail="尝试分类名称或资源名称。" />
+        <Empty title="没有匹配的分类" detail="尝试分类名称或资源名称。" />
       ) : (
         <div className="cosmetic-board-grid">
           {boards.map((board) => {

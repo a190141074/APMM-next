@@ -56,11 +56,13 @@ import { ChangelogDialog } from "../modules/ChangelogDialog";
 import { AuthorPage } from "../modules/AuthorPage";
 import { PackageDialog } from "../modules/PackageDialog";
 import { TaskPopover } from "../modules/TaskPopover";
+// 修改于 2026-11-28：任务完整页和小窗共享快照，旧库提醒不再占用全局顶部空间。
+import { TaskPage } from "../modules/TaskPage";
 import { useStartup } from "../hooks/useStartup";
 import { activeTask } from "../core/domain/tasks";
 import { WelcomeDialog } from "../modules/WelcomeDialog";
 import {
-  LegacyMigrationNotice,
+  MigrationTaskNotice,
   useMigrationStatus,
 } from "../modules/LegacyMigrationNotice";
 import { useAppearance } from "../hooks/useAppearance";
@@ -327,6 +329,24 @@ export function App() {
             loading={tasks.isPending}
             error={tasks.error}
             onRefresh={() => void tasks.refetch()}
+            onExpand={() => {
+              setTasksOpen(false);
+              navigate("tasks");
+            }}
+            attentionCount={
+              migrationStatus.data?.sources.filter(
+                (source) => source.newMods > 0,
+              ).length || 0
+            }
+            reminders={
+              <MigrationTaskNotice
+                status={migrationStatus.data}
+                onReview={() => {
+                  setTasksOpen(false);
+                  navigate("settings", "directories");
+                }}
+              />
+            }
           />
           <button
             className="icon-button"
@@ -447,12 +467,6 @@ export function App() {
             </div>
           </details>
         </header>
-        {workspace.data && (
-          <LegacyMigrationNotice
-            revision={workspace.data.revision}
-            onReview={() => navigate("settings", "directories")}
-          />
-        )}
         <main className="main-content" ref={pageRef} data-route={route}>
           {!api.native && workspace.data?.dataDir.includes("内存示例") && (
             <p className="plugin-market-notice" role="status">
@@ -481,6 +495,19 @@ export function App() {
                     running={running}
                     native={api.native}
                     navigate={navigate}
+                  />
+                ) : route === "tasks" ? (
+                  <TaskPage
+                    tasks={tasks.data || []}
+                    loading={tasks.isPending}
+                    error={tasks.error}
+                    onRefresh={() => void tasks.refetch()}
+                    reminders={
+                      <MigrationTaskNotice
+                        status={migrationStatus.data}
+                        onReview={() => navigate("settings", "directories")}
+                      />
+                    }
                   />
                 ) : route === "presets" ? (
                   <PresetsPage snapshot={workspace.data} />

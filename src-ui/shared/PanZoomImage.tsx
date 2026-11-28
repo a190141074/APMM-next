@@ -1,6 +1,11 @@
 // 图片对比只改变显示变换；滚轮以指针位置缩放，关闭或更换图片时释放监听与拖动状态。
+// 修改于 2026-11-29：增加磨砂相框与可切换的透明度检查背景，不改变原图。
 import { useEffect, useRef, useState } from "react";
 import { AssetImage } from "./Ui";
+import {
+  PreviewBackgroundPicker,
+  type PreviewBackground,
+} from "./PreviewBackgroundPicker";
 const initial = { scale: 1, x: 0, y: 0 };
 export function PanZoomImage({
   path,
@@ -18,6 +23,7 @@ export function PanZoomImage({
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const [transform, setTransform] = useState(initial);
   const [dragging, setDragging] = useState(false);
+  const [background, setBackground] = useState<PreviewBackground>("glass");
   const update = (next: typeof initial) => {
     view.current = next;
     setTransform(next);
@@ -64,7 +70,7 @@ export function PanZoomImage({
   return (
     <div
       ref={viewport}
-      className={`pan-zoom-image ${dragging ? "dragging" : ""}`}
+      className={`pan-zoom-image preview-surface preview-surface-${background} ${dragging ? "dragging" : ""}`}
       role="region"
       aria-label={`${label} 图片预览`}
       tabIndex={0}
@@ -148,6 +154,7 @@ export function PanZoomImage({
           revision={revision}
         />
       </div>
+      <PreviewBackgroundPicker value={background} onChange={setBackground} />
       <span className="pan-zoom-hint">滚轮缩放 · 拖动平移 · 双击复位</span>
       <span className="pan-zoom-scale">
         {Math.round(transform.scale * 100)}%

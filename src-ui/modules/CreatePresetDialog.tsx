@@ -7,6 +7,7 @@ import { Modal } from "../shared/Ui";
 import { ThemedSelect } from "../shared/ThemedSelect";
 import { slotOfResource } from "../core/domain/resources";
 import { appService } from "../core/services/app";
+import { SearchInput } from "../shared/SearchInput";
 export function CreatePresetDialog({
   resources: rows,
   onClose,
@@ -95,7 +96,7 @@ export function CreatePresetDialog({
               />
             )}
             <p>角色默认包含当前全部变体和部位，可取消选择。保存后范围固定。</p>
-            <input
+            <SearchInput
               aria-label="筛选预设槽位"
               placeholder="筛选对象、变体或部位"
               value={query}

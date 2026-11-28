@@ -21,6 +21,7 @@ export type Route =
   | "author"
   | "auxiliary"
   | "debug"
+  | "tasks"
   | "settings";
 export const labels: Record<Route, string> = {
   overview: "总览",
@@ -31,7 +32,7 @@ export const labels: Record<Route, string> = {
   chips: "筹码",
   lands: "地块",
   cursors: "鼠标",
-  cosmetics: "装扮",
+  cosmetics: "更多",
   dice: "骰子",
   items: "道具",
   maps: "地图与事件",
@@ -41,6 +42,7 @@ export const labels: Record<Route, string> = {
   author: "投稿",
   auxiliary: "插件市场",
   debug: "调试",
+  tasks: "任务",
   settings: "设置",
 };
 export type Filter = "all" | "applied" | "has-mod" | "no-mod";

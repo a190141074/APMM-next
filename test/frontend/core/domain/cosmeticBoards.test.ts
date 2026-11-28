@@ -54,6 +54,11 @@ describe("装扮大类与真实资源边界", () => {
     ["cosmetics", "card_front", "card-appearance"],
     ["cosmetics", "main_background_icon", "lobby-effects"],
     ["cosmetics", "kill_effect_icon", "lobby-effects"],
+    ["cosmetics", "gacha_theme", "gacha-themes"],
+    ["cosmetics", "banner", "activities-store"],
+    ["cosmetics", "product_recommendation", "activities-store"],
+    ["cosmetics", "activity", "activities-store"],
+    ["cosmetics", "store", "activities-store"],
     ["cosmetics", "future_unknown", "other-cosmetics"],
   ])("%s/%s 定位到唯一大类 %s", (category, section, key) => {
     const resource = row(category, section);

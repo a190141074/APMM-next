@@ -40,9 +40,9 @@ export function CosmeticsPage({
         <>
           <div className="cosmetics-return">
             <button className="text-button" onClick={() => onBoardChange()}>
-              <ChevronLeft size={16} />全部装扮
+              <ChevronLeft size={16} />全部分类
             </button>
-            <span>装扮 / {current.label}</span>
+            <span>更多 / {current.label}</span>
           </div>
           <ResourcePage
             key={current.key}

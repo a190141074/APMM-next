@@ -45,7 +45,7 @@ tools                      构建、生成、隔离验收与产物审计
 
 ## 原图与资产工具
 
-项目维护端集中在同级 APMM-asset-tools，以 CLI 统一图片提取、配置与本地化查询、静态布局和 FairyGUI 工程恢复。基础 Addressables、Unity、FGUI 字节和图像裁切只维护资产插件的 apmm_util 一份实现；维护独有的场景、绑定、配置与来源证据在 apmm_maintenance。apmm-development 的固定数据和上游工具包作为只读输入，apmm-util 的早期副本冻结，不随维护工作继续分叉。维护 CLI 与用户三栏图片工作台是独立入口，插件协议与宿主权威状态不因此改变。
+项目维护端集中在同级 APMM-asset-tools，以 CLI 统一图片提取、配置与本地化查询、静态布局和 FairyGUI 工程恢复。基础 Addressables、Unity、FGUI 字节和图像裁切只维护资产插件的 apmm_util 一份实现；维护独有的场景、绑定、配置与来源证据在 apmm_maintenance。固定索引、历史快照和 OpenFairyGUI 统一从维护项目 archive/ 读取，早期工具保存在 archive/legacy-apmm-util/，不再以同级旧目录作为默认依赖。维护 CLI 与用户三栏图片工作台是独立入口，插件协议与宿主权威状态不因此改变；用户 UI 预览从自己的签名安装包读取完整静态资源，不需要维护归档。
 
 装扮大类是导航偏好，不改真实资源分类和槽位。显示分类、部位注册分类和存储库分开使用，参见[资源分类与匹配](RESOURCE-CATALOG.md)。已知槽位的目录身份优先，外部提取表只补未知；智能文件匹配只有唯一结果才选目标，歧义继续由玩家明确归属。
 

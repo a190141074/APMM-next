@@ -23,6 +23,7 @@ import { WorkshopActions } from "./workshop/WorkshopActions";
 import { WorkshopDetail } from "./workshop/WorkshopDetail";
 import { IPC } from "../core/ipc/commands";
 import { appService } from "../core/services/app";
+import { SearchInput } from "../shared/SearchInput";
 export function WorkshopPage({ onImport }: { onImport: () => void }) {
   const q = useQuery({
     queryKey: [IPC.workshop_list],
@@ -101,7 +102,7 @@ export function WorkshopPage({ onImport }: { onImport: () => void }) {
       ) : (
         <>
           <div className="filterbar workshop-filters">
-            <input
+            <SearchInput
               aria-label="搜索工坊"
               placeholder="作品、作者、标签…"
               value={search}

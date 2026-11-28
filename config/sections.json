@@ -289,6 +289,46 @@
     "regex": "^UT_KillVfx_(\\d+)(?:_sfw)?$"
   },
   {
+    "key": "gacha_theme",
+    "label": "抽卡主题",
+    "group": "gacha_theme",
+    "category": "cosmetics",
+    "assetDir": "fashion/gacha_themes",
+    "regex": "^UT_GachaTheme_(\\d+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "banner",
+    "label": "横幅",
+    "group": "banner",
+    "category": "cosmetics",
+    "assetDir": "fashion/banners",
+    "regex": "^UT_Banner_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "product_recommendation",
+    "label": "商品推荐",
+    "group": "product_recommendation",
+    "category": "cosmetics",
+    "assetDir": "fashion/recommendations",
+    "regex": "^UT_ProductRecommendation_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "activity",
+    "label": "活动素材",
+    "group": "activity",
+    "category": "cosmetics",
+    "assetDir": "fashion/activities",
+    "regex": "^UT_Activity_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
+    "key": "store",
+    "label": "商店素材",
+    "group": "store",
+    "category": "cosmetics",
+    "assetDir": "fashion/store",
+    "regex": "^UT_Store_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)(?:_sfw)?$"
+  },
+  {
     "key": "map_preview",
     "label": "地图预览",
     "group": "map_preview",

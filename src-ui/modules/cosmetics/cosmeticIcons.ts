@@ -26,5 +26,7 @@ export const cosmeticIcons: Record<CosmeticBoardKey, LucideIcon> = {
   "profile-backgrounds": IdCard,
   "card-appearance": Layers3,
   "lobby-effects": Sparkles,
+  "gacha-themes": Sparkles,
+  "activities-store": Package,
   "other-cosmetics": Shapes,
 };

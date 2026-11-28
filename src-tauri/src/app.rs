@@ -11,14 +11,16 @@ pub fn run<F>(handler: F)
 where
     F: Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 {
-    // 便携版浏览器资料留在程序数据目录；临时文件使用配置的工作盘。
+    // 便携版浏览器资料留在程序数据目录；临时文件和子进程共用系统临时目录下的应用根。
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var(
             "WEBVIEW2_USER_DATA_FOLDER",
             crate::data_dir().join("webview"),
         );
     }
-    let temp = crate::staging::work_root().join("temp");
+    let work_root = crate::staging::work_root();
+    std::env::set_var("APMM_WORK_DIR", &work_root);
+    let temp = work_root.join("temp");
     if fs::create_dir_all(&temp).is_ok() {
         std::env::set_var("TEMP", &temp);
         std::env::set_var("TMP", &temp);

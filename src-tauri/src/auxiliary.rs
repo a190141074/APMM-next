@@ -257,7 +257,9 @@ fn run_blocking(
     let error_log =
         fs::File::create(diagnostics.join("asset-tool-last.log")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(path.join(&m.entrypoint));
-    cmd.current_dir(&path).arg(command);
+    cmd.current_dir(&path)
+        .env("APMM_WORK_DIR", crate::staging::work_root())
+        .arg(command);
     if let Some(selection) = &selection {
         cmd.arg("--request").arg(&selection.path);
     }

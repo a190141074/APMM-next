@@ -87,6 +87,8 @@ journal 与 trash 两项另需显式设置 `APMM_RUST_TEST_BINARY`，指向由�
 
 ## 图片资产工作台定向验收
 
+工作台原生验收另需 APMM_RUNTIME_TEMP，指向非 B 盘的临时目录。验收副本会故意继承 B 盘 APMM_WORK_DIR，同时将 TEMP/TMP 指向该目录，确认正式构建忽略开发路径并让插件暂存落在宿主解析的系统临时工作根；测试副本、样本和报告仍位于 B 盘。
+
 前端规则、服务和页面的定向入口如下；沿用上文 B 盘 `APMM_WORK_DIR`、`TEMP/TMP` 约定，不启动浏览器或真实插件：
 
 ```powershell

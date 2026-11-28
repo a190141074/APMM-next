@@ -3,12 +3,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+/// 返回宿主与子进程共用的暂存根；正式构建使用系统临时目录，调试构建可用开发变量覆盖。
 pub fn work_root() -> PathBuf {
+    #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("APMM_WORK_DIR") {
         return PathBuf::from(path);
-    }
-    if cfg!(windows) && Path::new("B:/").is_dir() {
-        return PathBuf::from("B:/APMM-next-work");
     }
     std::env::temp_dir().join("apmm-next-work")
 }

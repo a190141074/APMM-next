@@ -20,7 +20,11 @@ assert.equal(build.version, version, "必须验收本轮版本");
 assert.equal(plugin.version, readFileSync(new URL("../../../APMM-plugin-asset-tool/VERSION", import.meta.url), "utf8").trim());
 const work = path.resolve(required("APMM_WORK_DIR"));
 assert.ok(work.toLowerCase().startsWith("b:\\apmm-next-work\\"), "验收输出必须使用 B 盘任务目录");
-const space = () => Object.fromEntries(["B:/", "C:/"].map((drive) => { const value = statfsSync(drive); return [drive, value.bavail * value.bsize]; }));
+const runtimeTemp = path.resolve(required("APMM_RUNTIME_TEMP"));
+assert.notEqual(path.parse(runtimeTemp).root.toLowerCase(), "b:\\", "正式应用临时目录必须使用非 B 盘");
+const runtimeWork = path.join(runtimeTemp, "apmm-next-work");
+const runtimeDrive = path.parse(runtimeTemp).root;
+const space = () => Object.fromEntries([...new Set(["B:/", "C:/", runtimeDrive])].map((drive) => { const value = statfsSync(drive); return [drive, value.bavail * value.bsize]; }));
 const beforeSpace = space();
 const output = path.join(work, "native", randomUUID());
 const app = path.join(output, "app");
@@ -79,7 +83,8 @@ const port = await new Promise((resolve) => {
 });
 const child = spawn(python, ["-X", "utf8", "-B", launcher, path.join(app, "astral-mod-manager.exe"), path.join(output, "heartbeat.jsonl")], {
   cwd: app, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env,
-    TEMP: path.join(work, "temp"), TMP: path.join(work, "temp"),
+    // 模拟开发环境变量意外继承；正式构建必须以非 B 系统临时目录为准。
+    APMM_WORK_DIR: "B:/APMM-next-work", TEMP: runtimeTemp, TMP: runtimeTemp,
     WEBVIEW2_USER_DATA_FOLDER: path.join(output, "webview"),
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1`,
   },
@@ -172,6 +177,8 @@ try {
   assert.equal(extraction.status, "ok", JSON.stringify(extraction));
   assert.ok(extraction.extracted >= 1, "必须实际解码至少一张新原图");
   assert.ok(extraction.reused >= 2, "已验证原图应复用");
+  assert.ok(existsSync(path.join(runtimeWork, "staging")), "正式版资产事务必须落在系统临时目录的共享工作根");
+  checks.push("正式版忽略继承的 B 盘开发覆盖，并让资产事务使用非 B 系统临时目录");
   const ready = await call("asset_workbench_query", { query: { ids: selected.ids } });
   assert.equal(ready.items.length, 3);
   for (const row of ready.items) { assert.equal(row.status, "ready"); assert.equal(hash(row.imagePath), row.sha256); }
@@ -291,6 +298,6 @@ finally {
   if (child.exitCode === null) child.stdin.end("stop\n");
   await exited;
   function bytes(directory) { return readdirSync(directory, { withFileTypes: true }).reduce((total, row) => { const file = path.join(directory, row.name); assert.ok(!lstatSync(file).isSymbolicLink()); return total + (row.isDirectory() ? bytes(file) : lstatSync(file).size); }, 0); }
-  writeFileSync(path.join(output, "report.json"), JSON.stringify({ passed, output, version, pluginVersion: plugin.version, native, cancelStart, workbenchCheck, build: build.sha256, plugin: plugin.sha256, source, sourceIndexHash, sourceIndexUnchanged: hash(path.join(source, "workbench/index.json")) === sourceIndexHash, checks, taskResults, requested, errors, beforeSpace, afterSpace: space(), outputBytes: bytes(output) }, null, 2));
+  writeFileSync(path.join(output, "report.json"), JSON.stringify({ passed, output, version, pluginVersion: plugin.version, runtimeTemp, runtimeWork, native, cancelStart, workbenchCheck, build: build.sha256, plugin: plugin.sha256, source, sourceIndexHash, sourceIndexUnchanged: hash(path.join(source, "workbench/index.json")) === sourceIndexHash, checks, taskResults, requested, errors, beforeSpace, afterSpace: space(), outputBytes: bytes(output) }, null, 2));
 }
 console.log(JSON.stringify({ passed, output, checks, errors }, null, 2));

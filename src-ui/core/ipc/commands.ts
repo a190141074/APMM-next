@@ -85,6 +85,7 @@ export const IPC = {
   "package_import_queue_commit": "package_import_queue_commit",
   "package_import_queue_preview": "package_import_queue_preview",
   "package_import_queue_preview_image": "package_import_queue_preview_image",
+  "plugin_archive_inspect": "plugin_archive_inspect",
   "plugin_cancel": "plugin_cancel",
   "plugin_check_update": "plugin_check_update",
   "plugin_export": "plugin_export",

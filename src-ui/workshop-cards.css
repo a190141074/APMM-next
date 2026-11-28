@@ -1,4 +1,5 @@
 /* 工坊双视图、固定操作详情和投稿预览共用布局。 */
+/* Modified by OpenAI — 2026-11-28 */
 .workshop-page,
 .author-card-preview {
   container: workshop / inline-size;
@@ -16,11 +17,18 @@
   gap: 9px;
 }
 .workshop-grid.work-layout-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr));
+  /* 四列下限扣除三个间隙，窗口变窄时仍按封面最小宽度自然减列。 */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(176px, 100%), calc((100% - 27px) / 4)), 1fr)
+  );
 }
 @container workshop (min-width: 740px) {
   .workshop-grid.work-layout-horizontal {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(min(340px, 100%), calc((100% - 27px) / 4)), 1fr)
+    );
   }
 }
 .workshop-card {
@@ -187,6 +195,22 @@
   min-height: 26px;
   padding: 2px 7px;
   font-size: 11px;
+}
+button.button.workshop-action-installed:disabled {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 36%, var(--border));
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  opacity: 1;
+  cursor: default;
+}
+button.button.workshop-action-update {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 36%, var(--border));
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+}
+button.button.workshop-action-update:hover:not(:disabled) {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 20%, var(--surface));
 }
 .work-layout-grid .work-card-main {
   display: flex;

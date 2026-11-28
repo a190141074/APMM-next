@@ -1,3 +1,4 @@
+// 资产工具卡片补充详情并集中展示版本。修改日期：2026-11-28。
 import { useState } from "react";
 import { Download, Puzzle, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -69,30 +70,18 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
       }
       tone={updateAvailable ? "warning" : data?.installed ? "success" : ""}
       description="从本地游戏提取原图、建立对应表并诊断缺失资源，保留原尺寸、透明度与完整名称。"
+      details={
+        "安装后可从侧栏打开图片资产工作台，按角色、分类和方向选择范围，查询、预览并提取图片。\n提取需要可读取的本地游戏资源。插件可单独安装和更新，卸载时保留已提取的原图与索引。"
+      }
+      version={data?.version}
+      availableVersion={availableVersion}
       meta={
         <>
-          <strong>{data?.version ? "v" + data.version : "可选工具"}</strong>
-          <span>
-            可用版本 {availableVersion ? `v${availableVersion}` : "待检查"}
-          </span>
           <span>{data?.bytes ? bytes(data.bytes) : "大小由清单提供"}</span>
         </>
       }
       actions={
         <>
-          <button
-            className="button primary"
-            disabled={disabled}
-            onClick={() =>
-              void act(
-                () => queuePluginInstall("asset-tool"),
-                "安装任务已加入后台队列",
-              )
-            }
-          >
-            <Download size={15} />
-            {data?.installed ? "下载并更新" : "下载安装"}
-          </button>
           <button
             className="button"
             disabled={disabled}
@@ -123,6 +112,19 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
               卸载工具
             </button>
           )}
+          <button
+            className="button primary"
+            disabled={disabled}
+            onClick={() =>
+              void act(
+                () => queuePluginInstall("asset-tool"),
+                "安装任务已加入后台队列",
+              )
+            }
+          >
+            <Download size={15} />
+            {data?.installed ? "下载并更新" : "下载安装"}
+          </button>
         </>
       }
     >

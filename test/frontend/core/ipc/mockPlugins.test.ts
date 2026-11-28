@@ -69,6 +69,32 @@ describe("插件市场浏览器模拟", () => {
     call(IPC.ui_preview_uninstall);
     expect(call(IPC.ui_preview_status).installed).toBe(false);
   });
+  it("插件拖入模拟只识别列出的示例 ZIP，未知名称不进入安装队列", () => {
+    const state = workspace();
+    expect(
+      mockPlugins(
+        IPC.plugin_archive_inspect,
+        { path: "ui-preview-1.1.0.zip" },
+        state,
+      ),
+    ).toMatchObject({
+      handled: true,
+      value: { id: "ui-preview", version: "1.1.0" },
+    });
+    expect(() =>
+      mockPlugins(IPC.plugin_archive_inspect, { path: "unknown.zip" }, state),
+    ).toThrow("未识别");
+    expect(() =>
+      commitMockPluginTask(
+        "ui-preview-install",
+        { path: "unknown.zip" },
+        state,
+      ),
+    ).toThrow("示例 ZIP");
+    expect(mockPlugins(IPC.ui_preview_status, {}, state).value).toMatchObject({
+      installed: false,
+    });
+  });
   it("示例清单导入提供侧栏和设置，升级不重复、卸载后重装保留选项", () => {
     const state = workspace();
     const call = (command: string, args = {}) =>

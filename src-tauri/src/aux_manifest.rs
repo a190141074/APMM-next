@@ -32,15 +32,27 @@ fn unhex(value: &str) -> Result<Vec<u8>, String> {
         .map(|i| u8::from_str_radix(&value[i..i + 2], 16).map_err(|e| e.to_string()))
         .collect()
 }
-pub fn verify(raw: &[u8], signature: &str) -> Result<PluginManifest, String> {
-    if raw.len() > 2 * 1024 * 1024 {
-        return Err("插件清单过大".into());
-    }
+pub(crate) fn trusted_public_key() -> Result<[u8; 32], String> {
     let cfg = config();
     let public: [u8; 32] = unhex(cfg["publicKey"].as_str().ok_or("缺少插件公钥")?)?
         .try_into()
         .map_err(|_| "公钥长度无效")?;
-    let key = VerifyingKey::from_bytes(&public).map_err(|e| e.to_string())?;
+    Ok(public)
+}
+
+pub fn verify(raw: &[u8], signature: &str) -> Result<PluginManifest, String> {
+    verify_with_key(raw, signature, &trusted_public_key()?)
+}
+
+pub(crate) fn verify_with_key(
+    raw: &[u8],
+    signature: &str,
+    public: &[u8; 32],
+) -> Result<PluginManifest, String> {
+    if raw.len() > 2 * 1024 * 1024 {
+        return Err("插件清单过大".into());
+    }
+    let key = VerifyingKey::from_bytes(public).map_err(|e| e.to_string())?;
     let signature = Signature::from_slice(&unhex(signature.trim())?).map_err(|e| e.to_string())?;
     key.verify(raw, &signature)
         .map_err(|_| "插件签名校验失败，拒绝安装或执行")?;

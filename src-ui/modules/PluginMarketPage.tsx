@@ -56,7 +56,7 @@ export function PluginMarketPage() {
     }
   };
   return (
-    <div className="plugin-market-page">
+    <div className="plugin-market-page" data-plugin-drop-zone="true">
       <div className="page-heading">
         <div>
           <div className="eyebrow">PLUGIN MARKET</div>
@@ -87,6 +87,9 @@ export function PluginMarketPage() {
           浏览器模拟：安装、更新、卸载和清单导入只影响当前页面，刷新后重置。
         </p>
       )}
+      <p className="plugin-market-drop-hint" role="note">
+        把插件 ZIP 拖到此处即可自动识别并安装。
+      </p>
       <SegmentedTabs
         label="插件分类"
         variant="underline"
@@ -103,42 +106,44 @@ export function PluginMarketPage() {
           { value: "local", label: "本地插件" },
         ]}
       />
-      {(category === "all" || category === "tools") && (
-        <section
-          aria-label="资源处理插件"
-          className="plugin-market-group plugin-market-group-single"
-        >
-          <h2>资源处理</h2>
-          <div className="plugin-market-grid">
-            <AssetToolCard tasks={tasks.data || []} />
-          </div>
-        </section>
-      )}
-      {(category === "all" || category === "preview") && (
-        <section
-          aria-label="界面预览插件"
-          className="plugin-market-group plugin-market-group-single"
-        >
-          <h2>界面预览</h2>
-          <div className="plugin-market-grid">
-            <UiPreviewPluginCard tasks={tasks.data || []} />
-          </div>
-        </section>
-      )}
-      {(category === "all" || category === "local") &&
-        extensions.length > 0 && (
+      <div className="plugin-market-groups-grid">
+        {(category === "all" || category === "tools") && (
           <section
-            className={`plugin-market-group${extensions.length === 1 ? " plugin-market-group-single" : ""}`}
-            aria-label="本地插件"
+            aria-label="资源处理插件"
+            className="plugin-market-group plugin-market-group-single"
           >
-            <h2>本地插件</h2>
+            <h2>资源处理</h2>
             <div className="plugin-market-grid">
-              {extensions.map((manifest) => (
-                <ExtensionMarketCard key={manifest.id} manifest={manifest} />
-              ))}
+              <AssetToolCard tasks={tasks.data || []} />
             </div>
           </section>
         )}
+        {(category === "all" || category === "preview") && (
+          <section
+            aria-label="界面预览插件"
+            className="plugin-market-group plugin-market-group-single"
+          >
+            <h2>界面预览</h2>
+            <div className="plugin-market-grid">
+              <UiPreviewPluginCard tasks={tasks.data || []} />
+            </div>
+          </section>
+        )}
+        {(category === "all" || category === "local") &&
+          extensions.length > 0 && (
+            <section
+              className={`plugin-market-group${extensions.length === 1 ? " plugin-market-group-single" : ""}`}
+              aria-label="本地插件"
+            >
+              <h2>本地插件</h2>
+              <div className="plugin-market-grid">
+                {extensions.map((manifest) => (
+                  <ExtensionMarketCard key={manifest.id} manifest={manifest} />
+                ))}
+              </div>
+            </section>
+          )}
+      </div>
       {category === "local" && !extensions.length && inventory.isSuccess && (
         <p className="muted">从本地导入插件清单即可安装或更新插件。</p>
       )}

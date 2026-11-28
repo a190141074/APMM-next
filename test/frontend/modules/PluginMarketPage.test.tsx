@@ -1,3 +1,4 @@
+// 市场版本与详情入口覆盖三类插件。修改日期：2026-11-28。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -67,6 +68,11 @@ describe("插件市场与调试入口", () => {
     expect(html).toContain("下载安装");
     expect(html).toContain("游戏 UI 预览");
   });
+  it("声明整个市场为 ZIP 拖放目标并提示自动识别签名插件", () => {
+    const html = render(<PluginMarketPage />);
+    expect(html).toContain('data-plugin-drop-zone="true"');
+    expect(html).toContain("把插件 ZIP 拖到此处即可自动识别并安装");
+  });
   it("浏览器市场明确标注模拟且安装和清单导入均可操作", () => {
     state.native = false;
     const html = render(<PluginMarketPage />);
@@ -106,6 +112,41 @@ describe("插件市场与调试入口", () => {
       availableVersion: "0.1.0",
     };
     expect(render(<PluginMarketPage />)).not.toContain("有更新");
+  });
+
+  it("三类插件均提供详情，并将已装和可用版本放在卡片头部", () => {
+    state.asset = {
+      installed: true,
+      version: "0.1.0",
+      availableVersion: "0.2.0",
+    };
+    state.preview = { installed: true, valid: true, version: "1.2.0" };
+    const html = render(<PluginMarketPage />, [
+      {
+        apiVersion: 1,
+        id: "studio.details",
+        name: "详情插件",
+        author: "作者",
+        description: "简短介绍",
+        version: "2.0.0",
+        contributes: { sidebar: [], settings: [] },
+      },
+    ]);
+    for (const title of ["APMM 资产工具", "游戏 UI 预览", "详情插件"]) {
+      expect(html).toContain(`aria-label="${title}详情"`);
+    }
+    const cards = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
+    expect(cards).toHaveLength(3);
+    for (const [index, version] of ["0.1.0", "1.2.0", "2.0.0"].entries()) {
+      const header = cards[index].match(/<header>[\s\S]*?<\/header>/)?.[0];
+      expect(header).toContain(`已装 v${version}`);
+      expect(
+        cards[index].match(/<footer>[\s\S]*?<\/footer>/)?.[0],
+      ).not.toContain(version);
+    }
+    expect(cards[0]?.match(/<header>[\s\S]*?<\/header>/)?.[0]).toContain(
+      "可用 v0.2.0",
+    );
   });
 
   it("已安装的插件卡片展示元数据与卸载，插件内容由其他页面呈现", () => {

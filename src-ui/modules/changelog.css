@@ -1,0 +1,121 @@
+/* 更新记录保持紧凑宽度，正文独立滚动并让关闭和历史入口始终可见。修改日期：2026-11-28。 */
+.changelog-dialog.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(540px, calc(100vw - 32px));
+  max-height: 86dvh;
+  overflow: hidden;
+}
+.changelog-dialog > header {
+  flex: none;
+  padding: 16px 20px;
+}
+.changelog-list {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 20px;
+  overscroll-behavior: contain;
+}
+.changelog-release {
+  padding: 18px 0;
+}
+.changelog-release + .changelog-release {
+  border-top: 1px solid var(--border);
+}
+.changelog-release > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.changelog-release > header > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.changelog-release h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.changelog-release time {
+  color: var(--muted);
+  font-size: 11px;
+}
+.changelog-current {
+  flex: none;
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 10px;
+}
+.changelog-release ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.changelog-release li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.changelog-category {
+  margin-top: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.changelog-category-added {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.changelog-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 14px 20px;
+}
+.changelog-actions > .button {
+  margin-left: auto;
+}
+.changelog-more {
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.changelog-more:hover,
+.changelog-more:focus-visible {
+  color: var(--accent);
+}
+@media (max-width: 400px) {
+  .changelog-dialog > header,
+  .changelog-actions {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .changelog-list {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}

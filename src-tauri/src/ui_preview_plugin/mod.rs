@@ -18,6 +18,14 @@ use manifest::*;
 use protocol::content_type;
 pub(crate) use protocol::serve;
 
+pub(crate) fn verify_archive_manifest(
+    raw: &[u8],
+    signature: &str,
+    public: &[u8; 32],
+) -> Result<PreviewManifest, String> {
+    manifest::verify_manifest_with_key(raw, signature, public)
+}
+
 const MANIFEST_MAX_BYTES: usize = 2 * 1024 * 1024;
 const INDEX_MAX_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_PACKAGE_BYTES: u64 = 2 * 1024 * 1024 * 1024;

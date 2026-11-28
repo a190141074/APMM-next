@@ -216,6 +216,21 @@ small {
   border-top: 1px solid var(--border);
   padding: 10px 7px 0;
 }
+.version-changelog-button {
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.version-changelog-button:hover,
+.version-changelog-button:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
 .workspace {
   flex: 1;
   min-width: 0;

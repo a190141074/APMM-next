@@ -2,13 +2,16 @@ node_modules/
 dist/
 src-release/
 verification/
-/reports/
 **/target*/
 **/__pycache__/
 **/.venv/
 **/build/
 **/*.egg-info/
 *.local
+
+# 本地工作报告。
+/reports/
+
 # 本地验收证据与浏览器产物不属于源码，生成器仍须写入独立工作盘。
 /verification-*
 /artifacts/

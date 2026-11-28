@@ -1,3 +1,4 @@
+// 本地扩展共用详情空态与右上角版本展示。修改日期：2026-11-28。
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Puzzle, Trash2 } from "lucide-react";
@@ -37,9 +38,9 @@ export function ExtensionMarketCard({
       status="已安装"
       tone="success"
       description={manifest.description}
+      version={manifest.version}
       meta={
         <>
-          <strong>v{manifest.version}</strong>
           <span title={manifest.id}>{manifest.author}</span>
         </>
       }

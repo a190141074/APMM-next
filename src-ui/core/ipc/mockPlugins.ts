@@ -37,6 +37,13 @@ export const MOCK_EXTENSION_FILES = [
   },
 ];
 const message = "浏览器模拟：安装、检查和卸载仅影响当前页面，刷新后重置。";
+function previewPluginFile(path: unknown) {
+  if (typeof path !== "string") return undefined;
+  const leaf = path.replaceAll("\\", "/").split("/").pop();
+  return MOCK_PLUGIN_FILES.find(
+    (file) => file.path === path || file.path.split("/").pop() === leaf,
+  );
+}
 type PluginState = {
   asset: string | null;
   preview: string | null;
@@ -141,7 +148,22 @@ export function mockPlugins(
       message,
     };
   else if (command === IPC.ui_preview_uninstall) current.preview = null;
-  else if (command === IPC.extension_list) value = current.manifests;
+  else if (command === IPC.plugin_archive_inspect) {
+    const match = previewPluginFile(args.path);
+    if (!match) throw Error("未识别为受支持的 APMM 插件 ZIP");
+    const index = MOCK_PLUGIN_FILES.indexOf(match);
+    value = {
+      id: index < 2 ? "asset-tool" : "ui-preview",
+      version:
+        index === 0
+          ? "0.1.0"
+          : index === 1
+            ? "0.2.0"
+            : index === 2
+              ? "1.0.0"
+              : "1.1.0",
+    };
+  } else if (command === IPC.extension_list) value = current.manifests;
   else if (command === IPC.extension_install) {
     const manifest = manifestFor(args.path);
     current.manifests = [
@@ -181,9 +203,9 @@ export function commitMockPluginTask(
 ) {
   const current = state(workspace);
   if (kind === "aux-install") {
-    const match = args.path
-      ? MOCK_PLUGIN_FILES.slice(0, 2).find((file) => file.path === args.path)
-      : null;
+    const match = args.path ? previewPluginFile(args.path) : null;
+    if (match && !MOCK_PLUGIN_FILES.slice(0, 2).includes(match))
+      throw Error("请选择资产工具的预览 ZIP");
     if (args.path && !match) throw Error("请选择资产工具的预览 ZIP");
     current.asset = match?.path.endsWith("-0.1.0.zip") ? "0.1.0" : "0.2.0";
     return {
@@ -194,9 +216,9 @@ export function commitMockPluginTask(
     };
   }
   if (kind === "ui-preview-install") {
-    const match = MOCK_PLUGIN_FILES.slice(2).find(
-      (file) => file.path === args.path,
-    );
+    const match = previewPluginFile(args.path);
+    if (match && !MOCK_PLUGIN_FILES.slice(2).includes(match))
+      throw Error("请选择游戏 UI 预览的示例 ZIP");
     if (!match) throw Error("请选择游戏 UI 预览的示例 ZIP");
     current.preview = match.path.endsWith("-1.0.0.zip") ? "1.0.0" : "1.1.0";
     return {

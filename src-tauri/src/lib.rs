@@ -158,6 +158,7 @@ pub fn run() {
         auxiliary::auxiliary_status,
         auxiliary::auxiliary_uninstall,
         auxiliary::auxiliary_check_update,
+        plugin_archive::plugin_archive_inspect,
         asset_workbench::asset_workbench_query,
         asset_workbench::asset_workbench_resolve,
         asset_workbench::asset_workbench_check,
@@ -336,6 +337,7 @@ mod auxiliary;
 mod downloads;
 mod image_import;
 mod migration;
+mod plugin_archive;
 mod portable_update;
 mod resource_transaction;
 mod task_dispatch;

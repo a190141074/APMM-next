@@ -1,3 +1,4 @@
+// UI 预览卡片补充详情并集中展示版本。修改日期：2026-11-28。
 import { useState } from "react";
 import { Download, PanelsTopLeft, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -76,15 +77,13 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
             : ""
       }
       description="按需安装官方场景与轻量查看器，在侧栏独立页面浏览游戏布局并预览 Mod 效果。"
+      details={
+        "安装通过验证的插件后，可从侧栏打开游戏 UI 预览，浏览官方场景并查看 Mod 图片在布局中的效果。\n插件携带独立查看器与场景资源，安装后可离线浏览。预览不会将 Mod 应用到游戏；卸载会移除插件及场景文件，保留资源库。"
+      }
+      version={data?.version ?? undefined}
+      availableVersion={release?.availableVersion}
       meta={
         <>
-          <strong>{data?.version ? "v" + data.version : "独立资源包"}</strong>
-          <span>
-            可用版本{" "}
-            {release?.availableVersion
-              ? `v${release.availableVersion}`
-              : "待检查"}
-          </span>
           <span>
             {data?.bytes ? bytes(data.bytes) : "本地签名 ZIP"}
             {typeof data?.pages === "number"
@@ -95,14 +94,6 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
       }
       actions={
         <>
-          <button
-            className="button primary"
-            disabled={disabled}
-            onClick={() => void install()}
-          >
-            <Download size={15} />
-            {data?.installed ? "选择更新包" : "安装本地 ZIP"}
-          </button>
           <button
             className="button subtle"
             disabled={disabled}
@@ -127,6 +118,14 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
               卸载插件
             </button>
           )}
+          <button
+            className="button primary"
+            disabled={disabled}
+            onClick={() => void install()}
+          >
+            <Download size={15} />
+            {data?.installed ? "选择更新包" : "安装本地 ZIP"}
+          </button>
         </>
       }
     >

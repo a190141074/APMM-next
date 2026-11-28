@@ -15,15 +15,21 @@ export function WorkshopActions({
   return (
     <button
       type="button"
-      className="button primary"
+      className={`button ${
+        state === "installed"
+          ? "workshop-action-installed"
+          : state === "update"
+            ? "workshop-action-update"
+            : "primary"
+      }`}
       disabled={busy || state === "installed"}
       onClick={onAcquire}
     >
       {state === "installed"
-        ? "已是当前版本"
+        ? "已安装"
         : state === "update"
-          ? "检查更新内容"
-          : "获取作品"}
+          ? "有更新"
+          : "下载安装"}
     </button>
   );
 }

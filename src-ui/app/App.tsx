@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ListTodo,
   Search,
@@ -19,19 +20,25 @@ import {
   useActions,
   useNativeWindow,
 } from "../hooks/useApp";
-import { labels, type Route, type SearchMode } from "../core/domain/resources";
+import {
+  errorText,
+  labels,
+  type Route,
+  type SearchMode,
+} from "../core/domain/resources";
 import {
   isExtensionRoute,
   type ExtensionRoute,
 } from "../core/domain/extensionSurfaces";
 import { useExtensionSurfaces } from "../hooks/useExtensionSurfaces";
-import {
-  ExtensionPageView,
-} from "../modules/extensions/ExtensionPageView";
+import { ExtensionPageView } from "../modules/extensions/ExtensionPageView";
 import { SidebarNavigation, navigationGroups } from "./SidebarNavigation";
 import { CosmeticsPage } from "../modules/cosmetics/CosmeticsPage";
 import { CosmeticDragLayer } from "../modules/cosmetics/CosmeticDragLayer";
-import { boardForResource, type CosmeticBoardKey } from "../core/domain/cosmeticBoards";
+import {
+  boardForResource,
+  type CosmeticBoardKey,
+} from "../core/domain/cosmeticBoards";
 import { useCosmeticShortcuts } from "../hooks/useCosmeticShortcuts";
 import { useCosmeticShortcutDrag } from "../hooks/useCosmeticShortcutDrag";
 import { Loading, Badge } from "../shared/Ui";
@@ -45,6 +52,7 @@ import { PresetsPage } from "../modules/PresetsPage";
 import { SettingsPage } from "../modules/SettingsPage";
 import { PluginMarketPage } from "../modules/PluginMarketPage";
 import { WorkshopPage } from "../modules/WorkshopPage";
+import { ChangelogDialog } from "../modules/ChangelogDialog";
 import { AuthorPage } from "../modules/AuthorPage";
 import { PackageDialog } from "../modules/PackageDialog";
 import { TaskPopover } from "../modules/TaskPopover";
@@ -63,8 +71,13 @@ import { DropImportDialog } from "../modules/DropImportDialog";
 import { PreviewDownloadPrompt } from "../modules/PreviewDownloadPrompt";
 import { DebugPage } from "../modules/DebugPage";
 import { useAssetWorkbenchNavigation } from "../hooks/useAssetWorkbenchNavigation";
+import {
+  PLUGIN_STATUS_KEYS,
+  queuePluginArchive,
+} from "../core/services/pluginMarket";
 type AppRoute = Route | ExtensionRoute;
 export function App() {
+  const queryClient = useQueryClient();
   const workspace = useWorkspace();
   const migrationStatus = useMigrationStatus(workspace.data?.revision ?? 0);
   const tasks = useTasks();
@@ -74,7 +87,12 @@ export function App() {
   const routeOrder = useMemo<AppRoute[]>(
     () => [
       ...navigationGroups.flatMap((g) => g.items.map(([key]) => key)),
-      "chips", "lands", "cursors", "dice", "items", "maps",
+      "chips",
+      "lands",
+      "cursors",
+      "dice",
+      "items",
+      "maps",
       ...surfaces.sidebar.map((page) => page.key),
     ],
     [surfaces.sidebar],
@@ -85,11 +103,13 @@ export function App() {
   );
   usePageReveal(pageRef, route);
   const [collapsed, setCollapsed] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<string>();
   const [resourceResetToken, setResourceResetToken] = useState(0);
   const [cosmeticBoard, setCosmeticBoard] = useState<CosmeticBoardKey>();
   const cosmeticShortcuts = useCosmeticShortcuts();
   const authorMode = workspace.data?.settings.authorMode || false;
+  const displayedVersion = workspace.data?.version || appVersion;
   const activeExtension = isExtensionRoute(route)
     ? surfaces.sidebar.find((page) => page.key === route)
     : undefined;
@@ -112,9 +132,8 @@ export function App() {
   }, [authorMode, target]);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [searches, setSearches] = useState<Record<string, string>>({});
-  const searchKey = route === "cosmetics"
-    ? `cosmetics:${cosmeticBoard || "all"}`
-    : route;
+  const searchKey =
+    route === "cosmetics" ? `cosmetics:${cosmeticBoard || "all"}` : route;
   const search = searches[searchKey] || "";
   const setSearch = (value: string) =>
     setSearches((previous) => ({ ...previous, [searchKey]: value }));
@@ -135,8 +154,13 @@ export function App() {
   const [focusKey, setFocusKey] = useState<string>();
   // 2026-11-26：资产工具与资源页复用真实资源身份进行双向定位。
   useAssetWorkbenchNavigation({
-    surfaces: surfaces.sidebar, resources: workspace.data?.resources || [],
-    setRoute, setCosmeticBoard, setFocusKey, setSearches, setNotice,
+    surfaces: surfaces.sidebar,
+    resources: workspace.data?.resources || [],
+    setRoute,
+    setCosmeticBoard,
+    setFocusKey,
+    setSearches,
+    setNotice,
   });
   useEffect(() => {
     if (workspace.data?.settings.searchMode)
@@ -165,12 +189,35 @@ export function App() {
     setDrop(paths);
     setPkg("import");
   };
+  const onPluginArchives = async (paths: string[]) => {
+    const messages: string[] = [];
+    for (const path of paths) {
+      try {
+        const result = await queuePluginArchive(path, api);
+        const name =
+          result.id === "asset-tool" ? "APMM 资产工具" : "游戏 UI 预览";
+        messages.push(name + " v" + result.version + " 已识别并加入后台任务");
+      } catch (error) {
+        messages.push(errorText(error));
+      }
+    }
+    if (messages.some((message) => message.includes("已识别并加入后台任务"))) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+        ...PLUGIN_STATUS_KEYS.map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ]);
+    }
+    setNotice(messages.join("；"));
+  };
   const { feedback: dropFeedback, importing: dropBusy } = useResourceDrop({
     resources: workspace.data?.resources || [],
     route,
     blocked: !!pkg || !!unknownDrop,
     onUnknown: (paths, packages) => setUnknownDrop({ paths, packages }),
     onPackages: openDroppedPackages,
+    onPluginArchives,
     notice: setNotice,
   });
   const cosmeticDrag = useCosmeticShortcutDrag({
@@ -253,7 +300,14 @@ export function App() {
             )}
           </button>
           {!collapsed && (
-            <small>v{workspace.data?.version || appVersion}</small>
+            <button
+              type="button"
+              className="version-changelog-button"
+              aria-label={"查看更新日志，当前版本 " + displayedVersion}
+              onClick={() => setChangelogOpen(true)}
+            >
+              v{displayedVersion}
+            </button>
           )}
         </div>
       </aside>
@@ -341,7 +395,10 @@ export function App() {
               const board = boardForResource(r);
               const destination = board ? `cosmetics:${board.key}` : r.category;
               // 明确选中的搜索结果接续当前查询，避免目的板块的旧查询遮挡所选资源。
-              setSearches((previous) => ({ ...previous, [destination]: search }));
+              setSearches((previous) => ({
+                ...previous,
+                [destination]: search,
+              }));
               if (board) {
                 setCosmeticBoard(board.key);
                 setRoute("cosmetics");
@@ -571,6 +628,10 @@ export function App() {
           <X size={14} />
         </button>
       )}
+      <ChangelogDialog
+        open={changelogOpen}
+        onClose={() => setChangelogOpen(false)}
+      />
       <CosmeticDragLayer drag={cosmeticDrag.drag} />
     </div>
   );

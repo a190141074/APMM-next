@@ -219,6 +219,99 @@ try {
   await nav("插件市场").click();
   assert.equal(await page.locator(".plugin-market-group").count(), 2);
   await page.screenshot({ path: path.join(output, "plugin-market.png") });
+  const versionButton = page.locator(
+    ".sidebar-bottom button[aria-label^='查看更新日志']",
+  );
+  assert.equal(await versionButton.count(), 1);
+  await versionButton.click();
+  const changelog = page.getByRole("dialog");
+  await changelog.getByText("0.4.20", { exact: false }).waitFor();
+  await changelog.getByText("拖入 ZIP", { exact: false }).waitFor();
+  await changelog
+    .locator(".changelog-actions")
+    .getByRole("button", { name: "关闭", exact: true })
+    .click();
+
+  await nav("创意工坊").click();
+  await page.getByRole("button", { name: "横向卡片", exact: true }).click();
+  for (const width of [1019, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const columns = await page
+      .locator(".workshop-grid.work-layout-horizontal")
+      .evaluate(
+        (grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+      );
+    assert.ok(columns >= 2, "工坊在" + width + "宽度只显示" + columns + "列");
+    if (width === 1920)
+      assert.ok(columns >= 3, "最大化预览未扩展工坊列数：" + columns);
+  }
+  await nav("插件市场").click();
+  for (const width of [1019, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const columns = await page
+      .locator(".plugin-market-groups-grid")
+      .evaluate(
+        (grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+      );
+    assert.ok(
+      columns >= 2,
+      "插件市场在" + width + "宽度仍只有" + columns + "个卡片槽位",
+    );
+    if (width === 1920)
+      assert.ok(columns >= 3, "最大化预览未扩展插件市场列数：" + columns);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      "插件市场在" + width + "横向溢出",
+    );
+    for (const title of ["APMM 资产工具", "游戏 UI 预览"]) {
+      const card = page
+        .locator(".plugin-market-card")
+        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const [action, actions] = await Promise.all([
+        card.locator(".plugin-market-actions > .button.primary").boundingBox(),
+        card.locator(".plugin-market-actions").boundingBox(),
+      ]);
+      assert.ok(
+        action && actions &&
+          Math.abs(actions.x + actions.width - (action.x + action.width)) <= 2,
+        `${title} 主安装操作在 ${width}px 视口下没有靠右对齐`,
+      );
+    }
+  }
+  const market = page.locator(".plugin-market-page");
+  await market.evaluate((element) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(
+      new File(["preview fixture"], "ui-preview-1.1.0.zip", {
+        type: "application/zip",
+      }),
+    );
+    const bounds = element.getBoundingClientRect();
+    element.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: transfer,
+        clientX: bounds.left + 24,
+        clientY: bounds.top + 24,
+      }),
+    );
+  });
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".toast")
+      ?.textContent?.includes("游戏 UI 预览 v1.1.0 已识别并加入后台任务"),
+  );
+  const queuedPluginTasks = await call("tasks_list");
+  assert.ok(
+    queuedPluginTasks.some((task) => task.kind === "ui-preview-install"),
+    "拖入有效 UI 预览示例 ZIP 后没有进入插件安装队列",
+  );
+  checks.push("浏览器模拟接收 UI 预览示例 ZIP，识别版本并创建现有安装任务");
+  checks.push("版本更新日志弹窗、工坊与插件市场自适应卡片布局及无横向溢出");
   await nav("APX").click();
   await page.getByText("清单生成", { exact: false }).waitFor();
   const tab = await page.locator(".apx-page .segmented-scroll").boundingBox();

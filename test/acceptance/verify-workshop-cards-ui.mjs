@@ -1,4 +1,5 @@
 // 工坊双视图、固定操作区和作者封面的定向浏览器验收，所有数据使用隔离夹具。
+// Modified by OpenAI — 2026-11-28
 import { chromium } from "playwright";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -28,7 +29,8 @@ const context = await chromium.launchPersistentContext(
 );
 const page = await context.newPage();
 const errors = [],
-  checks = [];
+  checks = [],
+  responsiveLayouts = [];
 let passed = false;
 page.on("pageerror", (error) => errors.push(error.message));
 await context.addInitScript(() => {
@@ -70,13 +72,26 @@ async function load() {
     });
     items[1].work.cover = "";
     items[2].work.cover = "broken.png";
+    // 多于一行的作品用于捕获超宽窗口继续增长列数的回归。
+    for (let i = 0; i < 8; i++) {
+      items.push({
+        ...structuredClone(original),
+        work: {
+          ...structuredClone(original.work),
+          id: `responsive-${i}`,
+          title: `响应式布局作品 ${i + 1}`,
+          author: "布局验收作者",
+          artist: "布局验收画师",
+        },
+      });
+    }
   });
   await nav("创意工坊").click();
   await page.locator(".workshop-card").first().waitFor();
 }
 const cards = () => page.locator(".workshop-card");
 const acquire = (root) =>
-  root.getByRole("button", { name: "获取作品", exact: true });
+  root.getByRole("button", { name: "下载安装", exact: true });
 async function visibleInside(locator) {
   const rect = await locator.boundingBox();
   assert.ok(
@@ -92,14 +107,89 @@ async function select(label, name) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
 }
+async function verifyResponsiveLayouts() {
+  await page.locator(".workshop-image img").first().waitFor();
+  for (const mode of ["横向卡片", "封面网格"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    for (const width of [800, 1019, 1569, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 960 });
+      const layout = await page.locator(".workshop-grid").evaluate((grid) => {
+        const rect = grid.getBoundingClientRect();
+        const cards = Array.from(grid.children, (card) =>
+          card.getBoundingClientRect(),
+        );
+        return {
+          columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+          firstRowCards: cards.filter(
+            (card) => Math.abs(card.y - cards[0].y) < 1,
+          ).length,
+          insideGrid: cards.every(
+            (card) =>
+              card.left >= rect.left - 1 && card.right <= rect.right + 1,
+          ),
+          overflow:
+            document.documentElement.scrollWidth > innerWidth ||
+            grid.scrollWidth > grid.clientWidth + 1,
+          gridWidth: rect.width,
+        };
+      });
+      responsiveLayouts.push({ mode, width, ...layout });
+      await page.screenshot({
+        path: path.join(
+          output,
+          `responsive-${mode === "横向卡片" ? "horizontal" : "grid"}-${width}.png`,
+        ),
+      });
+      assert.ok(
+        layout.columns >= 1 && layout.columns <= 4,
+        `${mode}在 ${width}px 窗口应为 1 至 4 列，实际 ${layout.columns} 列`,
+      );
+      assert.equal(
+        layout.firstRowCards,
+        layout.columns,
+        "实际首行卡片数应与轨道数一致",
+      );
+      assert.equal(layout.insideGrid, true, "卡片应完整位于网格内");
+      assert.equal(layout.overflow, false, "页面及工坊网格不应横向溢出");
+      if (width === 2560) assert.equal(layout.columns, 4, "超宽窗口应显示四列");
+      if (width === 800)
+        assert.ok(layout.columns < 4, "窄窗口应随卡片最小宽度减列");
+      if (width === 800 && mode === "横向卡片")
+        assert.equal(layout.columns, 1, "窄窗口横向卡片应回落至一列");
+    }
+  }
+  await page.setViewportSize({ width: 1380, height: 960 });
+  await page.getByRole("button", { name: "横向卡片", exact: true }).click();
+  checks.push(
+    "双视图在 800/1019/1569/1920/2560px 窗口保持 1 至 4 列且无横向溢出",
+  );
+}
 try {
   await load();
+  const actionButton = (title) =>
+    cards().filter({ hasText: title }).locator(".work-card-actions > button");
+  const installedButton = actionButton("同版本作品");
+  const updateButton = actionButton("有更新的星空主题作品");
+  const downloadButton = actionButton("星空卡面");
+  assert.equal(await installedButton.innerText(), "已安装");
+  assert.equal(await installedButton.isDisabled(), true);
+  assert.equal(await updateButton.innerText(), "有更新");
+  assert.equal(await updateButton.isEnabled(), true);
+  assert.equal(await downloadButton.innerText(), "下载安装");
+  const actionColors = await Promise.all(
+    [installedButton, updateButton, downloadButton].map((button) =>
+      button.evaluate((element) => getComputedStyle(element).backgroundColor),
+    ),
+  );
+  assert.equal(new Set(actionColors).size, 3, "三种工坊状态须使用不同背景色");
+  checks.push("工坊状态按钮文案、可用状态和三种颜色区分");
+  await verifyResponsiveLayouts();
   const widths = await page
     .locator(".workshop-grid")
     .evaluate(
       (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
     );
-  assert.equal(widths, 2);
+  assert.ok(widths >= 2, `工坊至少显示两列，当前为 ${widths} 列`);
   assert.equal(
     await page
       .getByRole("button", { name: "横向卡片", exact: true })
@@ -220,7 +310,7 @@ try {
   assert.equal(
     await page
       .locator(".workshop-detail")
-      .getByRole("button", { name: "已是当前版本" })
+      .getByRole("button", { name: "已安装" })
       .isDisabled(),
     true,
   );
@@ -243,7 +333,7 @@ try {
     .evaluate((el) => el.click());
   await page
     .locator(".workshop-detail")
-    .getByRole("button", { name: "检查更新内容" })
+    .getByRole("button", { name: "有更新" })
     .waitFor();
   await page.keyboard.press("Escape");
   checks.push(
@@ -363,7 +453,11 @@ try {
     .catch(() => {});
   writeFileSync(
     path.join(output, "report.json"),
-    JSON.stringify({ output, passed, checks, errors }, null, 2),
+    JSON.stringify(
+      { output, passed, checks, responsiveLayouts, errors },
+      null,
+      2,
+    ),
   );
   await context.close();
   console.log(JSON.stringify({ output, passed, checks, errors }, null, 2));

@@ -124,7 +124,7 @@ try {
   assert.equal(await page.locator(".workshop-card").count(), 1);
   await page.locator(".workshop-card").click();
   assert.equal(
-    await page.getByRole("button", { name: "已是当前版本" }).isDisabled(),
+    await page.getByRole("button", { name: "已安装" }).isDisabled(),
     true,
   );
   await page
@@ -145,7 +145,7 @@ try {
   await page.getByText("没有符合条件的作品").waitFor();
   await page.getByRole("textbox", { name: "搜索工坊" }).fill("");
   await page.locator(".workshop-card").filter({ hasText: "星空卡面" }).click();
-  await page.getByRole("button", { name: "获取作品", exact: true }).click();
+  await page.getByRole("button", { name: "下载安装", exact: true }).click();
   await page.getByRole("button", { name: "加入本地库", exact: true }).waitFor();
   assert.equal(
     await page.getByRole("checkbox", { name: "加入并应用到游戏" }).isChecked(),
@@ -159,7 +159,7 @@ try {
     [],
   );
   await page.locator(".workshop-card").filter({ hasText: "星空卡面" }).click();
-  await page.getByRole("button", { name: "获取作品", exact: true }).click();
+  await page.getByRole("button", { name: "下载安装", exact: true }).click();
   await page.getByRole("checkbox", { name: "加入并应用到游戏" }).check();
   await select("UT_HandCard_10001 应用候选", "同名.png · bbbbbbbb");
   await page.getByRole("button", { name: "确认加入并应用" }).click();

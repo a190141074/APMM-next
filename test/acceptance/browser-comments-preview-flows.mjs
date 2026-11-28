@@ -186,7 +186,7 @@ export async function verifyRemainingPreviewFlows({
     .click();
   await dialog().locator("img").waitFor();
   await dialog().getByRole("button", { name: "关闭", exact: true }).click();
-  await dialog().getByRole("button", { name: "获取作品", exact: true }).click();
+  await dialog().getByRole("button", { name: "下载安装", exact: true }).click();
   await task("workshop-install", () =>
     dialog().getByRole("button", { name: "加入本地库", exact: true }).click(),
   );

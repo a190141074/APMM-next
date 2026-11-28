@@ -20,6 +20,7 @@ export function useResourceDrop({
   blocked,
   onUnknown,
   onPackages,
+  onPluginArchives,
   notice,
 }: {
   resources: ResourceRecord[];
@@ -27,6 +28,7 @@ export function useResourceDrop({
   blocked: boolean;
   onUnknown: (paths: string[], packages: string[]) => void;
   onPackages: (paths: string[]) => void;
+  onPluginArchives: (paths: string[]) => void;
   notice: (message: string) => void;
 }) {
   const client = useQueryClient();
@@ -34,8 +36,24 @@ export function useResourceDrop({
     message: string;
     keys: string[];
   } | null>(null);
-  const current = useRef({ resources, blocked, onUnknown, onPackages, notice });
-  current.current = { resources, blocked, onUnknown, onPackages, notice };
+  const current = useRef({
+    resources,
+    route,
+    blocked,
+    onUnknown,
+    onPackages,
+    onPluginArchives,
+    notice,
+  });
+  current.current = {
+    resources,
+    route,
+    blocked,
+    onUnknown,
+    onPackages,
+    onPluginArchives,
+    notice,
+  };
   const session = useRef({
     generation: 0,
     paths: [] as string[],
@@ -68,9 +86,22 @@ export function useResourceDrop({
     },
     [],
   );
+  const pluginDropTarget = useCallback((position: DropEvent["position"]) => {
+    if (current.current.route !== "auxiliary" || !position) return false;
+    return !!document
+      .elementFromPoint(position.x, position.y)
+      ?.closest('[data-plugin-drop-zone="true"]');
+  }, []);
   const show = useCallback(() => {
     const state = session.current;
     if (!state.active) return;
+    if (pluginDropTarget(state.position)) {
+      setFeedback({
+        message: "松开放入插件 ZIP，识别通过后将进入安装任务队列",
+        keys: [],
+      });
+      return;
+    }
     const blocked =
       current.current.blocked ||
       busy.current ||
@@ -122,7 +153,7 @@ export function useResourceDrop({
       message,
       keys: current.current.blocked || busy.current ? [] : keys,
     });
-  }, [landing]);
+  }, [landing, pluginDropTarget]);
   const handler = useCallback(
     (event: DropEvent) => {
       if (event.type === "leave") {
@@ -161,6 +192,7 @@ export function useResourceDrop({
       }
       const target = landing(event.position);
       const paths = event.paths || [];
+      const droppedOnPluginMarket = pluginDropTarget(event.position);
       clear();
       if (
         current.current.blocked ||
@@ -168,6 +200,12 @@ export function useResourceDrop({
         document.querySelector('[role="dialog"]')
       ) {
         current.current.notice("请先完成当前对话框或导入");
+        return;
+      }
+      if (droppedOnPluginMarket) {
+        const archives = paths.filter((path) => /\.zip$/i.test(path));
+        if (archives.length) current.current.onPluginArchives(archives);
+        else current.current.notice("插件市场只接收 .zip 插件包");
         return;
       }
       if (!appService.native) {
@@ -255,7 +293,7 @@ export function useResourceDrop({
         }
       })();
     },
-    [clear, client, landing, show],
+    [clear, client, landing, pluginDropTarget, show],
   );
   useDrop(handler);
   useEffect(() => {

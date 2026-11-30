@@ -1,5 +1,5 @@
 // 修改日期：2026-11-27。维护分类接入候选回收与只读占用总览。
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
 import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { ThemesPanel } from "./ThemesPanel";
@@ -39,8 +39,10 @@ export function SettingsPage({
   initialCategory?: string;
   extensionSettings?: ExtensionSurface[];
 }) {
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy, notice, setNotice } = useActions();
   const [migration, setMigration] = useState<any>(null);
+  const migrationTrigger = useRef<HTMLButtonElement | null>(null);
+  const cancelMigration = useRef<HTMLButtonElement>(null);
   const migrationStatus = useMigrationStatus(snapshot.revision);
   const [requestedCategory, setCategory] = useState(() =>
     categories.some(([key]) => key === initialCategory)
@@ -61,6 +63,19 @@ export function SettingsPage({
   const [password, setPassword] = useState("");
 
   const settings = snapshot.settings || {};
+  const inspectMigration = (trigger: HTMLButtonElement, directory?: string) => {
+    migrationTrigger.current = trigger;
+    setNotice("");
+    void act(
+      async () => {
+        const source = directory ?? (await api.chooseDirectory());
+        if (source)
+          setMigration(await api.command(IPC.migration_inspect, { source }));
+      },
+      "",
+      { refresh: false },
+    );
+  };
   return (
     <>
       <div className="page-heading settings-heading">
@@ -258,14 +273,8 @@ export function SettingsPage({
                   <button
                     className="button"
                     disabled={busy || source.newMods === 0}
-                    onClick={() =>
-                      void act(async () => {
-                        setMigration(
-                          await api.command(IPC.migration_inspect, {
-                            source: source.source,
-                          }),
-                        );
-                      })
+                    onClick={(event) =>
+                      inspectMigration(event.currentTarget, source.source)
                     }
                   >
                     {source.newMods > 0 ? "检查并补齐" : "候选已齐全"}
@@ -280,17 +289,7 @@ export function SettingsPage({
                   <button
                     className="button"
                     disabled={busy}
-                    onClick={() =>
-                      void act(async () => {
-                        const source = await api.chooseDirectory();
-                        if (source)
-                          setMigration(
-                            await api.command(IPC.migration_inspect, {
-                              source,
-                            }),
-                          );
-                      })
-                    }
+                    onClick={(event) => inspectMigration(event.currentTarget)}
                   >
                     手动选择旧 data 目录
                   </button>
@@ -398,6 +397,7 @@ export function SettingsPage({
         <Modal
           open
           onClose={() => setMigration(null)}
+          returnFocus={() => migrationTrigger.current}
           title="当前 data 已就地接续"
         >
           <div className="wizard-body">
@@ -413,6 +413,9 @@ export function SettingsPage({
           <Modal
             open
             onClose={() => setMigration(null)}
+            closeDisabled={busy}
+            initialFocus={() => cancelMigration.current}
+            returnFocus={() => migrationTrigger.current}
             title={
               migration.mode === "merge"
                 ? "确认补齐旧库候选"
@@ -442,31 +445,51 @@ export function SettingsPage({
                   : "复制和校验完成后才启用新版数据。"}
                 源文件保持不变，不向游戏应用 Mod。
               </p>
-              <button
-                className="button primary"
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    await api.task(
-                      "migration",
-                      migration.mode === "merge"
-                        ? "补齐旧库候选"
-                        : "复制旧资源库",
-                      {
-                        source: migration.source,
-                      },
-                    );
-                    setMigration(null);
-                  })
-                }
-              >
-                {migration.mode === "merge" ? "补齐缺失候选" : "复制并迁移"}
-              </button>
+              {notice && (
+                <p className="danger" role="alert">
+                  {notice}
+                </p>
+              )}
+              <div className="action-row">
+                <button
+                  ref={cancelMigration}
+                  className="button"
+                  disabled={busy}
+                  onClick={() => setMigration(null)}
+                >
+                  取消
+                </button>
+                <button
+                  className="button primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      setNotice("");
+                      await api.task(
+                        "migration",
+                        migration.mode === "merge"
+                          ? "补齐旧库候选"
+                          : "复制旧资源库",
+                        {
+                          source: migration.source,
+                        },
+                      );
+                      setMigration(null);
+                    })
+                  }
+                >
+                  {migration.mode === "merge" ? "补齐缺失候选" : "复制并迁移"}
+                </button>
+              </div>
             </div>
           </Modal>
         )
       )}
-      {notice && <div className="toast">{notice}</div>}
+      {!migration && notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
     </>
   );
 }

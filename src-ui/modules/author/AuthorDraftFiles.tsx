@@ -1,6 +1,6 @@
 // Modified by OpenAI - 2026-12-01
 // 资源行共用槽位索引，只为用户正在编辑的文件展示可搜索的槽位列表。
-import { memo, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState } from "react";
 import type { AuthorDraft } from "../../core/ipc/generated/AuthorDraft";
 import type { AuthorFile } from "../../core/ipc/generated/AuthorFile";
 import type { ResourceRecord } from "../../core/ipc/generated/ResourceRecord";
@@ -23,6 +23,7 @@ export const AuthorDraftFiles = memo(function AuthorDraftFiles({
   disabled: boolean;
   edit: (update: (draft: AuthorDraft) => AuthorDraft) => void;
 }) {
+  const searchId = useId();
   const [editing, setEditing] = useState<AuthorFile | null>(null);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -130,10 +131,12 @@ export const AuthorDraftFiles = memo(function AuthorDraftFiles({
         <Modal
           open
           title={`${editing.sourceName} 应用槽位`}
+          initialFocus={() => document.getElementById(searchId)}
           onClose={() => setEditing(null)}
         >
           <div className="wizard-body author-slot-options">
             <SearchInput
+              id={searchId}
               aria-label="搜索应用槽位"
               placeholder="搜索名称或槽位编号"
               value={search}

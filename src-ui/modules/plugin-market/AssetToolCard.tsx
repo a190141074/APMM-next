@@ -106,7 +106,10 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
             <button
               className="button danger"
               disabled={disabled}
-              onClick={() => setConfirm(true)}
+              onClick={() => {
+                setNotice("");
+                setConfirm(true);
+              }}
             >
               <Trash2 size={15} />
               卸载工具
@@ -145,32 +148,41 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
       {confirm && (
         <Modal
           open
+          closeDisabled={busy}
           title="卸载 APMM 资产工具"
           onClose={() => setConfirm(false)}
         >
           <div className="wizard-body">
             <p>将卸载资产工具，已提取的原图和索引会保留。</p>
-            <div className="action-row">
-              <button className="button" onClick={() => setConfirm(false)}>
-                取消
-              </button>
-              <button
-                className="button danger"
-                disabled={disabled}
-                onClick={() =>
-                  void act(async () => {
-                    await appService.command(IPC.auxiliary_uninstall);
-                    setConfirm(false);
-                    await client.invalidateQueries({
-                      queryKey: [IPC.auxiliary_status],
-                    });
-                  }, "资产工具已卸载")
-                }
-              >
-                确认卸载
-              </button>
-            </div>
+
+            {(busy || notice) && (
+              <p role="status">{busy ? "正在卸载…" : notice}</p>
+            )}
           </div>
+          <footer className="wizard-footer">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setConfirm(false)}
+            >
+              取消
+            </button>
+            <button
+              className="button danger"
+              disabled={disabled}
+              onClick={() =>
+                void act(async () => {
+                  await appService.command(IPC.auxiliary_uninstall);
+                  setConfirm(false);
+                  await client.invalidateQueries({
+                    queryKey: [IPC.auxiliary_status],
+                  });
+                }, "资产工具已卸载")
+              }
+            >
+              确认卸载
+            </button>
+          </footer>
         </Modal>
       )}
     </PluginMarketCard>

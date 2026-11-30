@@ -1,6 +1,69 @@
 // 对比与紧凑信息编辑在浏览器和正式 WebView 复用相同交互验收。
 import assert from "node:assert/strict";
 import path from "node:path";
+/** 直接在旧坐标点击并检查命中，避免自动滚动掩盖确认按钮被裁剪的问题。 */
+export async function verifyCandidateDeleteConfirmation(page, dialog, output) {
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+  const trigger = button("删除此候选");
+  const confirm = button("确认删除此候选");
+  const cancel = button("取消");
+  const measurements = [];
+  for (const [width, height] of [
+    [1362, 881],
+    [720, 480],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await dialog.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished)),
+    );
+    const bounds = await trigger.boundingBox();
+    assert.ok(bounds);
+    const x = bounds.x + bounds.width / 2,
+      y = bounds.y + bounds.height / 2;
+    await page.mouse.dblclick(x, y);
+    await confirm.waitFor({ state: "attached" });
+    assert.deepEqual(await confirm.boundingBox(), bounds);
+    for (const action of [confirm, cancel]) {
+      const hit = await action.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left + 5, r.right - 5].every((x) =>
+          [r.top + 5, r.bottom - 5].every((y) =>
+            el.contains(document.elementFromPoint(x, y)),
+          ),
+        );
+      });
+      assert.ok(hit, "确认和取消均应完整可点击");
+    }
+    assert.ok(
+      await confirm.evaluate(
+        (el, pt) => el.contains(document.elementFromPoint(pt.x, pt.y)),
+        { x, y },
+      ),
+    );
+    assert.ok(await confirm.evaluate((el) => el === document.activeElement));
+    await page.screenshot({
+      path: path.join(output, "candidate-confirm-" + width + ".png"),
+    });
+    measurements.push({
+      width,
+      height,
+      trigger: bounds,
+      confirm: await confirm.boundingBox(),
+      cancel: await cancel.boundingBox(),
+    });
+    await page.keyboard.press("Escape");
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await confirm.waitFor({ state: "attached" });
+    await page.keyboard.press("Tab");
+    assert.ok(await cancel.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+  }
+  return measurements;
+}
 export async function verifyModInfoUI({
   page,
   output,
@@ -8,10 +71,14 @@ export async function verifyModInfoUI({
   onRenamed,
   onInfoSaved,
 }) {
+  const dialog = page.getByRole("dialog", { name: "模组信息", exact: true });
+  await verifyCandidateDeleteConfirmation(page, dialog, output);
+  checks.push(
+    "删除确认在宽窄窗口的原点击处完整可见；双击和长按 Enter 仅进入确认，Escape 与取消均返回触发按钮。",
+  );
   await page.setViewportSize({ width: 1147, height: 852 });
   await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
   await page.waitForTimeout(220);
-  const dialog = page.getByRole("dialog", { name: "模组信息", exact: true });
   const name = dialog.getByLabel("候选名称", { exact: true });
   assert.ok(!(await name.inputValue()).endsWith(".png"));
   assert.equal(

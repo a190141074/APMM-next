@@ -2,7 +2,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 vi.mock("../../../src-ui/core/services/app", () => ({ call: vi.fn() }));
+// 服务端渲染不挂载 Portal；此处只核对传入对话框的内容与操作约束。
+vi.mock("../../../src-ui/shared/Ui", () => ({
+  Modal: ({
+    role,
+    title,
+    children,
+  }: {
+    role: "alertdialog";
+    title: string;
+    children: ReactNode;
+  }) => (
+    <div role={role} aria-label={title}>
+      {children}
+    </div>
+  ),
+}));
 import {
   TrashPanel,
   TrashRestoreConfirmation,
@@ -54,6 +71,8 @@ describe("候选回收维护面板", () => {
       <TrashRestoreConfirmation
         record={row}
         pending={false}
+        canRestore
+        returnFocus={() => null}
         onConfirm={() => {}}
         onCancel={() => {}}
       />,

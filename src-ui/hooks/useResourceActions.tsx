@@ -136,6 +136,7 @@ export function useResourceActions(resources: ResourceRecord[]) {
             onClose={() => setZoom(null)}
             title={`${zoom.row.entityName} · ${zoom.row.variantLabel} · ${zoom.row.resourceLabel}`}
             wide
+            className="image-preview-dialog"
           >
             <div className="comparison">
               <div>
@@ -148,7 +149,7 @@ export function useResourceActions(resources: ResourceRecord[]) {
               </div>
               {zoomFile && (
                 <div>
-                  <p>{zoomFile.sourceName}</p>
+                  <p title={zoomFile.sourceName}>{zoomFile.sourceName}</p>
                   <PanZoomImage
                     path={zoomFile.path}
                     label={zoomFile.sourceName}

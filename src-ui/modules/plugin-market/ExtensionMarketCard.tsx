@@ -58,7 +58,12 @@ export function ExtensionMarketCard({
       }
     >
       {confirm && (
-        <Modal open title={"卸载 " + manifest.name} onClose={close}>
+        <Modal
+          open
+          closeDisabled={busy}
+          title={"卸载 " + manifest.name}
+          onClose={close}
+        >
           <div className="wizard-body">
             <p>插件入口会从侧栏和设置中移除。已保存的插件选项会保留。</p>
             {notice && (
@@ -66,19 +71,19 @@ export function ExtensionMarketCard({
                 {notice}
               </p>
             )}
-            <div className="action-row">
-              <button className="button" disabled={busy} onClick={close}>
-                取消
-              </button>
-              <button
-                className="button danger"
-                disabled={busy}
-                onClick={() => void uninstall()}
-              >
-                确认卸载
-              </button>
-            </div>
           </div>
+          <footer className="wizard-footer">
+            <button className="button" disabled={busy} onClick={close}>
+              取消
+            </button>
+            <button
+              className="button danger"
+              disabled={busy}
+              onClick={() => void uninstall()}
+            >
+              确认卸载
+            </button>
+          </footer>
         </Modal>
       )}
     </PluginMarketCard>

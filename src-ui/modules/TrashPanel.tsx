@@ -1,12 +1,13 @@
 // 恢复与收尾分开操作：恢复只补回候选，收尾仅处理后端凭据绑定的隔离副本。
 // 修改记录：2026-11-26，补齐恢复完成后的待收尾状态和重试入口。
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   candidateTrashService,
   type TrashRecord,
 } from "../core/services/candidateTrash";
 import { formatStorageBytes } from "../core/services/storageUsage";
+import { Modal } from "../shared/Ui";
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -30,31 +31,63 @@ function status(value: string) {
 export function TrashRestoreConfirmation({
   record,
   pending,
+  canRestore,
+  error,
+  returnFocus,
   onConfirm,
   onCancel,
 }: {
   record: TrashRecord;
   pending: boolean;
+  canRestore: boolean;
+  error?: string;
+  returnFocus: () => HTMLElement | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const cancelButton = useRef<HTMLButtonElement>(null);
   return (
-    <div className="inline-notice" role="alertdialog" aria-label="确认恢复候选">
-      <h3>确认恢复候选</h3>
-      <p>
-        将“{record.sourceName}”恢复到原槽位 {record.slot.canonical}。
-      </p>
-      <code>{record.originalPath}</code>
-      <p>
-        不会覆盖不同内容的文件，也不会自动应用到游戏。当前候选和游戏搭配保持各自状态。
-      </p>
-      <button className="button primary" disabled={pending} onClick={onConfirm}>
-        确认恢复
-      </button>{" "}
-      <button className="button" disabled={pending} onClick={onCancel}>
-        取消
-      </button>
-    </div>
+    <Modal
+      open
+      role="alertdialog"
+      title="确认恢复候选"
+      closeDisabled={pending}
+      onClose={onCancel}
+      initialFocus={() => cancelButton.current}
+      returnFocus={returnFocus}
+    >
+      <div className="wizard-body">
+        <p>
+          将“{record.sourceName}”恢复到原槽位 {record.slot.canonical}。
+        </p>
+        <code>{record.originalPath}</code>
+        <p>
+          不会覆盖不同内容的文件，也不会自动应用到游戏。当前候选和游戏搭配保持各自状态。
+        </p>
+        {error && (
+          <p role="alert" className="danger">
+            {error}
+          </p>
+        )}
+        <div className="action-row">
+          <button
+            ref={cancelButton}
+            className="button"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            取消
+          </button>
+          <button
+            className="button primary"
+            disabled={pending || !canRestore}
+            onClick={onConfirm}
+          >
+            {pending ? "正在恢复…" : "确认恢复"}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 export function TrashPanel() {
@@ -65,6 +98,11 @@ export function TrashPanel() {
     retry: false,
   });
   const [selected, setSelected] = useState<TrashRecord | null>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const sourceSummary = useRef<HTMLElement | null>(null);
+  const restoring = useRef(false);
+  const current =
+    selected && rows.data?.find((record) => record.id === selected.id);
   const changed = async () => {
     await Promise.all([
       client.invalidateQueries({ queryKey: ["candidate_trash_list"] }),
@@ -75,8 +113,12 @@ export function TrashPanel() {
   const restore = useMutation({
     mutationFn: candidateTrashService.restore,
     onSuccess: async () => {
-      setSelected(null);
       await changed();
+      setSelected(null);
+    },
+    onError: () => void rows.refetch(),
+    onSettled: () => {
+      restoring.current = false;
     },
   });
   const cleanup = useMutation({
@@ -91,6 +133,7 @@ export function TrashPanel() {
         保留候选资料和校验载荷。恢复前需确认；收尾重试只处理原根、原文件身份仍一致的隔离副本。
       </p>
       <button
+        ref={refreshButton}
         className="button"
         disabled={rows.isFetching}
         onClick={() => void rows.refetch()}
@@ -101,11 +144,6 @@ export function TrashPanel() {
       {rows.isError && (
         <p className="danger" role="alert">
           {message(rows.error)}
-        </p>
-      )}
-      {(restore.isError || cleanup.isError) && (
-        <p className="danger" role="alert">
-          {message(restore.error || cleanup.error)}
         </p>
       )}
       {rows.data?.length === 0 && <p>暂无候选回收记录。</p>}
@@ -129,8 +167,12 @@ export function TrashPanel() {
               disabled={
                 !record.canRestore || restore.isPending || cleanup.isPending
               }
-              onClick={() => {
+              onClick={(event) => {
                 restore.reset();
+                sourceSummary.current =
+                  event.currentTarget
+                    .closest("details")
+                    ?.querySelector("summary") ?? null;
                 setSelected(record);
               }}
             >
@@ -152,6 +194,11 @@ export function TrashPanel() {
               </button>
             )}
           </div>
+          {cleanup.isError && cleanup.variables === record.id && (
+            <p className="danger" role="alert">
+              {message(cleanup.error)}
+            </p>
+          )}
           {["cleanup-pending", "restored-pending-cleanup"].includes(
             record.status,
           ) &&
@@ -164,10 +211,35 @@ export function TrashPanel() {
       ))}
       {selected && (
         <TrashRestoreConfirmation
-          record={selected}
+          record={current || selected}
           pending={restore.isPending}
-          onConfirm={() => restore.mutate(selected.id)}
-          onCancel={() => setSelected(null)}
+          canRestore={Boolean(current?.canRestore) && !rows.isError}
+          error={
+            restore.isPending
+              ? undefined
+              : rows.isError
+                ? "无法核对当前记录，请取消后刷新回收记录。"
+                : !current?.canRestore
+                  ? "这条记录已发生变化，当前无法恢复。"
+                  : restore.isError
+                    ? message(restore.error)
+                    : undefined
+          }
+          returnFocus={() =>
+            sourceSummary.current?.isConnected
+              ? sourceSummary.current
+              : refreshButton.current
+          }
+          onConfirm={() => {
+            // Mutation 的界面通知异步到达，首个提交须立即挡住重复按键与关闭。
+            if (current?.canRestore && !rows.isError && !restoring.current) {
+              restoring.current = true;
+              restore.mutate(current.id);
+            }
+          }}
+          onCancel={() => {
+            if (!restoring.current) setSelected(null);
+          }}
         />
       )}
     </section>

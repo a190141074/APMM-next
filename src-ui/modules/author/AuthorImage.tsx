@@ -28,7 +28,13 @@ export function AuthorImage({ hash, label }: { hash: string; label: string }) {
         )}
       </button>
       {open && (
-        <Modal open wide title={label} onClose={() => setOpen(false)}>
+        <Modal
+          open
+          wide
+          className="image-preview-dialog"
+          title={label}
+          onClose={() => setOpen(false)}
+        >
           <PanZoomImage path={q.data} label={label} />
         </Modal>
       )}

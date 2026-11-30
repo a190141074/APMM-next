@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, ImageOff, LoaderCircle } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useImage } from "../hooks/useApp";
 import catAnimation from "./cat-loading.gif";
 export function Modal({
@@ -10,6 +10,11 @@ export function Modal({
   children,
   wide = false,
   className = "",
+  role = "dialog",
+  initialFocus,
+  returnFocus,
+  onEscapeKeyDown,
+  closeDisabled = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -17,15 +22,60 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   className?: string;
+  role?: "dialog" | "alertdialog";
+  initialFocus?: () => HTMLElement | null;
+  returnFocus?: () => HTMLElement | null;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  closeDisabled?: boolean;
 }) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(v) => !v && !closeDisabled && onClose()}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay" />
-        <Dialog.Content className={`modal ${wide ? "wide" : ""} ${className}`}>
+        <Dialog.Content
+          className={`modal ${wide ? "wide" : ""} ${className}`}
+          role={role}
+          onEscapeKeyDown={onEscapeKeyDown}
+          onOpenAutoFocus={(event) => {
+            const active = document.activeElement;
+            opener.current =
+              active instanceof HTMLElement && active !== document.body
+                ? active
+                : null;
+            const input = initialFocus?.();
+            if (input) {
+              event.preventDefault();
+              input.focus({ preventScroll: true });
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            // 页面跳转或后续弹窗已经接走焦点时，保留新位置。
+            const active = document.activeElement;
+            if (
+              active &&
+              active !== document.body &&
+              !active.hasAttribute("data-radix-focus-guard")
+            )
+              return;
+            const target = opener.current;
+            if (target?.isConnected && !target.matches(":disabled"))
+              target.focus({ preventScroll: true });
+            if (document.activeElement === document.body)
+              returnFocus?.()?.focus({ preventScroll: true });
+          }}
+        >
           <header>
             <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close className="icon-button" aria-label="关闭">
+            <Dialog.Close
+              className="icon-button"
+              aria-label="关闭"
+              disabled={closeDisabled}
+            >
               <X size={18} />
             </Dialog.Close>
           </header>

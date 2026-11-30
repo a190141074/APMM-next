@@ -40,6 +40,7 @@ export function usePageNavigation<T extends string>(
     el.style.pointerEvents = "";
     if (reduced || !el.animate || document.hidden) {
       entering.current = false;
+      if (target !== shown.current) el.scrollTop = 0;
       display(target);
       return;
     }

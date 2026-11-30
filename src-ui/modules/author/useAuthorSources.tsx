@@ -1,6 +1,6 @@
 // Modified by OpenAI - 2026-12-01
 // 投稿来源按选择顺序写入草稿，重试仅处理上次未写入的文件。
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { uniquePackages } from "../../core/domain/packages";
 import { errorText } from "../../core/domain/resources";
 import { authorService } from "../../core/services/author";
@@ -17,6 +17,8 @@ export function useAuthorSources(
   session: ReturnType<typeof useAuthorDraft>,
   { api, act, busy, notice }: ReturnType<typeof useActions>,
 ) {
+  const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [pending, setPending] = useState<Batch | null>(null);
   const [progress, setProgress] = useState("");
 
@@ -70,16 +72,20 @@ export function useAuthorSources(
   const dialog = pending && (
     <Modal
       open
+      initialFocus={() =>
+        form.current?.querySelector<HTMLInputElement>("input") ?? null
+      }
       title={
         pending.items.some((item) => item.error)
           ? "部分来源添加失败"
           : "添加投稿包来源"
       }
-      onClose={() => {
-        if (!busy) setPending(null);
-      }}
+      closeDisabled={busy}
+      onClose={() => setPending(null)}
     >
       <form
+        id={formId}
+        ref={form}
         className="wizard-body"
         onSubmit={(event) => {
           event.preventDefault();
@@ -108,14 +114,19 @@ export function useAuthorSources(
           </div>
         ))}
         <p role="status">{notice || progress}</p>
-        <footer className="wizard-footer">
-          <button type="submit" className="button primary" disabled={busy}>
-            {pending.items.some((item) => item.error)
-              ? "重试失败项"
-              : "添加到草稿"}
-          </button>
-        </footer>
       </form>
+      <footer className="wizard-footer">
+        <button
+          form={formId}
+          type="submit"
+          className="button primary"
+          disabled={busy}
+        >
+          {pending.items.some((item) => item.error)
+            ? "重试失败项"
+            : "添加到草稿"}
+        </button>
+      </footer>
     </Modal>
   );
   return { choose, dialog, progress };

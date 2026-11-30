@@ -102,6 +102,12 @@ async function visibleInside(locator) {
       rect.y + rect.height <= page.viewportSize().height,
     "主操作须完整位于视口内",
   );
+  assert.ok(await locator.evaluate((button) => {
+    const bounds = button.getBoundingClientRect();
+    const modal = button.closest(".modal")?.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    return button.contains(hit) && (!modal || bounds.bottom <= modal.bottom && bounds.top >= modal.top);
+  }), "主操作须位于弹窗边界内，中心可以直接命中");
   return rect;
 }
 async function select(label, name) {
@@ -281,11 +287,25 @@ try {
   await page.screenshot({ path: path.join(output, "horizontal-narrow.png") });
   checks.push("长详情滚动及窄窗口主操作始终可见，图片放大独立、作者链接可点击");
 
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.evaluate(() => {
+    const files = window.__workshopFixture.listing.works[0].work.files;
+    for (let i = 0; i < 60; i++)
+      files.push({ ...files[0], canonical: `slot${i}`, name: `long-${i}.png` });
+  });
   await acquire(cards().first()).click();
   assert.equal(await page.locator(".workshop-detail").count(), 0);
   const apply = page.getByRole("checkbox", { name: "加入并应用到游戏" });
   assert.equal(await apply.isChecked(), false);
-  await page.getByRole("button", { name: "加入本地库", exact: true }).click();
+  const addToLibrary = page.getByRole("button", { name: "加入本地库", exact: true });
+  const initialAction = await visibleInside(addToLibrary);
+  await page.getByRole("dialog").locator(".wizard-body").evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+    if (body.scrollTop === 0) throw Error("长清单正文应能独立滚动");
+  });
+  const finalAction = await visibleInside(addToLibrary);
+  assert.equal(finalAction.y, initialAction.y);
+  await addToLibrary.click();
   assert.deepEqual(
     await page.evaluate(
       () => window.__workshopFixture.requests.at(-1).args.applyFiles,
@@ -296,6 +316,7 @@ try {
   await apply.check();
   assert.equal(await page.getByRole("button", { name: "确认加入并应用" }).isDisabled(), true);
   await select("UT_HandCard_10001 应用候选", "同名.png · bbbbbbbb");
+  await visibleInside(page.getByRole("button", { name: "确认加入并应用", exact: true }));
   await page
     .getByRole("button", { name: "确认加入并应用", exact: true })
     .click();

@@ -112,7 +112,10 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
             <button
               className="button danger"
               disabled={disabled}
-              onClick={() => setConfirm(true)}
+              onClick={() => {
+                setNotice("");
+                setConfirm(true);
+              }}
             >
               <Trash2 size={15} />
               卸载插件
@@ -151,30 +154,43 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
         </p>
       )}
       {confirm && (
-        <Modal open title="卸载游戏 UI 预览" onClose={() => setConfirm(false)}>
+        <Modal
+          open
+          closeDisabled={busy}
+          title="卸载游戏 UI 预览"
+          onClose={() => setConfirm(false)}
+        >
           <div className="wizard-body">
             <p>将移除 UI 预览插件及其场景文件。资源库与游戏目录不会被修改。</p>
-            <div className="action-row">
-              <button className="button" onClick={() => setConfirm(false)}>
-                取消
-              </button>
-              <button
-                className="button danger"
-                disabled={disabled}
-                onClick={() =>
-                  void act(async () => {
-                    await appService.command(IPC.ui_preview_uninstall);
-                    setConfirm(false);
-                    await client.invalidateQueries({
-                      queryKey: [IPC.ui_preview_status],
-                    });
-                  }, "UI 预览插件已卸载")
-                }
-              >
-                确认卸载
-              </button>
-            </div>
+
+            {(busy || notice) && (
+              <p role="status">{busy ? "正在卸载…" : notice}</p>
+            )}
           </div>
+          <footer className="wizard-footer">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setConfirm(false)}
+            >
+              取消
+            </button>
+            <button
+              className="button danger"
+              disabled={disabled}
+              onClick={() =>
+                void act(async () => {
+                  await appService.command(IPC.ui_preview_uninstall);
+                  setConfirm(false);
+                  await client.invalidateQueries({
+                    queryKey: [IPC.ui_preview_status],
+                  });
+                }, "UI 预览插件已卸载")
+              }
+            >
+              确认卸载
+            </button>
+          </footer>
         </Modal>
       )}
     </PluginMarketCard>

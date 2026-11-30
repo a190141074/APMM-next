@@ -180,9 +180,8 @@ export function AuthorEditor({
           open
           wide
           title="从本地库选择资源"
-          onClose={() => {
-            if (!busy && !session.saving) setLibrary(false);
-          }}
+          closeDisabled={busy || session.saving}
+          onClose={() => setLibrary(false)}
         >
           <div className="wizard-body">
             <HierarchicalSelection
@@ -235,9 +234,8 @@ export function AuthorEditor({
           open
           wide
           title="确认投稿快照"
-          onClose={() => {
-            if (!busy && !session.saving) setPreview(null);
-          }}
+          closeDisabled={busy || session.saving}
+          onClose={() => setPreview(null)}
         >
           <div className="wizard-body">
             <AuthorCardPreview

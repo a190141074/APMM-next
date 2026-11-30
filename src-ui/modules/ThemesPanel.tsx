@@ -18,6 +18,7 @@ export function ThemesPanel() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
   const full = appearance.schemes.length >= 64;
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -53,6 +54,7 @@ export function ThemesPanel() {
             导入
           </button>
           <button
+            ref={createButton}
             className="button primary"
             disabled={full || busy}
             onClick={() => copy(defaultScheme, "我的配色")}
@@ -139,7 +141,10 @@ export function ThemesPanel() {
                   <button
                     className="text-button danger"
                     disabled={busy}
-                    onClick={() => setDeleting(s)}
+                    onClick={() => {
+                      setError("");
+                      setDeleting(s);
+                    }}
                   >
                     删除
                   </button>
@@ -149,16 +154,32 @@ export function ThemesPanel() {
           </article>
         ))}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {!deleting && error && <p role="alert">{error}</p>}
       {editor && (
         <ThemeEditor initial={editor} onClose={() => setEditor(null)} />
       )}
       {deleting && (
-        <Modal open title="删除配色方案" onClose={() => setDeleting(null)}>
+        <Modal
+          open
+          title="删除配色方案"
+          closeDisabled={busy}
+          returnFocus={() => createButton.current}
+          onClose={() => setDeleting(null)}
+        >
           <div className="wizard-body">
             <p>删除「{deleting.name}」？正在使用的方案会切回 APMM 默认配色。</p>
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <footer className="wizard-footer">
             <button
               className="button"
+              disabled={busy}
+              onClick={() => setDeleting(null)}
+            >
+              取消
+            </button>
+            <button
+              className="button danger"
               disabled={busy}
               onClick={() =>
                 void act(async () => {
@@ -176,9 +197,9 @@ export function ThemesPanel() {
                 })
               }
             >
-              确认删除
+              {busy ? "正在删除…" : "确认删除"}
             </button>
-          </div>
+          </footer>
         </Modal>
       )}
     </section>

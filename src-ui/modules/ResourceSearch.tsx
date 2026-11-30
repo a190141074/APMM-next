@@ -1,5 +1,5 @@
 // 搜索与目录共用别名，键盘选中的结果定位到完整详情中的对应部位。
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { ThemedSelect } from "../shared/ThemedSelect";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
@@ -26,11 +26,19 @@ export function ResourceSearch({
 }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const activeOption = useRef<HTMLButtonElement>(null);
   const results = useMemo(
     () => (value.trim() ? rankSearch(rows, value, mode) : []),
     [rows, value, mode],
   );
   const suggestions = results.slice(0, 12);
+  useEffect(() => {
+    if (open && index > 0)
+      activeOption.current?.scrollIntoView({ block: "nearest" });
+    if (open && index === 0)
+      activeOption.current?.parentElement?.scrollTo({ top: 0 });
+  }, [open, index, value]);
   const choose = (r: ResourceRecord) => {
     onSelect(r);
     setOpen(false);
@@ -59,6 +67,7 @@ export function ResourceSearch({
           ]}
         />
         <input
+          ref={input}
           role="combobox"
           aria-label="搜索资源"
           aria-expanded={open && !!value}
@@ -105,7 +114,11 @@ export function ResourceSearch({
           <button
             className="icon-button"
             aria-label="清空搜索"
-            onClick={() => onChange("")}
+            onClick={() => {
+              onChange("");
+              setIndex(0);
+              input.current?.focus();
+            }}
           >
             <X size={14} />
           </button>
@@ -119,6 +132,8 @@ export function ResourceSearch({
           {suggestions.map(({ row: r, score }, i) => (
             <button
               role="option"
+              ref={index === i ? activeOption : undefined}
+              tabIndex={-1}
               id={`search-result-${i}`}
               aria-selected={index === i}
               key={r.key}

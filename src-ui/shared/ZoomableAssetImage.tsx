@@ -29,7 +29,13 @@ export function ZoomableAssetImage({
         <AssetImage path={path} label={label} />
       </button>
       {open && (
-        <Modal open wide title={label} onClose={() => setOpen(false)}>
+        <Modal
+          open
+          wide
+          className="image-preview-dialog"
+          title={label}
+          onClose={() => setOpen(false)}
+        >
           <PanZoomImage path={path} label={label} />
         </Modal>
       )}

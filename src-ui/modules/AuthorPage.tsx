@@ -27,7 +27,7 @@ export function AuthorPage() {
   const [tab, setTab] = useState("drafts");
   const [draft, setDraft] = useState<AuthorDraft | null>(null);
   const [deleteDraft, setDeleteDraft] = useState<AuthorDraft | null>(null);
-  const { act, busy, notice } = useActions();
+  const { act, busy, notice, setNotice } = useActions();
   return (
     <div className="author-page">
       <div className="page-heading">
@@ -99,7 +99,10 @@ export function AuthorPage() {
                     <button
                       className="button danger"
                       disabled={busy}
-                      onClick={() => setDeleteDraft(d)}
+                      onClick={() => {
+                        setNotice("");
+                        setDeleteDraft(d);
+                      }}
                     >
                       删除
                     </button>
@@ -190,40 +193,46 @@ export function AuthorPage() {
         </>
       )}
       {deleteDraft && (
-        <Modal open title="确认删除草稿" onClose={() => setDeleteDraft(null)}>
+        <Modal
+          open
+          closeDisabled={busy}
+          title="确认删除草稿"
+          onClose={() => setDeleteDraft(null)}
+        >
           <div className="wizard-body">
             <p>
               确定删除“{deleteDraft.metadata.title || "未命名草稿"}
               ”吗？此操作无法撤销。
             </p>
             <p className="muted">历史投稿回执和本地资源文件会保留。</p>
-            <footer className="wizard-footer">
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => setDeleteDraft(null)}
-              >
-                取消
-              </button>
-              <button
-                className="button danger"
-                disabled={busy}
-                onClick={() =>
-                  void act(
-                    async () => {
-                      await deleteAuthorDraftSession(deleteDraft.id);
-                      setDeleteDraft(null);
-                      await q.refetch();
-                    },
-                    "草稿已删除",
-                    { refresh: false },
-                  )
-                }
-              >
-                删除草稿
-              </button>
-            </footer>
+            {notice && <p role="status">{notice}</p>}
           </div>
+          <footer className="wizard-footer">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setDeleteDraft(null)}
+            >
+              取消
+            </button>
+            <button
+              className="button danger"
+              disabled={busy}
+              onClick={() =>
+                void act(
+                  async () => {
+                    await deleteAuthorDraftSession(deleteDraft.id);
+                    setDeleteDraft(null);
+                    await q.refetch();
+                  },
+                  "草稿已删除",
+                  { refresh: false },
+                )
+              }
+            >
+              删除草稿
+            </button>
+          </footer>
         </Modal>
       )}
     </div>

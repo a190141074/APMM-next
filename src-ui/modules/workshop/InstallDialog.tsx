@@ -25,7 +25,8 @@ export function InstallDialog({
       open
       wide
       title={`获取 ${plan.work.title}`}
-      onClose={() => !busy && onClose()}
+      closeDisabled={busy}
+      onClose={onClose}
     >
       <div className="wizard-body">
         <label className="check">

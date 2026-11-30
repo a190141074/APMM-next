@@ -82,17 +82,16 @@ export function CandidateComparison({
         <Modal
           open
           wide
+          className="image-preview-dialog"
           onClose={() => setZoom(null)}
           title={images[zoom].label}
         >
-          <div className="mod-preview-expanded">
-            <PanZoomImage
-              path={images[zoom].path}
-              label={images[zoom].label}
-              status={images[zoom].status}
-              revision={images[zoom].revision}
-            />
-          </div>
+          <PanZoomImage
+            path={images[zoom].path}
+            label={images[zoom].label}
+            status={images[zoom].status}
+            revision={images[zoom].revision}
+          />
         </Modal>
       )}
     </div>

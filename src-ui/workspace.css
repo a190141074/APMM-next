@@ -23,7 +23,7 @@
   top: calc(100% + 9px);
   right: 0;
   width: max(100%, 410px);
-  max-height: 440px;
+  max-height: min(440px, calc(100dvh - 105px));
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border);

@@ -177,10 +177,26 @@
   display: block;
   margin-top: 8px;
 }
+.modal:has(> .wizard-footer) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal:has(> .wizard-footer) > .wizard-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.modal:has(> .wizard-footer) > :is(header, .steps, .wizard-footer) {
+  flex: none;
+}
 .modal > .wizard-footer {
   padding: 16px 24px;
   border-top: 1px solid var(--border);
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
 }

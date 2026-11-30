@@ -1,9 +1,17 @@
 /* 模组信息采用左侧只读对比、右侧紧凑编辑；小窗口自然堆叠并允许滚动。 */
+.modal.mod-info-modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .mod-info-modal > header {
+  flex: none;
   padding: 12px 18px;
 }
 .mod-info-layout {
   display: grid;
+  min-height: 0;
+  overflow: auto;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 18px;
   padding: 18px;
@@ -15,8 +23,50 @@
   gap: 10px;
   padding: 0;
   min-width: 0;
-  max-height: calc(88vh - 96px);
-  overflow: auto;
+}
+.mod-info-delete {
+  flex: none;
+  border-top: 1px solid var(--border);
+  padding: 8px 18px;
+}
+.mod-info-delete-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  gap: 8px;
+}
+.mod-info-delete-description {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mod-info-delete-description strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.mod-info-delete-trigger {
+  width: 10em;
+}
+.mod-info-delete-trigger[data-confirming] {
+  border-color: var(--danger);
+}
+.mod-info-delete-trigger[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.mod-info-delete-cancel[data-visible="false"] {
+  visibility: hidden;
+}
+.mod-info-delete-error {
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  max-height: 12vh;
+  overflow-y: auto;
+  margin: 0 0 6px;
 }
 .mod-info-body .field {
   margin: 0;
@@ -156,11 +206,18 @@
   margin-top: 5px;
   overflow-wrap: anywhere;
 }
-.mod-preview-expanded {
-  padding: 18px;
-}
-.mod-preview-expanded .pan-zoom-image {
-  height: min(620px, 68vh);
+@media (min-width: 901px) {
+  .mod-info-layout {
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .mod-info-body,
+  .mod-info-previews {
+    align-self: stretch;
+    align-content: start;
+    min-height: 0;
+    overflow: auto;
+  }
 }
 @media (max-width: 900px) {
   .mod-info-layout {
@@ -173,10 +230,6 @@
   }
   .mod-preview .pan-zoom-image {
     height: 190px;
-  }
-  .mod-info-body {
-    max-height: none;
-    overflow: visible;
   }
   .mod-info-heading {
     flex-wrap: nowrap;

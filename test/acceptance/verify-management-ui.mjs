@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { verifyManagementAbout } from "./management-about-ui.mjs";
+import { verifyManagementNavigation } from "./management-navigation-ui.mjs";
 import { verifyModInfoUI } from "./management-mod-info-ui.mjs";
 const root = path.resolve(import.meta.dirname, "../..");
 const output = path.join("B:/APMM-next-work/management-ui", randomUUID());
@@ -180,6 +181,7 @@ try {
   });
   checks.push("窄窗口深色主题、名称相似标记和键盘定位");
   await verifyManagementAbout({ page, output, checks });
+  await verifyManagementNavigation({ page, checks });
   assert.deepEqual(errors, []);
 } catch (e) {
   errors.push(e.stack || String(e));

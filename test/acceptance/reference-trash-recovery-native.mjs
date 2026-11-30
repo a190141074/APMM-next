@@ -123,11 +123,13 @@ for (const phase of ["before-library", "after-library"]) {
           exact: true,
         })
         .click();
-      await panel
+      await run.runtime.page
         .getByRole("alertdialog", { name: "确认恢复候选", exact: true })
         .getByRole("button", { name: "确认恢复", exact: true })
         .click();
-      await panel.getByRole("alertdialog").waitFor({ state: "hidden" });
+      await run.runtime.page
+        .getByRole("alertdialog")
+        .waitFor({ state: "hidden" });
       record = (await call("candidate_trash_list")).find(
         (value) => value.id === intent.id,
       );

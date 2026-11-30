@@ -75,6 +75,7 @@ export function ThemeEditor({
       wide
       title="编辑配色"
       className={`theme-editor ${picking ? "is-picking" : ""}`}
+      closeDisabled={saving || picking}
       onClose={() => {
         if (!saving && !picking) dirty ? setClosing(true) : onClose();
       }}
@@ -237,16 +238,21 @@ export function ThemeEditor({
         <Modal
           open
           title="配色尚未保存"
+          closeDisabled={saving}
           className="safe-controls"
           onClose={() => setClosing(false)}
         >
           <div className="wizard-body">
             <p>保存这次修改，或丢弃草稿并恢复已保存配色。</p>
             <div className="action-row">
-              <button className="button" onClick={() => setClosing(false)}>
+              <button
+                className="button"
+                disabled={saving}
+                onClick={() => setClosing(false)}
+              >
                 继续编辑
               </button>
-              <button className="button" onClick={onClose}>
+              <button className="button" disabled={saving} onClick={onClose}>
                 丢弃修改
               </button>
               <button

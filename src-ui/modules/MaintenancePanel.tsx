@@ -10,7 +10,7 @@ export function MaintenancePanel({
 }: {
   snapshot: WorkspaceSnapshot;
 }) {
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy, notice, setNotice } = useActions();
   const preview = usePreviewStatus();
   const tasks = useTasks();
   const [nonPng, setNonPng] = useState<any>(null);
@@ -106,7 +106,13 @@ export function MaintenancePanel({
         >
           提取本地原图
         </button>
-        <button className="button" onClick={() => setRestore(true)}>
+        <button
+          className="button"
+          onClick={() => {
+            setNotice("");
+            setRestore(true);
+          }}
+        >
           一键还原全部应用
         </button>
       </div>
@@ -161,12 +167,27 @@ export function MaintenancePanel({
         </details>
       )}
       {restore && (
-        <Modal open title="确认还原全部应用" onClose={() => setRestore(false)}>
+        <Modal
+          open
+          title="确认还原全部应用"
+          closeDisabled={busy}
+          onClose={() => setRestore(false)}
+        >
           <div className="wizard-body">
             <p>
               将清除当前应用的
               Mod，恢复全部部位原版。资源库中的候选和已保存预设会保留。
             </p>
+            {notice && <p role="alert">{notice}</p>}
+          </div>
+          <footer className="wizard-footer">
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setRestore(false)}
+            >
+              取消
+            </button>
             <button
               className="button primary"
               disabled={busy}
@@ -179,10 +200,10 @@ export function MaintenancePanel({
             >
               确认还原
             </button>
-          </div>
+          </footer>
         </Modal>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {!restore && notice && <p role="status">{notice}</p>}
     </section>
   );
 }

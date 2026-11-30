@@ -1,5 +1,5 @@
 // 创建预设时选择固定槽位，角色默认选中所有现有变体和部位。
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import { useActions } from "../hooks/useApp";
 import { usePresetService } from "../hooks/useManagement";
@@ -19,6 +19,7 @@ export function CreatePresetDialog({
 }) {
   const { act, busy, notice } = useActions();
   const service = usePresetService();
+  const nameInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [mode, setMode] = useState("global");
   const [entity, setEntity] = useState("");
@@ -58,7 +59,14 @@ export function CreatePresetDialog({
     );
   };
   return (
-    <Modal open wide onClose={() => !busy && onClose()} title="创建预设">
+    <Modal
+      open
+      wide
+      onClose={() => !busy && onClose()}
+      title="创建预设"
+      closeDisabled={busy}
+      initialFocus={() => nameInput.current}
+    >
       <div className="wizard-body">
         {!appService.native && (
           <p className="muted" role="status">
@@ -67,7 +75,11 @@ export function CreatePresetDialog({
         )}
         <label className="field">
           预设名称
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            ref={nameInput}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <ThemedSelect
           label="创建范围"
@@ -152,6 +164,9 @@ export function CreatePresetDialog({
           </>
         )}
         <p>保存有效搭配；原版和禁用部位都记录为原版。</p>
+        {notice && <p role="status">{notice}</p>}
+      </div>
+      <footer className="wizard-footer">
         <button
           className="button primary"
           disabled={
@@ -170,8 +185,7 @@ export function CreatePresetDialog({
         >
           保存当前搭配
         </button>
-        {notice && <p role="status">{notice}</p>}
-      </div>
+      </footer>
     </Modal>
   );
 }

@@ -1,5 +1,5 @@
 // 文件管理与应用点击分离，删除前显示明确的候选身份并等待确认。
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, FolderOpen, Download, Power } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { ModFile } from "../core/ipc/generated/ModFile";
@@ -36,6 +36,7 @@ export function ResourceFileActions({
     act,
     busy: actionBusy,
     notice,
+    setNotice,
     acceptWorkspaceDelta,
   } = useActions();
   const [infoBusy, setInfoBusy] = useState(false);
@@ -43,6 +44,11 @@ export function ResourceFileActions({
   const [savedName, setSavedName] = useState(file.sourceName);
   const [name, setName] = useState(candidateName(file.sourceName));
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const deleteInFlight = useRef(false);
+  const deleteCommitted = useRef(false);
+  const deleteDescription = useId();
   const workspace = useWorkspace();
   const [target, setTarget] = useState<ResourceRecord | null>(
     row.category === "temporary" ? null : row,
@@ -60,6 +66,36 @@ export function ResourceFileActions({
     sectionKey: row.section,
     canonical: row.canonical,
     hash: file.hash,
+  };
+  const cancelDelete = () => {
+    if (deleteInFlight.current) return;
+    setDeleting(false);
+    if (notice && notice === deleteError) setNotice("");
+    setDeleteError("");
+    deleteButton.current?.focus({ preventScroll: true });
+  };
+  const remove = async () => {
+    if (busy || currentRow.disabled || deleteInFlight.current) return;
+    if (!deleting) {
+      setDeleting(true);
+      return;
+    }
+    deleteInFlight.current = true;
+    try {
+      await act(async () => {
+        try {
+          await api.command(IPC.remove_file, { args });
+        } catch (error) {
+          setDeleteError(errorText(error));
+          throw error;
+        }
+        deleteCommitted.current = true;
+      });
+    } finally {
+      deleteInFlight.current = false;
+      // 回收已提交时，即使刷新失败也不能再次删除同一候选。
+      if (deleteCommitted.current) onClose();
+    }
   };
   const saveName = () => {
     if (busy || !name.trim()) return;
@@ -116,8 +152,24 @@ export function ResourceFileActions({
     <Modal
       open
       wide
-      onClose={() => {
-        if (!busy) onClose();
+      onClose={onClose}
+      closeDisabled={busy}
+      onEscapeKeyDown={(event) => {
+        if (deleting) {
+          event.preventDefault();
+          cancelDelete();
+        }
+      }}
+      returnFocus={() => {
+        if (!deleteCommitted.current) return null;
+        const part =
+          document.getElementById("part-" + row.key) ??
+          document.getElementById("list-part-" + row.key);
+        return (
+          part?.querySelector<HTMLButtonElement>(
+            ".candidate-apply:enabled, .candidate-add:enabled",
+          ) ?? null
+        );
       }}
       title="模组信息"
       className="mod-info-modal"
@@ -271,39 +323,63 @@ export function ResourceFileActions({
             </div>
           )}
           {classifying && <p role="status">正在保存归属…</p>}
-          {deleting ? (
-            <div className="inline-notice">
-              <p>
-                确认删除“{file.sourceName}
-                ”？如果正在应用，会同时恢复该部位原版。
-              </p>
-              <button
-                className="button danger"
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    await api.command(IPC.remove_file, { args });
-                    onClose();
-                  })
-                }
-              >
-                确认删除此候选
-              </button>
-              <button className="button" onClick={() => setDeleting(false)}>
-                取消
-              </button>
-            </div>
-          ) : (
-            <button
-              className="text-button danger"
-              onClick={() => setDeleting(true)}
-            >
-              删除此候选
-            </button>
+          {notice && notice !== deleteError && (
+            <div role="status">{notice}</div>
           )}
-          {notice && <div role="status">{notice}</div>}
         </div>
       </div>
+      <footer className="mod-info-delete">
+        {deleteError && (
+          <p className="mod-info-delete-error" role="alert">
+            {deleteError}
+          </p>
+        )}
+        <div className="mod-info-delete-row">
+          <div id={deleteDescription} className="mod-info-delete-description">
+            <strong title={currentFile.sourceName}>
+              {currentFile.sourceName}
+            </strong>
+            <span>
+              {currentRow.disabled
+                ? "启用此部位后可删除候选。"
+                : currentRow.activeHash === file.hash
+                  ? "删除后移入回收记录，并恢复此部位原版。"
+                  : "删除后移入候选回收记录。"}
+            </span>
+          </div>
+          <button
+            ref={deleteButton}
+            type="button"
+            className="button danger mod-info-delete-trigger"
+            data-confirming={deleting || undefined}
+            aria-describedby={deleteDescription}
+            aria-disabled={busy || currentRow.disabled}
+            onKeyDown={(event) => {
+              if (event.repeat && (event.key === "Enter" || event.key === " "))
+                event.preventDefault();
+            }}
+            onClick={(event) => {
+              // 双击的第二次点击属于同一个手势，不能代替用户的独立确认。
+              if (event.detail <= 1) void remove();
+            }}
+          >
+            {deleteInFlight.current && busy
+              ? "正在删除…"
+              : deleting
+                ? "确认删除此候选"
+                : "删除此候选"}
+          </button>
+          <button
+            type="button"
+            className="button mod-info-delete-cancel"
+            data-visible={deleting}
+            disabled={!deleting || busy}
+            onClick={cancelDelete}
+          >
+            取消
+          </button>
+        </div>
+      </footer>
     </Modal>
   );
 }

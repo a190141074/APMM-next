@@ -316,6 +316,7 @@ function LegacyPackageDialog({
   return (
     <Modal
       open
+      closeDisabled={locked || processing}
       onClose={close}
       title={
         mode === "export"
@@ -443,15 +444,6 @@ function LegacyPackageDialog({
                 />
               </label>
             ))}
-          <div className="dialog-footer">
-            <button
-              className="button primary"
-              disabled={locked || (mode === "import" && !paths.length)}
-              onClick={() => void inspect()}
-            >
-              下一步 <ArrowRight size={16} />
-            </button>
-          </div>
         </div>
       ) : step === 1 ? (
         <div className="wizard-body">
@@ -506,22 +498,6 @@ function LegacyPackageDialog({
                 : "应用包内所选 Mod（图片仅导入）"}
             </label>
           )}
-          <div className="dialog-footer">
-            <button
-              className="button"
-              disabled={locked}
-              onClick={() => setStep(0)}
-            >
-              上一步
-            </button>
-            <button
-              className="button primary"
-              disabled={locked || !selected.size}
-              onClick={() => void commit()}
-            >
-              {mode === "export" ? "开始导出" : "确认导入"}
-            </button>
-          </div>
         </div>
       ) : (
         <div className="wizard-body package-result" role="status">
@@ -536,14 +512,6 @@ function LegacyPackageDialog({
             <>
               <progress />
               <p>任务 {taskId}</p>
-              <button
-                className="button"
-                onClick={() =>
-                  void act(() => api.cancel(taskId), "正在取消任务")
-                }
-              >
-                取消当前任务
-              </button>
             </>
           ) : (
             <>
@@ -559,14 +527,50 @@ function LegacyPackageDialog({
                   {e}
                 </p>
               ))}
-              <button className="button primary" onClick={close}>
-                返回工作区
-              </button>
             </>
           )}
         </div>
       )}
       {notice && <div className="inline-notice">{notice}</div>}
+      <footer className="wizard-footer">
+        {step === 0 ? (
+          <button
+            className="button primary"
+            disabled={locked || (mode === "import" && !paths.length)}
+            onClick={() => void inspect()}
+          >
+            下一步 <ArrowRight size={16} />
+          </button>
+        ) : step === 1 ? (
+          <>
+            <button
+              className="button"
+              disabled={locked}
+              onClick={() => setStep(0)}
+            >
+              上一步
+            </button>
+            <button
+              className="button primary"
+              disabled={locked || !selected.size}
+              onClick={() => void commit()}
+            >
+              {mode === "export" ? "开始导出" : "确认导入"}
+            </button>
+          </>
+        ) : processing ? (
+          <button
+            className="button"
+            onClick={() => void act(() => api.cancel(taskId), "正在取消任务")}
+          >
+            取消当前任务
+          </button>
+        ) : (
+          <button className="button primary" onClick={close}>
+            返回工作区
+          </button>
+        )}
+      </footer>
     </Modal>
   );
 }

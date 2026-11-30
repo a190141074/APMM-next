@@ -31,7 +31,7 @@ const channels = [
 ];
 export function ApxPage() {
   const workspace = useWorkspace();
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy, notice, setNotice } = useActions();
   const [platform, setPlatform] = useState(
     workspace.data?.settings.pluginPlatform || "CN_STEAM",
   );
@@ -46,21 +46,30 @@ export function ApxPage() {
     (t) => t.kind.startsWith("apx-") && activeTask(t),
   );
   const waiting = busy || running.length > 0;
-  const run = (kind: string, args: Record<string, unknown> = {}) =>
-    act(
-      () =>
-        api.task(
-          `apx-${kind}`,
-          `${kind === "export" ? "导出" : kind === "cache" ? "下载缓存" : kind === "install" ? "安装" : "还原"} APX`,
-          { platform, ...args },
-        ),
-      "任务已开始，完成前可在此查看进度",
-    );
+  const openConfirmation = (action: NonNullable<typeof confirm>) => {
+    setNotice("");
+    setConfirm(action);
+  };
   const exportCache = async (useCached: boolean) => {
-    const destination = await api.saveFile(`APX-${platform}.zip`);
+    setNotice("");
+    const destination = await act(
+      () => api.saveFile(`APX-${platform}.zip`),
+      "",
+      { refresh: false },
+    );
     if (destination) {
-      await run("export", { destination, useCached });
-      setConfirm(null);
+      await act(
+        async () => {
+          await api.task("apx-export", "导出 APX", {
+            platform,
+            destination,
+            useCached,
+          });
+          setConfirm(null);
+        },
+        "任务已开始，完成前可在此查看进度",
+        { refresh: "tasks" },
+      );
     }
   };
   return (
@@ -93,7 +102,7 @@ export function ApxPage() {
           <button
             className="button primary"
             disabled={restricted || waiting || !data?.remoteVersion}
-            onClick={() => setConfirm("install")}
+            onClick={() => openConfirmation("install")}
           >
             <Download size={16} />
             安装补丁
@@ -101,14 +110,14 @@ export function ApxPage() {
           <button
             className="button"
             disabled={restricted || waiting}
-            onClick={() => setConfirm("restore")}
+            onClick={() => openConfirmation("restore")}
           >
             还原补丁
           </button>
           <button
             className="button"
             disabled={waiting || platform === "INT_STEAM"}
-            onClick={() => setConfirm("export")}
+            onClick={() => openConfirmation("export")}
           >
             导出补丁
           </button>
@@ -257,9 +266,15 @@ export function ApxPage() {
         <Modal
           open
           title={confirm === "export" ? "导出 APX 补丁" : "确认修改补丁"}
+          closeDisabled={busy}
           onClose={() => setConfirm(null)}
         >
           <div className="wizard-body">
+            {notice && (
+              <p className="danger" role="alert">
+                {notice}
+              </p>
+            )}
             {confirm === "export" ? (
               <>
                 <p>
@@ -299,6 +314,7 @@ export function ApxPage() {
                   disabled={waiting}
                   onClick={() =>
                     void act(async () => {
+                      setNotice("");
                       await api.task(
                         `apx-${confirm}`,
                         `${confirm === "install" ? "安装" : "还原"} APX`,
@@ -312,10 +328,21 @@ export function ApxPage() {
                 </button>
               </>
             )}
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => setConfirm(null)}
+            >
+              取消
+            </button>
           </div>
         </Modal>
       )}
-      {notice && <div className="toast">{notice}</div>}
+      {!confirm && notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
     </div>
   );
 }

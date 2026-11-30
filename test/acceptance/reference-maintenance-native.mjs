@@ -229,17 +229,32 @@ try {
   await details
     .getByRole("button", { name: "恢复 " + original.sourceName, exact: true })
     .click();
-  const confirmation = panel.getByRole("alertdialog", {
+  const confirmation = run.runtime.page.getByRole("alertdialog", {
     name: "确认恢复候选",
     exact: true,
   });
+  const cancel = confirmation.getByRole("button", {
+    name: "取消",
+    exact: true,
+  });
+  await cancel.waitFor();
+  assert.ok(await cancel.evaluate((node) => node === document.activeElement));
+  const bounds = await confirmation.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+  });
+  assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height);
   const cancelledState = {
     library: fileHash(run.libraryPath),
     vault: tree(vaultRoot),
     recycle: tree(path.join(run.data, "recycle-bin")),
     game: tree(run.fixture.game),
   };
-  await confirmation.getByRole("button", { name: "取消", exact: true }).click();
+  await cancel.click();
+  await run.runtime.page.waitForFunction(
+    (label) => document.activeElement?.getAttribute("aria-label") === label,
+    "恢复 " + original.sourceName,
+  );
   assert.deepEqual(
     {
       library: fileHash(run.libraryPath),

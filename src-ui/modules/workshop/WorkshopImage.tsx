@@ -68,7 +68,13 @@ export function WorkshopImage({
         )}
       </div>
       {open && (
-        <Modal open wide title={title} onClose={() => setOpen(false)}>
+        <Modal
+          open
+          wide
+          className="image-preview-dialog"
+          title={title}
+          onClose={() => setOpen(false)}
+        >
           <PanZoomImage path={q.data} label={title} />
         </Modal>
       )}

@@ -440,7 +440,8 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
         <Modal
           open
           wide
-          onClose={() => !busy && setConfirm(null)}
+          closeDisabled={busy}
+          onClose={() => setConfirm(null)}
           title={confirm === "delete" ? "删除预设" : "应用变更清单"}
         >
           <div className="wizard-body">
@@ -474,6 +475,9 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                   ))}
               </>
             )}
+            {notice && <p role="status">{notice}</p>}
+          </div>
+          <footer className="wizard-footer">
             <button
               className={`button ${confirm === "delete" ? "danger" : "primary"}`}
               disabled={busy}
@@ -493,8 +497,7 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                   ? "确认整批应用"
                   : "确认模拟应用"}
             </button>
-            {notice && <p role="status">{notice}</p>}
-          </div>
+          </footer>
         </Modal>
       )}
     </>

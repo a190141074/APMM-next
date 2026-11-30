@@ -1329,17 +1329,6 @@ pre {
     gap: 7px;
   }
 }
-.comparison {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  padding: 20px;
-  overflow: auto;
-}
-.comparison .zoom-preview {
-  min-height: 240px;
-  max-height: 65vh;
-}
 .update-notes {
   margin-top: 16px;
   white-space: pre-line;

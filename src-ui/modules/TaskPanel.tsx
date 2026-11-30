@@ -1,5 +1,5 @@
 // 小窗和完整任务页共用真实快照、诊断和操作，不复制任务状态。修改于 2026-11-28。
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { IPC } from "../core/ipc/commands";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { useActions } from "../hooks/useApp";
@@ -34,8 +34,18 @@ export function TaskPanel({
   onRefresh,
   reminders,
 }: TaskPanelProps) {
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy, notice, setNotice } = useActions();
+  const [actionTaskId, setActionTaskId] = useState("");
   const tasks = [...snapshots].reverse();
+  const actOnTask = (
+    id: string,
+    operation: () => Promise<unknown>,
+    success: string,
+  ) => {
+    setActionTaskId(id);
+    setNotice("");
+    void act(operation, success, { refresh: "tasks" });
+  };
   return (
     <div className="task-panel">
       <div className="task-popover-scroll">
@@ -125,6 +135,11 @@ export function TaskPanel({
                         <small> · {bytes(t.speed)}/s</small>
                       )}
                     <TaskResultDetails task={t} result={result} />
+                    {notice && actionTaskId === t.id && (
+                      <p className="inline-notice" role="status">
+                        {notice}
+                      </p>
+                    )}
                   </div>
                   <div className="task-controls">
                     {t.canCancel && (
@@ -132,10 +147,10 @@ export function TaskPanel({
                         className="button"
                         disabled={busy}
                         onClick={() =>
-                          void act(
+                          actOnTask(
+                            t.id,
                             () => api.cancel(t.id),
                             "已请求取消，正在等待安全检查点。",
-                            { refresh: "tasks" },
                           )
                         }
                       >
@@ -154,10 +169,10 @@ export function TaskPanel({
                           className="button"
                           disabled={busy}
                           onClick={() =>
-                            void act(
+                            actOnTask(
+                              t.id,
                               () => api.command(IPC.task_pause, { id: t.id }),
                               "正在暂停，已下载内容将保留",
-                              { refresh: "tasks" },
                             )
                           }
                         >
@@ -169,10 +184,10 @@ export function TaskPanel({
                         className="button primary"
                         disabled={busy}
                         onClick={() =>
-                          void act(
+                          actOnTask(
+                            t.id,
                             () => api.command(IPC.task_retry, { id: t.id }),
                             "重试任务已加入队列",
-                            { refresh: "tasks" },
                           )
                         }
                       >
@@ -186,7 +201,7 @@ export function TaskPanel({
           </div>
         )}
       </div>
-      {notice && (
+      {notice && !tasks.some((task) => task.id === actionTaskId) && (
         <div className="inline-notice" role="status">
           {notice}
         </div>

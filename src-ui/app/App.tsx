@@ -10,7 +10,6 @@ import {
   X,
   Sun,
   Moon,
-  Download,
   Upload,
   Info,
 } from "lucide-react";
@@ -55,6 +54,7 @@ import { WorkshopPage } from "../modules/WorkshopPage";
 import { ChangelogDialog } from "../modules/ChangelogDialog";
 import { AuthorPage } from "../modules/AuthorPage";
 import { PackageDialog } from "../modules/PackageDialog";
+import { PackageMenu } from "./PackageMenu";
 import { TaskPopover } from "../modules/TaskPopover";
 // 修改于 2026-11-28：任务完整页和小窗共享快照，旧库提醒不再占用全局顶部空间。
 import { TaskPage } from "../modules/TaskPage";
@@ -171,17 +171,28 @@ export function App() {
       );
   }, [workspace.data?.settings.searchMode]);
   const [drop, setDrop] = useState<string[]>([]);
-  const [welcomed, setWelcomed] = useState(
-    localStorage.getItem("apmm.welcomed") === "true",
+  const [welcomeOpen, setWelcomeOpen] = useState<boolean | null>(() =>
+    api.native && localStorage.getItem("apmm.welcomed") !== "true"
+      ? null
+      : false,
   );
-  const welcomeOpen =
-    api.native &&
-    workspace.data &&
-    migrationStatus.isSuccess &&
-    !workspace.data.migrated &&
-    migrationStatus.data.sources.length === 0 &&
-    !workspace.data.resources.some((resource) => resource.files.length > 0) &&
-    !welcomed;
+  useEffect(() => {
+    if (welcomeOpen !== null || !workspace.data || !migrationStatus.isSuccess)
+      return;
+    // 只用启动时的工作区决定是否欢迎新用户，删空候选后仍属于已使用过的库。
+    const existingLibrary =
+      workspace.data.migrated ||
+      workspace.data.resources.some((resource) => resource.files.length > 0);
+    if (existingLibrary) localStorage.setItem("apmm.welcomed", "true");
+    setWelcomeOpen(
+      !existingLibrary && migrationStatus.data.sources.length === 0,
+    );
+  }, [
+    welcomeOpen,
+    workspace.data,
+    migrationStatus.isSuccess,
+    migrationStatus.data,
+  ]);
   const [unknownDrop, setUnknownDrop] = useState<{
     paths: string[];
     packages: string[];
@@ -426,46 +437,16 @@ export function App() {
               setFocusKey(r.key);
             }}
           />
-          <details className="package-menu">
-            <summary className="button primary">
-              <Download size={16} />
-              Mod 包 ▾
-            </summary>
-            <div>
-              <button
-                disabled={dropBusy}
-                onClick={(e) => {
-                  setImportKind("images");
-                  setPkg("import");
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                <strong>导入 PNG</strong>
-                <small>添加图片到对应部位</small>
-              </button>
-              <button
-                disabled={dropBusy}
-                onClick={(e) => {
-                  setImportKind("packages");
-                  setPkg("import");
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                <strong>导入加密包</strong>
-                <small>.apmod · 支持历史包和分卷</small>
-              </button>
-              <button
-                disabled={dropBusy}
-                onClick={(e) => {
-                  setPkg("export");
-                  e.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-              >
-                <strong>导出加密包</strong>
-                <small>选择内容并设置包密码</small>
-              </button>
-            </div>
-          </details>
+          <PackageMenu
+            disabled={dropBusy}
+            onSelect={(choice) => {
+              if (choice === "export") setPkg("export");
+              else {
+                setImportKind(choice);
+                setPkg("import");
+              }
+            }}
+          />
         </header>
         <main className="main-content" ref={pageRef} data-route={route}>
           {!api.native && workspace.data?.dataDir.includes("内存示例") && (
@@ -615,14 +596,14 @@ export function App() {
           dataDir={workspace.data.dataDir}
           onClose={() => {
             localStorage.setItem("apmm.welcomed", "true");
-            setWelcomed(true);
+            setWelcomeOpen(false);
           }}
         />
       )}
       {api.native &&
         workspace.data &&
         migrationStatus.isSuccess &&
-        !welcomeOpen && (
+        welcomeOpen === false && (
           <PreviewDownloadPrompt
             enabled={workspace.data.settings.previewDownloadPrompt !== false}
           />

@@ -1,6 +1,8 @@
 //! 候选信息和归属事务；只移动资源库文件，不应用或改写游戏槽位，不修改预设。
 use crate::management_types::*;
 use crate::*;
+mod classification;
+pub(crate) use classification::move_candidate;
 mod info_merge;
 pub(crate) use info_merge::CandidateInfoSaveResult;
 
@@ -203,203 +205,46 @@ pub(crate) fn sync_temporary_disabled(
     }
     Ok(())
 }
-/// 目标已存在时补空信息；索引提交失败时回滚两个库文件。预设哈希和历史名称保持不变。
-pub(crate) fn move_candidate(
-    lib: &mut Library,
-    vault: &Path,
-    from: &ResourceSlot,
-    hash: &str,
-    to: &ResourceSlot,
-    manual: bool,
-    commit: impl FnOnce(&Library) -> Result<(), String>,
-) -> Result<(), String> {
-    if !to.valid() {
-        return Err("请选择现有有效槽位".into());
-    }
-    if from.section_key == "temporary"
-        && get_resource(
-            lib,
-            &from.category,
-            &from.hero_id,
-            &from.section_key,
-            &from.canonical,
-        )
-        .disabled
-    {
-        return Err("请先启用临时候选再归类".into());
-    }
-    let before = lib.clone();
-    let mut entry = file_mut(lib, from, hash)?.clone();
-    let old = vault_path(vault, &entry)
-        .canonicalize()
-        .map_err(|e| e.to_string())?;
-    let root = vault.canonicalize().map_err(|e| e.to_string())?;
-    if !old.starts_with(&root) || sha256_file(&old)? != hash {
-        return Err("候选路径或内容校验失败".into());
-    }
-    image_import::validate_png(&old)?;
-    entry.classification.manual = manual;
-    if entry.classification.original_name.is_empty() {
-        entry.classification.original_name = entry.source_name.clone();
-    }
-    entry.classification.confirmed_rule = parse_filename(&entry.classification.original_name)
-        .map(|p| rule_key(&ResourceSlot::from_parsed(&p)));
-    entry.classification.pending = None;
-    if from == to {
-        *file_mut(lib, from, hash)? = entry;
-        if let Err(e) = commit(lib) {
-            *lib = before;
-            return Err(e);
-        }
-        return Ok(());
-    }
-    let duplicate = get_resource(
-        lib,
-        &to.category,
-        &to.hero_id,
-        &to.section_key,
-        &to.canonical,
-    )
-    .files
-    .iter()
-    .find(|f| f.hash == hash)
-    .cloned();
-    let (dest, rel) = if let Some(f) = &duplicate {
-        (vault_path(vault, f), f.rel_path.clone())
-    } else {
-        place_in_vault(
-            vault,
-            &to.category,
-            &to.hero_id,
-            &to.section_key,
-            &entry.source_name,
-            hash,
-            &entry.ext,
-        )?
-    };
-    let stage = staging::create("classify")?;
-    let backup = stage.join("source.png");
-    let mut created = false;
-    let mut source_removed = false;
-    let result = (|| {
-        if duplicate.is_some() && sha256_file(&dest)? != hash {
-            return Err("目标候选损坏，请先修复".into());
-        }
-        if old != dest {
-            // 暂存位于工作盘，资源库可能在另一卷；校验复制后再移除源，不能跨盘 rename。
-            staging::copy_new(&old, &backup)?;
-            if sha256_file(&backup)? != hash || sha256_file(&old)? != hash {
-                return Err("候选在归类前发生变化".into());
-            }
-            fs::remove_file(&old).map_err(|e| e.to_string())?;
-            source_removed = true;
-            if duplicate.is_none() {
-                if dest.exists() {
-                    return Err("目标文件已存在，请重新同步".into());
-                }
-                staging::copy_new(&backup, &dest)?;
-                created = true;
-            }
-        }
-        get_resource(
-            lib,
-            &from.category,
-            &from.hero_id,
-            &from.section_key,
-            &from.canonical,
-        )
-        .files
-        .retain(|f| f.hash != hash);
-        if let Some(target) = get_resource(
-            lib,
-            &to.category,
-            &to.hero_id,
-            &to.section_key,
-            &to.canonical,
-        )
-        .files
-        .iter_mut()
-        .find(|f| f.hash == hash)
-        {
-            target.info.fill_empty(&entry.info);
-            target.classification = entry.classification.clone();
-        } else {
-            entry.rel_path = rel;
-            entry.fs_identity = crate::directory_files::file_identity(&dest).unwrap_or_default();
-            get_resource(
-                lib,
-                &to.category,
-                &to.hero_id,
-                &to.section_key,
-                &to.canonical,
-            )
-            .files
-            .push(entry);
-        }
-        for binding in lib.external_bindings.values_mut() {
-            if binding.hash == hash && binding.slot == *from {
-                binding.slot = to.clone();
-            }
-        }
-        // 未识别游戏文件的原始名称绑定归属，重复扫描只同步存在状态，不将归属误判为应用。
-        if from.section_key == "temporary" {
-            let name = file_mut(lib, to, hash)?
-                .classification
-                .original_name
-                .clone();
-            lib.external_bindings.insert(
-                name,
-                ExternalBinding {
-                    hash: hash.into(),
-                    slot: to.clone(),
-                },
-            );
-        }
-        commit(lib)
-    })();
-    if result.is_err() {
-        if created {
-            let _ = fs::remove_file(&dest);
-        }
-        if source_removed {
-            staging::copy_new(&backup, &old)
-                .map_err(|e| format!("归类回滚失败：{e}；备份 {}", backup.display()))?;
-        }
-        *lib = before;
-    }
-    let _ = staging::remove(stage);
-    result
-}
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn candidate_classify(
+pub(crate) async fn candidate_classify(
     args: ActiveArgs,
     target: ResourceSlot,
     keep_current: bool,
-    state: tauri::State<AppState>,
-) -> Result<(), String> {
-    let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
-    let mut lib = load_library();
-    let from = slot_from(&args);
-    let hash = args.hash.as_deref().ok_or("请选择候选")?;
-    if keep_current {
-        let file = file_mut(&mut lib, &from, hash)?;
-        file.classification.confirmed_rule = file.classification.pending.as_ref().map(rule_key);
-        file.classification.pending = None;
-        save_library(&lib)
-    } else {
-        move_candidate(
-            &mut lib,
-            &vault_dir(),
-            &from,
-            hash,
-            &target,
-            true,
-            save_library,
-        )?;
-        let game = PathBuf::from(&lib.settings.modimg_path);
-        crate::directory_sync::synchronize(&mut lib, &vault_dir(), &game)?;
-        save_library(&lib)
-    }
+    state: tauri::State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<Option<crate::dto::WorkspaceDelta>, String> {
+    let mutation = state.mutation.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+        let mut lib = load_library();
+        let before = crate::file_verification::library_token(&lib);
+        let from = slot_from(&args);
+        let hash = args.hash.as_deref().ok_or("请选择候选")?;
+        let slots = if keep_current {
+            let file = file_mut(&mut lib, &from, hash)?;
+            if let Some(rule) = file.classification.pending.take() {
+                file.classification.confirmed_rule = Some(rule_key(&rule));
+                save_library(&lib)?;
+            }
+            vec![&from]
+        } else {
+            move_candidate(
+                &mut lib,
+                &vault_dir(),
+                &from,
+                hash,
+                &target,
+                true,
+                save_library,
+            )?;
+            vec![&from, &target]
+        };
+        Ok(crate::workspace_cache::changed_slots(
+            &app, &before, &lib, &slots,
+        ))
+    })
+    .await
+    .map_err(|e| format!("保存归属失败：{e}"))?
 }
 
 pub(crate) fn candidates(lib: &Library) -> Vec<(ResourceSlot, FileEntry, bool)> {

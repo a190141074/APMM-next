@@ -14,19 +14,45 @@ import { createResourceApplyState } from "../domain/resourceApply";
 const enqueueApply = orderedQueue();
 export const resourceApplyState = createResourceApplyState();
 let latestWorkspaceRevision = 0;
-// 结果页等待真实终态；界面关闭时由调用方停止等待，后台任务仍由后端任务队列管理。
+let fileIntakeBusy = false;
+// 优先接收任务终态事件，查询负责补上订阅前已结束或丢失的事件。修改于 2026-12-01。
 async function waitTask(
   id: string,
   signal?: AbortSignal,
 ): Promise<TaskSnapshot> {
-  while (!signal?.aborted) {
-    const task = (await call<TaskSnapshot[]>(IPC.tasks_list)).find(
-      (t) => t.id === id,
-    );
-    if (task && !["queued", "running"].includes(task.status)) return task;
-    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+  let received: TaskSnapshot | undefined;
+  let wake: (() => void) | undefined;
+  const notify = () => wake?.();
+  const finished = (task: TaskSnapshot) =>
+    task.id === id && !["queued", "running"].includes(task.status);
+  const off = await appService
+    .listenTasks((task) => {
+      if (finished(task)) {
+        received = task;
+        notify();
+      }
+    })
+    .catch(() => undefined);
+  signal?.addEventListener("abort", notify);
+  try {
+    while (!signal?.aborted) {
+      if (received) return received;
+      const task = (await call<TaskSnapshot[]>(IPC.tasks_list)).find(finished);
+      if (task) return task;
+      if (!received && !signal?.aborted)
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 1500);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+    }
+    throw new Error("已停止等待任务结果");
+  } finally {
+    signal?.removeEventListener("abort", notify);
+    off?.();
   }
-  throw new Error("已停止等待任务结果");
 }
 // 旧版命令的动态载荷在兼容边界集中转换；新契约使用生成类型。
 export const call = <T = any>(
@@ -89,6 +115,17 @@ export const appService = {
         })
       : () => {},
   onDrop: transport.fileDrop,
+  get fileIntakeBusy() {
+    return fileIntakeBusy;
+  },
+  /** 系统选择器与拖入共享提交入口，避免双击或交叠拖放重复入队。 */
+  beginFileIntake() {
+    if (fileIntakeBusy) return undefined;
+    fileIntakeBusy = true;
+    return () => {
+      fileIntakeBusy = false;
+    };
+  },
   matchDrop: (paths: string[]) =>
     call<ImageDropMatch[]>(IPC.images_match_drop, { paths }),
   importDrop: async (
@@ -96,18 +133,29 @@ export const appService = {
     targets: Record<string, DropTarget>,
     signal?: AbortSignal,
     expectedHashes?: Record<string, string>,
+    options: {
+      dropMode?: boolean;
+      taskTitle?: string;
+      onComplete?: (task: TaskSnapshot) => void;
+    } = {},
   ) => {
-    if (!transport.native)
+    const dropMode = options.dropMode ?? true;
+    if (!transport.native && dropMode)
       throw new Error(
         "请在桌面版拖入本地 PNG／APMod；浏览器预览只展示拖入反馈。",
       );
-    const id = await appService.task("images-import", "拖入 PNG", {
-      paths,
-      targets,
-      dropMode: true,
-      expectedHashes,
-    });
+    const id = await appService.task(
+      "images-import",
+      options.taskTitle || "拖入 PNG",
+      {
+        paths,
+        targets,
+        dropMode,
+        expectedHashes,
+      },
+    );
     const task = await waitTask(id, signal);
+    options.onComplete?.(task);
     if (task.status !== "completed") throw new Error(task.message);
     if (!Array.isArray(task.result)) throw new Error("图片导入结果无效");
     return task.result as unknown as DropResult[];

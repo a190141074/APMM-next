@@ -3,7 +3,7 @@ use image::{ImageBuffer, ImageFormat, Rgba};
 use std::io::Cursor;
 
 fn png_bytes(width: u32, height: u32) -> Vec<u8> {
-    let image = ImageBuffer::from_pixel(width, height, Rgba([12, 34, 56, 255]));
+    let image = ImageBuffer::from_pixel(width, height, Rgba([12u8, 34, 56, 255]));
     let mut bytes = Cursor::new(Vec::new());
     image
         .write_to(&mut bytes, ImageFormat::Png)

@@ -75,8 +75,20 @@ fn run_images(session: &mut Session, store: &Store, app: &tauri::AppHandle) -> R
         commands::validate_source(&item.row)?;
         let path = item.row["path"].as_str().unwrap().to_string();
         let hash = item.row["hash"].clone();
-        let target = item.row.get("target").cloned().unwrap_or(Value::Null);
         let (entity, section, canonical, _) = location(item);
+        // 旧草稿的临时归属只存在于分析元数据。玩家选中并确认后，沿用已审查的临时目标。
+        let target = item
+            .row
+            .get("target")
+            .filter(|v| v.is_object())
+            .cloned()
+            .unwrap_or_else(|| {
+                if session.drop_mode && section == "temporary" {
+                    json!({"temporary": true})
+                } else {
+                    Value::Null
+                }
+            });
         let lib = load_library();
         let first = session.drop_mode
             && section != "temporary"

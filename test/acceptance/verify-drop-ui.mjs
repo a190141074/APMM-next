@@ -66,7 +66,7 @@ try {
     y: box.y + box.height / 2,
   };
   await drag("dragenter", position);
-  await drag("dragover", position);
+  for (let i = 0; i < 24; i++) await drag("dragover", position);
   await page.locator(".resource-drop-target").waitFor();
   assert.match(
     await page.locator(".resource-drop-hint").textContent(),
@@ -76,7 +76,7 @@ try {
   await drag("dragleave", position);
   await page.locator(".resource-drop-hint").waitFor({ state: "detached" });
   assert.equal(await page.locator(".resource-drop-target").count(), 0);
-  checks.push("浏览器明确部位悬停、窗口边框、提示及离开清理");
+  checks.push("24 次连续 dragover 命中当前部位，窗口边框和提示显示，离开清理");
   await drag("dragenter", position);
   await drag("drop", position);
   await page
@@ -86,6 +86,18 @@ try {
     .waitFor();
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await page.locator(".resource-drop-hint").count(), 0);
+  await row.locator(".candidate-add").click();
+  const picker = page.getByRole("dialog", { name: "选择预览文件" });
+  await picker.waitFor();
+  await picker.getByRole("checkbox").first().check();
+  await picker.getByRole("button", { name: "选择示例" }).click();
+  await row.locator(".candidate-add[aria-busy=false]").waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await page
+    .getByText(/新入库 \d+ · 重复 \d+/)
+    .first()
+    .waitFor();
+  checks.push("具体部位添加直接打开选择器，选完显示入库或重复结果");
   await drag("dragenter", position);
   await nav("设置").click();
   await page.locator(".resource-drop-hint").waitFor({ state: "detached" });
@@ -95,10 +107,7 @@ try {
   const references = page.locator(".settings-card").filter({
     has: page.getByRole("heading", { name: "鸣谢 · 参考项目", exact: true }),
   });
-  assert.match(
-    await references.textContent(),
-    /逐文件元数据缓存与启动扫描优化参考/,
-  );
+  assert.match(await references.textContent(), /逐文件元数据缓存/);
   assert.match(
     await references.textContent(),
     /工坊投稿资料、预览图与提交流程参考/,

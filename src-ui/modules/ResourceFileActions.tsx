@@ -3,9 +3,16 @@ import { useState } from "react";
 import { Check, FolderOpen, Download, Power } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { ModFile } from "../core/ipc/generated/ModFile";
+import type { ResourceSlot } from "../core/ipc/generated/ResourceSlot";
+import type { WorkspaceDelta } from "../core/ipc/generated/WorkspaceDelta";
 import { IPC } from "../core/ipc/commands";
 import { useActions, useWorkspace } from "../hooks/useApp";
-import { slotOfResource, storageCategory } from "../core/domain/resources";
+import { ASSET_RESOURCE_OPEN_EVENT } from "../core/domain/assetWorkbenchNavigation";
+import {
+  errorText,
+  slotOfResource,
+  storageCategory,
+} from "../core/domain/resources";
 import { Modal } from "../shared/Ui";
 import { ResourceSlotSelect } from "../shared/ResourceSlotSelect";
 import { CandidateInfoEditor } from "./CandidateInfoEditor";
@@ -24,7 +31,13 @@ export function ResourceFileActions({
   file: ModFile;
   onClose: () => void;
 }) {
-  const { api, act, busy: actionBusy, notice } = useActions();
+  const {
+    api,
+    act,
+    busy: actionBusy,
+    notice,
+    acceptWorkspaceDelta,
+  } = useActions();
   const [infoBusy, setInfoBusy] = useState(false);
   const busy = actionBusy || infoBusy;
   const [savedName, setSavedName] = useState(file.sourceName);
@@ -34,7 +47,7 @@ export function ResourceFileActions({
   const [target, setTarget] = useState<ResourceRecord | null>(
     row.category === "temporary" ? null : row,
   );
-  const [moving, setMoving] = useState(false);
+  const [classifying, setClassifying] = useState(false);
   const pending = file.classification?.pending;
   const currentRow =
     workspace.data?.resources.find((r) => r.key === row.key) || row;
@@ -57,6 +70,47 @@ export function ResourceFileActions({
       setSavedName(saved);
       setName(candidateName(saved));
     }, "名称已保存");
+  };
+  const classify = async (destination: ResourceSlot, keepCurrent: boolean) => {
+    if (busy || classifying) return;
+    setClassifying(true);
+    try {
+      const done = await act(
+        async () => {
+          const delta = await api.command<WorkspaceDelta | null>(
+            IPC.candidate_classify,
+            {
+              args,
+              target: destination,
+              keepCurrent,
+            },
+          );
+          try {
+            await acceptWorkspaceDelta(delta ?? null);
+          } catch (error) {
+            throw new Error(
+              `已保存 ${destination.canonical} 的归属，界面刷新失败：${errorText(error)}`,
+            );
+          }
+          return true;
+        },
+        "归属已保存",
+        { refresh: false },
+      );
+      if (!done) return;
+      onClose();
+      if (!keepCurrent) {
+        window.dispatchEvent(
+          new CustomEvent(ASSET_RESOURCE_OPEN_EVENT, {
+            detail: {
+              resourceKey: `${destination.sectionKey}/${destination.canonical}`,
+            },
+          }),
+        );
+      }
+    } finally {
+      setClassifying(false);
+    }
   };
   return (
     <Modal
@@ -171,10 +225,7 @@ export function ResourceFileActions({
           <ResourceSlotSelect
             resources={workspace.data?.resources || []}
             value={target?.key || ""}
-            onChange={(r) => {
-              setTarget(r);
-              setMoving(false);
-            }}
+            onChange={setTarget}
             allowTemporary={row.category === "temporary"}
             disabled={busy}
           />
@@ -187,78 +238,39 @@ export function ResourceFileActions({
                 <button
                   className="button"
                   disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await api.command(IPC.candidate_classify, {
-                        args,
-                        target: pending,
-                        keepCurrent: true,
-                      });
-                      onClose();
-                    })
-                  }
+                  onClick={() => void classify(slotOfResource(row), true)}
                 >
                   保留当前归属
                 </button>
                 <button
                   className="button"
                   disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await api.command(IPC.candidate_classify, {
-                        args,
-                        target: pending,
-                        keepCurrent: false,
-                      });
-                      onClose();
-                    })
-                  }
+                  onClick={() => void classify(pending, false)}
                 >
                   采用规则结果
                 </button>
               </div>
             </div>
           )}
-          {target &&
-            target.key !== row.key &&
-            (moving ? (
-              <div className="inline-notice">
-                <p>
-                  将“{file.sourceName}”归类到 {target.entityName} ·{" "}
-                  {target.variantLabel} · {target.resourceLabel}（
-                  {target.canonical}）。仅移动库候选，预设保留原记录。
-                </p>
-                <button
-                  className="button primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      await api.command(IPC.candidate_classify, {
-                        args,
-                        target: slotOfResource(target),
-                        keepCurrent: false,
-                      });
-                      onClose();
-                    })
-                  }
-                >
-                  确认归类
-                </button>
-                <button className="button" onClick={() => setMoving(false)}>
-                  取消
-                </button>
-              </div>
-            ) : (
+          {target && target.key !== row.key && (
+            <div className="inline-notice">
+              <p>
+                将“{file.sourceName}”归到 {target.entityName} ·{" "}
+                {target.resourceLabel}（{target.canonical}
+                ）。仅移动库候选，预设保留原记录。
+              </p>
               <button
-                className="button"
+                className="button primary"
                 disabled={
                   busy || (row.category === "temporary" && row.disabled)
                 }
-                onClick={() => setMoving(true)}
+                onClick={() => void classify(slotOfResource(target), false)}
               >
-                更改归属
+                保存归属
               </button>
-            ))}
+            </div>
+          )}
+          {classifying && <p role="status">正在保存归属…</p>}
           {deleting ? (
             <div className="inline-notice">
               <p>

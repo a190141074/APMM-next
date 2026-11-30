@@ -103,6 +103,7 @@ impl TaskManager {
             total: None,
             speed: None,
             revision: 1,
+            workspace_revision: None,
             can_cancel: true,
             can_retry: false,
             result: None,
@@ -132,6 +133,12 @@ impl TaskManager {
         };
         self.persist();
         let _ = app.emit("task-progress", snapshot);
+    }
+    /// 终态通知与轮询都携带同一修订号，用于核对展示端是否收到之前发布的行增量。
+    pub(crate) fn record_workspace_revision(&self, id: &str, revision: u32) {
+        if let Some(entry) = self.entries.lock().unwrap().get_mut(id) {
+            entry.snapshot.workspace_revision = Some(revision);
+        }
     }
     pub fn update(
         &self,

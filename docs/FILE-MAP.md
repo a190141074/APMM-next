@@ -87,4 +87,6 @@
 
 `app/App.tsx` 是现有超过 500 行的应用编排入口。它负责页面引用与导航回调；插件管理与预览行为分别位于独立页面和领域模块。`vendor/wry` 中超过阈值的文件是保持上游结构的第三方源码，Windows 局部补丁及其测试独立记录于 `APMM-PATCH.md`。
 
+局部预设的逐级部位选择位于 `modules/PresetSlotAdder.tsx`。`modules/PresetsPage.tsx` 超过 500 行，集中维护同一预设的草稿、已保存预览和提交状态，持久化和详情查询分别由管理服务与 hook 负责。`modules/PackageDialog.tsx` 的导出步骤共享勾选项和任务结果，导入审查由 `modules/SessionImportDialog.tsx` 单独维护。`test/acceptance/verify-drop-native.mjs` 超过 500 行，按用户操作顺序在同一隔离发行进程复验拖放、重复候选、文件选择和空白处导入，避免分段重建资源库改变测量条件。
+
 资产工作台的 AssetToolWorkbench.ts 当前为 506 行，负责同一 React hook 的查询、选择、预览修订与全局任务衔接；混合范围的纯规划已独立到 core/services/assetScopePlan.ts。保留 hook 的共享状态和 effect 生命周期，避免仅为行数增加交叉状态包装。对应 AssetToolWorkbenchScope.test.tsx 为 535 行，集中覆盖该 hook 的冷启动、范围组合和兼容边界；按行为分组，不混入生产实现。此处记录超过 500 行评审阈值的职责结论，后续新增独立职责应另建模块。

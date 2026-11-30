@@ -115,8 +115,18 @@ try {
     .getByRole("button", { name: "角色局部 副本", exact: true })
     .waitFor();
   await page.getByRole("button", { name: "编辑 / 修复", exact: true }).click();
+  await page.getByRole("combobox", { name: "归属分类" }).click();
+  await page.getByRole("option", { name: "角色", exact: true }).click();
+  await page.getByRole("combobox", { name: "归属部位" }).click();
+  await page.getByRole("option").filter({ hasText: "UT_Hero_Card_101" }).click();
+  await page.getByRole("button", { name: "添加此部位" }).click();
+  const added = page.locator(".preset-item").filter({ hasText: "UT_Hero_Card_101" });
+  await added.getByRole("combobox").click();
+  await page.getByRole("option", { name: "示例候选 1" }).click();
+  await added.getByText("新增：示例候选 1", { exact: true }).waitFor();
   await page.getByRole("button", { name: "保存编辑", exact: true }).click();
-  checks.push("锁定限制、未锁定副本和编辑保存");
+  await added.getByText("保存：示例候选 1", { exact: true }).waitFor();
+  checks.push("局部预设选择具体部位、预览新增候选，保存后回读");
   await page.getByRole("button", { name: "角色", exact: true }).click();
   await page.locator(".resource-open").first().click();
   await page.getByTitle("管理 示例候选 1", { exact: true }).click();
@@ -134,10 +144,9 @@ try {
     .getByRole("option")
     .filter({ hasText: "UT_Hero_Card2_101" })
     .click();
-  await page.getByRole("button", { name: "更改归属", exact: true }).click();
-  await page.getByRole("button", { name: "确认归类", exact: true }).waitFor();
+  await page.getByRole("button", { name: "保存归属", exact: true }).waitFor();
   await page.screenshot({ path: path.join(output, "mod-info-light.png") });
-  checks.push("模组信息四字段、归属四级选择与具体归类确认");
+  checks.push("模组信息四字段和具体归属选择");
   await page.setViewportSize({ width: 800, height: 880 });
   await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
   await page.waitForTimeout(220);
@@ -146,14 +155,23 @@ try {
   });
   assert.equal(
     await page
-      .getByRole("button", { name: "确认归类", exact: true })
+      .getByRole("button", { name: "保存归属", exact: true })
       .isEnabled(),
     true,
   );
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.getByRole("button", { name: "保存归属", exact: true }).click();
+  const destination = page.locator('.search-focus[data-drop-resource-key="card2/UT_Hero_Card2_101"]');
+  await destination.getByTitle("管理 自由 / 夏日：搭配 🌙", { exact: true }).waitFor();
+  assert.equal(await destination.getByTitle("管理 示例候选 2", { exact: true }).count(), 1);
+  checks.push("归属只提交一次，自动定位目标部位，移动候选与目标原有候选均可见");
   const search = page.getByRole("combobox", { name: "搜索资源" });
   await search.fill("Parunam");
   await page.getByText("相似结果", { exact: true }).first().waitFor();
+  await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  assert.equal(await search.getAttribute("aria-expanded"), "true");
+  await search.press("Escape");
+  await search.press("Enter");
+  assert.equal(await search.getAttribute("aria-expanded"), "false");
   await search.press("ArrowDown");
   await search.press("Enter");
   await page.locator(".detail-page").waitFor();
@@ -170,7 +188,7 @@ try {
   await context?.close();
   server.kill();
   const report = {
-    version: "0.3.39",
+    version: readFileSync(path.join(root, "VERSION"), "utf8").trim(),
     output,
     checks,
     errors,

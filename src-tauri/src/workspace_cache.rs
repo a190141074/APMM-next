@@ -1,6 +1,7 @@
 //! 展示快照的派生缓存和版本事件；资源库仍是唯一可写状态，发布前核对库版本。
 use crate::dto::{ResourceAction, WorkspaceDelta, WorkspaceSnapshot};
 use crate::file_verification::{library_token, write_cache};
+use crate::management_types::ResourceSlot;
 use crate::*;
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -96,10 +97,86 @@ pub(crate) fn applied(
     lib: &Library,
     items: &[ResourceAction],
 ) -> Option<WorkspaceDelta> {
+    publish_change(app, before_token, lib, |snapshot| {
+        crate::workspace_apply_delta::apply(snapshot, items)
+    })
+}
+
+/// 候选归属和图片导入只刷新已提交的槽位。旧缓存缺少完整身份时由调用方补取快照。
+pub(crate) fn changed_slots(
+    app: &tauri::AppHandle,
+    before_token: &str,
+    lib: &Library,
+    slots: &[&ResourceSlot],
+) -> Option<WorkspaceDelta> {
+    publish_change(app, before_token, lib, |snapshot| {
+        classified_rows(snapshot, lib, slots, &vault_dir())
+    })
+}
+
+fn classified_rows(
+    snapshot: &mut WorkspaceSnapshot,
+    lib: &Library,
+    slots: &[&ResourceSlot],
+    vault: &Path,
+) -> Option<WorkspaceDelta> {
+    let mut pending = HashMap::new();
+    for slot in slots {
+        pending.insert(
+            (
+                slot.hero_id.as_str(),
+                slot.section_key.as_str(),
+                slot.canonical.as_str(),
+            ),
+            slot.entry(lib)?,
+        );
+    }
+    let mut updates = Vec::new();
+    for (index, row) in snapshot.resources.iter().enumerate() {
+        let id = (
+            row.entity_id.as_str(),
+            row.section.as_str(),
+            row.canonical.as_str(),
+        );
+        if let Some(entry) = pending.remove(&id) {
+            updates.push((index, entry));
+            if pending.is_empty() {
+                break;
+            }
+        }
+    }
+    if !pending.is_empty() {
+        return None;
+    }
+    let base_revision = snapshot.revision;
+    let resources = updates
+        .into_iter()
+        .map(|(index, entry)| {
+            let row = &mut snapshot.resources[index];
+            crate::workspace::set_mod_state(row, entry, vault);
+            row.clone()
+        })
+        .collect();
+    snapshot.revision = base_revision.saturating_add(1);
+    Some(WorkspaceDelta {
+        base_revision,
+        revision: snapshot.revision,
+        resources,
+        removed_keys: vec![],
+        full_refresh: false,
+    })
+}
+
+fn publish_change(
+    app: &tauri::AppHandle,
+    before_token: &str,
+    lib: &Library,
+    edit: impl FnOnce(&mut WorkspaceSnapshot) -> Option<WorkspaceDelta>,
+) -> Option<WorkspaceDelta> {
     let next_token = library_token(lib);
     let mut cache = state().lock().ok()?;
     let saved = cache.as_mut()?;
-    let change = advance(saved, before_token, &next_token, items)?;
+    let change = advance(saved, before_token, &next_token, edit)?;
     // 权威库已持久提交；此派生快照仅更新内存，重启时旧磁盘指纹会触发完整重建。
     drop(cache);
     if change.revision > change.base_revision {
@@ -112,14 +189,14 @@ fn advance(
     saved: &mut Saved,
     before_token: &str,
     next_token: &str,
-    items: &[ResourceAction],
+    edit: impl FnOnce(&mut WorkspaceSnapshot) -> Option<WorkspaceDelta>,
 ) -> Option<WorkspaceDelta> {
     let (token, environment) = saved.key.split_once(':')?;
     if token != before_token || saved.snapshot.version != env!("CARGO_PKG_VERSION") {
         return None;
     }
     let next_key = format!("{next_token}:{environment}");
-    let change = crate::workspace_apply_delta::apply(&mut saved.snapshot, items)?;
+    let change = edit(&mut saved.snapshot)?;
     saved.key = next_key;
     Some(change)
 }

@@ -23,17 +23,22 @@ fn item(canonical: &str) -> ResourceAction {
         hash: Some("new".into()),
     }
 }
+fn apply(cache: &mut Saved, before: &str, after: &str, canonical: &str) -> Option<WorkspaceDelta> {
+    advance(cache, before, after, |snapshot| {
+        crate::workspace_apply_delta::apply(snapshot, &[item(canonical)])
+    })
+}
 #[test]
 fn apply_cache_preserves_original_environment_and_increases_revision_once() {
     let mut cache = fixture();
-    let change = advance(&mut cache, "before", "after", &[item("cursor_up")]).unwrap();
+    let change = apply(&mut cache, "before", "after", "cursor_up").unwrap();
     assert_eq!((change.base_revision, change.revision), (7, 8));
     assert_eq!(cache.key, "after:original-environment");
     assert_eq!(
         cache.snapshot.resources[0].original_url.as_deref(),
         Some("original.png")
     );
-    let unchanged = advance(&mut cache, "after", "after", &[item("cursor_up")]).unwrap();
+    let unchanged = apply(&mut cache, "after", "after", "cursor_up").unwrap();
     assert_eq!((unchanged.base_revision, unchanged.revision), (8, 8));
 }
 #[test]
@@ -46,11 +51,69 @@ fn apply_cache_stale_library_old_format_or_unknown_slot_never_promotes_cache() {
         let mut cache = fixture();
         cache.key = key.into();
         let original = serde_json::to_value(&cache).unwrap();
-        assert!(advance(&mut cache, before, "after", &[item(slot)]).is_none());
+        assert!(apply(&mut cache, before, "after", slot).is_none());
         assert_eq!(serde_json::to_value(&cache).unwrap(), original);
     }
     let mut cache = fixture();
     cache.snapshot.version = "previous-version".into();
-    assert!(advance(&mut cache, "before", "after", &[item("cursor_up")]).is_none());
+    assert!(apply(&mut cache, "before", "after", "cursor_up").is_none());
     assert_eq!(cache.key, "before:original-environment");
+}
+
+#[test]
+fn classification_delta_reads_both_committed_slots_and_preserves_untouched_rows() {
+    let mut snapshot = fixture().snapshot;
+    let mut lib = Library::default();
+    let from = ResourceSlot::from_parsed(&crate::parse_filename("UT_Platform_115").unwrap());
+    let target = ResourceSlot::from_parsed(&crate::parse_filename("UT_Land_114").unwrap());
+    for slot in [&from, &target] {
+        snapshot.resources.push(crate::workspace_catalog::record(
+            &lib,
+            &slot.section_key,
+            &slot.canonical,
+            &slot.hero_id,
+        ));
+        get_resource(
+            &mut lib,
+            &slot.category,
+            &slot.hero_id,
+            &slot.section_key,
+            &slot.canonical,
+        );
+    }
+    let anchor = serde_json::to_value(&snapshot.resources[0]).unwrap();
+    snapshot.resources[1].active_hash = Some("moving".into());
+    crate::candidate_management::put_candidate(
+        &mut lib,
+        &target,
+        FileEntry {
+            hash: "moving".into(),
+            rel_path: "lands/114/land/new.png".into(),
+            ..Default::default()
+        },
+    );
+    let change =
+        classified_rows(&mut snapshot, &lib, &[&from, &target], Path::new("vault")).unwrap();
+    assert_eq!(
+        (
+            change.base_revision,
+            change.revision,
+            change.resources.len()
+        ),
+        (7, 8, 2)
+    );
+    assert!(change.resources[0].active_hash.is_none());
+    assert_eq!(change.resources[1].files[0].hash, "moving");
+    assert_eq!(
+        Path::new(&change.resources[1].files[0].path),
+        Path::new("vault/lands/114/land/new.png")
+    );
+    assert_eq!(
+        serde_json::to_value(&snapshot.resources[0]).unwrap(),
+        anchor
+    );
+    let before = serde_json::to_value(&snapshot).unwrap();
+    let missing = ResourceSlot::from_parsed(&crate::parse_filename("UT_Land_115").unwrap());
+    assert!(classified_rows(&mut snapshot, &lib, &[&from, &missing], Path::new("vault")).is_none());
+    assert_eq!(serde_json::to_value(&snapshot).unwrap(), before);
 }

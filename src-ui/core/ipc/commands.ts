@@ -39,6 +39,8 @@ export const IPC = {
   "credential_default_password_clear": "credential_default_password_clear",
   "credential_default_password_get": "credential_default_password_get",
   "credential_default_password_set": "credential_default_password_set",
+  "crop_tool_read_image": "crop_tool_read_image",
+  "crop_tool_write_png": "crop_tool_write_png",
   "detect": "detect",
   "directory_sync_status": "directory_sync_status",
   "extension_install": "extension_install",

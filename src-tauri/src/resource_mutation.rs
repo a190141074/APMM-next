@@ -724,7 +724,14 @@ pub(crate) fn collect_non_png_from_library(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn non_png_mods_check() -> NonPngModReport {
+pub(crate) async fn non_png_mods_check() -> Result<NonPngModReport, String> {
+    // 逐项检查 Vault 和游戏目录时，保持窗口线程可响应。
+    tauri::async_runtime::spawn_blocking(collect_non_png_report)
+        .await
+        .map_err(|error| format!("检查非 PNG Mod 失败：{error}"))
+}
+
+fn collect_non_png_report() -> NonPngModReport {
     let lib = load_library();
     let vault = vault_dir();
     let modimg = PathBuf::from(&lib.settings.modimg_path);

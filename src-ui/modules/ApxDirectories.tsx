@@ -22,7 +22,7 @@ export function ApxDirectories({
   waiting: boolean;
   onRefresh: () => Promise<unknown>;
 }) {
-  const { api, act, busy, notice } = useActions();
+  const { api, act, busy, notice, setNotice } = useActions();
   const [match, setMatch] = useState<{
     platform: string;
     label: string;
@@ -55,13 +55,17 @@ export function ApxDirectories({
               className="button"
               disabled={disabled}
               onClick={() =>
-                void act(async () => {
-                  const paths = await api.command<string[]>(
-                    IPC.plugin_match_directory,
-                    { platform, which },
-                  );
-                  setMatch({ platform, label, which, paths });
-                }, "已完成目录匹配")
+                void act(
+                  async () => {
+                    const paths = await api.command<string[]>(
+                      IPC.plugin_match_directory,
+                      { platform, which },
+                    );
+                    setMatch({ platform, label, which, paths });
+                  },
+                  "已完成目录匹配",
+                  { refresh: false },
+                )
               }
             >
               智能匹配
@@ -70,10 +74,12 @@ export function ApxDirectories({
               className="button"
               disabled={disabled}
               onClick={() =>
-                void act(async () => {
+                void (async () => {
+                  // 取消选择时保留当前目录与状态提示。
                   const dir = await api.chooseDirectory();
-                  if (dir) await save(which, dir);
-                }, "当前平台的目录已保存")
+                  if (dir)
+                    await act(() => save(which, dir), "当前平台的目录已保存");
+                })().catch((error) => setNotice(String(error)))
               }
             >
               更改
@@ -82,8 +88,10 @@ export function ApxDirectories({
               className="button"
               disabled={disabled || !data?.[field]}
               onClick={() =>
-                void act(() =>
-                  api.command(IPC.plugin_open_dir, { platform, which }),
+                void act(
+                  () => api.command(IPC.plugin_open_dir, { platform, which }),
+                  "已打开目录",
+                  { refresh: false },
                 )
               }
             >

@@ -13,6 +13,7 @@ fn running() -> TaskManager {
         total: None,
         speed: None,
         revision: 2,
+        workspace_revision: None,
         can_cancel: true,
         can_retry: false,
         result: None,

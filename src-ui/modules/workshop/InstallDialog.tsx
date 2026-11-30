@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 import { useState } from "react";
 import type { InstallPlan } from "../../core/ipc/generated/InstallPlan";
 import { Modal } from "../../shared/Ui";
@@ -12,27 +13,41 @@ export function InstallDialog({
   onClose: () => void;
 }) {
   const [apply, setApply] = useState(false);
-  const [selection, setSelection] = useState<Record<string, string>>({});
+  const eligible = plan.entries.filter((entry) => !entry.disabled);
+  const [selection, setSelection] = useState<Record<string, string>>(() =>
+    eligible.length === 1 ? { [eligible[0].canonical]: eligible[0].name } : {},
+  );
   const { act, busy, notice } = useActions();
+  const applyFiles = apply ? Object.values(selection).filter(Boolean) : [];
   const slots = [...new Set(plan.entries.map((e) => e.canonical))];
   return (
-    <Modal open wide title={`获取 ${plan.work.title}`} onClose={onClose}>
+    <Modal
+      open
+      wide
+      title={`获取 ${plan.work.title}`}
+      onClose={() => !busy && onClose()}
+    >
       <div className="wizard-body">
         <label className="check">
           <input
             type="checkbox"
             checked={apply}
-            disabled={!plan.canApply}
+            disabled={busy || !plan.canApply || !eligible.length}
             onChange={(e) => setApply(e.target.checked)}
           />
           加入并应用到游戏
         </label>
         <p>
           {apply
-            ? "确认后会替换下列选中槽位的游戏文件。"
+            ? applyFiles.length
+              ? `确认后会应用所选的 ${applyFiles.length} 个候选。`
+              : "请选择至少一个要应用的候选。"
             : "加入本地库，保留当前应用状态。"}
         </p>
         {!plan.canApply && <small>连接游戏目录后可选择应用。</small>}
+        {plan.canApply && !eligible.length && (
+          <small>当前作品没有可应用的候选。</small>
+        )}
         {slots.map((slot) => {
           const entries = plan.entries.filter((e) => e.canonical === slot);
           return (
@@ -55,6 +70,7 @@ export function InstallDialog({
               {apply && (
                 <ThemedSelect
                   label={`${slot} 应用候选`}
+                  disabled={busy}
                   value={selection[slot] || ""}
                   onValueChange={(name) =>
                     setSelection((old) => ({ ...old, [slot]: name }))
@@ -76,21 +92,19 @@ export function InstallDialog({
         {notice && <p role="status">{notice}</p>}
       </div>
       <footer className="wizard-footer">
-        <button className="button" onClick={onClose}>
+        <button className="button" disabled={busy} onClick={onClose}>
           取消
         </button>
         <button
           className="button primary"
-          disabled={busy}
+          disabled={busy || (apply && !applyFiles.length)}
           onClick={() =>
             void act(async () => {
               await workshopService.install({
                 id: plan.work.id,
                 workFingerprint: plan.workFingerprint,
                 localFingerprint: plan.localFingerprint,
-                applyFiles: apply
-                  ? Object.values(selection).filter(Boolean)
-                  : [],
+                applyFiles,
               });
               onClose();
             }, "任务已加入后台队列")

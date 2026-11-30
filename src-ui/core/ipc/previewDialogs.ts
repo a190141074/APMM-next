@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 浏览器文件选择仅提供当前库图片和明确的示例包，不读取或写入用户文件。
 import { demo } from "./mock";
 import { previewCandidates } from "./mockPackages";
@@ -57,7 +58,7 @@ function dialog<T>(
   });
 }
 
-export async function pickPreviewFiles(kind: PreviewFileKind) {
+export async function pickPreviewFiles(kind: PreviewFileKind, multiple = kind !== "extension") {
   const choices: Array<{ name: string; path: string }> = [];
   if (["images", "author", "all"].includes(kind))
     choices.push(
@@ -78,7 +79,8 @@ export async function pickPreviewFiles(kind: PreviewFileKind) {
     const inputs = choices.map((choice) => {
       const label = document.createElement("label");
       const input = document.createElement("input");
-      input.type = "checkbox";
+      input.type = multiple ? "checkbox" : "radio";
+      if (!multiple) input.name = "preview-file";
       input.value = choice.path;
       label.append(input, document.createTextNode(choice.name));
       rows.append(label);

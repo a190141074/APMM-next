@@ -20,7 +20,8 @@ describe("工作台规则", () => {
       status: "completed",
     } as TaskSnapshot;
     const old = { id: "task", revision: 2, status: "running" } as TaskSnapshot;
-    expect(mergeTasks([newer], [old])[0]).toBe(newer);
+    const previous = [newer];
+    expect(mergeTasks(previous, [old])).toBe(previous);
   });
   it("多分卷只加入一次，并保留其他独立包", () => {
     expect(

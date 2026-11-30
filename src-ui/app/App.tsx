@@ -82,7 +82,7 @@ export function App() {
   const queryClient = useQueryClient();
   const workspace = useWorkspace();
   const migrationStatus = useMigrationStatus(workspace.data?.revision ?? 0);
-  const tasks = useTasks();
+  const tasks = useTasks(true);
   const { api, act, notice, setNotice } = useActions();
   const nativeWindow = useNativeWindow();
   const surfaces = useExtensionSurfaces();

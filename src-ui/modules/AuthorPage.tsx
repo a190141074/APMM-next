@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 作者工作区以离线交稿为主；导出记录不代表维护者已接收或发布。
 import { useState } from "react";
 import { SegmentedTabs } from "../shared/SegmentedTabs";
@@ -62,7 +63,11 @@ export function AuthorPage() {
               className="button primary"
               disabled={busy}
               onClick={() =>
-                void act(async () => setDraft(await authorService.create()), "")
+                void act(
+                  async () => setDraft(await authorService.create()),
+                  "",
+                  { refresh: false },
+                )
               }
             >
               新建作品
@@ -125,10 +130,14 @@ export function AuthorPage() {
                       className="button"
                       disabled={busy}
                       onClick={() =>
-                        void act(async () => {
-                          await authorService.syncPublished(w.id);
-                          await q.refetch();
-                        }, "已从签名目录同步公开版本")
+                        void act(
+                          async () => {
+                            await authorService.syncPublished(w.id);
+                            await q.refetch();
+                          },
+                          "已从签名目录同步公开版本",
+                          { refresh: false },
+                        )
                       }
                     >
                       同步公开版本
@@ -141,6 +150,7 @@ export function AuthorPage() {
                           async () =>
                             setDraft(await authorService.create(w.id)),
                           "",
+                          { refresh: false },
                         )
                       }
                     >
@@ -199,11 +209,15 @@ export function AuthorPage() {
                 className="button danger"
                 disabled={busy}
                 onClick={() =>
-                  void act(async () => {
-                    await deleteAuthorDraftSession(deleteDraft.id);
-                    setDeleteDraft(null);
-                    await q.refetch();
-                  }, "草稿已删除")
+                  void act(
+                    async () => {
+                      await deleteAuthorDraftSession(deleteDraft.id);
+                      setDeleteDraft(null);
+                      await q.refetch();
+                    },
+                    "草稿已删除",
+                    { refresh: false },
+                  )
                 }
               >
                 删除草稿

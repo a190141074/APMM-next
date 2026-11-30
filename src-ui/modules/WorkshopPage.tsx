@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 工坊浏览与获取确认独立于辅助插件管理，后台任务不随页面卸载。
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -56,9 +57,13 @@ export function WorkshopPage({ onImport }: { onImport: () => void }) {
   const items = q.data?.works || [];
   const detail = items.find((item) => item.work.id === detailId);
   const acquire = (item: ListedWork) =>
-    void act(async () => {
-      setPlan(await workshopService.preflight(item.work.id));
-    }, "");
+    void act(
+      async () => {
+        setPlan(await workshopService.preflight(item.work.id));
+      },
+      "",
+      { refresh: false },
+    );
   const visible = filterWorks(items, search, category, status, sort);
   const unavailable = q.isError || (q.data && !q.data.available);
   return (

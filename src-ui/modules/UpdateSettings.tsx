@@ -37,16 +37,15 @@ export function UpdateSettings({ snapshot }: { snapshot: WorkspaceSnapshot }) {
           min="1"
           max="43200"
           defaultValue={settings.updateIntervalMinutes || 60}
-          onBlur={(e) =>
-            void act(() =>
-              api.settings({
-                updateIntervalMinutes: Math.max(
-                  1,
-                  Math.min(43200, Math.round(Number(e.target.value)) || 60),
-                ),
-              }),
-            )
-          }
+          onBlur={(e) => {
+            const minutes = Math.max(
+              1,
+              Math.min(43200, Math.round(Number(e.target.value)) || 60),
+            );
+            e.target.value = String(minutes);
+            if (minutes !== (settings.updateIntervalMinutes || 60))
+              void act(() => api.settings({ updateIntervalMinutes: minutes }));
+          }}
         />
       </label>
       <div className="settings-row">
@@ -57,10 +56,14 @@ export function UpdateSettings({ snapshot }: { snapshot: WorkspaceSnapshot }) {
           className="button"
           disabled={busy || updateQuery.isFetching}
           onClick={() =>
-            void act(async () => {
-              const result = await updateQuery.refetch();
-              if (result.error) throw result.error;
-            }, "更新检查完成")
+            void act(
+              async () => {
+                const result = await updateQuery.refetch();
+                if (result.error) throw result.error;
+              },
+              "更新检查完成",
+              { refresh: false },
+            )
           }
         >
           {updateQuery.isFetching ? "正在检查更新…" : "检查软件更新"}

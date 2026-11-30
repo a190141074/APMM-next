@@ -144,6 +144,10 @@ pub struct TaskSnapshot {
     pub speed: Option<f64>,
     pub revision: u32,
     pub can_cancel: bool,
+    /// 该任务已发布的工作区修订；旧历史和需要全量补取的任务没有此回执。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub workspace_revision: Option<u32>,
     #[serde(default)]
     pub can_retry: bool,
     #[ts(type = "unknown")]

@@ -37,8 +37,16 @@ export function ResourceCandidateRow({
   onSelect?: () => void;
   onMore?: () => void;
 }) {
-  const { api, act, apply, pendingTargets, setZoom, setManage, setImporting } =
-    actions;
+  const {
+    api,
+    act,
+    apply,
+    pendingTargets,
+    setZoom,
+    setManage,
+    addCandidate,
+    addingKey,
+  } = actions;
   const { outimgPath } = r;
   // null 是还原目标；必须区分已登记的还原与没有待处理操作。
   const applying = Object.hasOwn(pendingTargets, r.key);
@@ -269,11 +277,22 @@ export function ResourceCandidateRow({
             </div>
           </div>
         ))}
-        <button className="candidate-add" onClick={() => setImporting(r)}>
-          <Plus size={25} />
-          <span>添加候选</span>
-          <small>导入 PNG</small>
-        </button>
+        {r.applicationSlot && r.section !== "temporary" && (
+          <button
+            className="candidate-add"
+            disabled={addingKey === r.key}
+            aria-busy={addingKey === r.key}
+            onClick={() => void addCandidate(r)}
+          >
+            {addingKey === r.key ? (
+              <LoaderCircle size={25} className="resource-pending-spinner" />
+            ) : (
+              <Plus size={25} />
+            )}
+            <span>{addingKey === r.key ? "正在添加…" : "添加候选"}</span>
+            <small>导入 PNG</small>
+          </button>
+        )}
         {onMore && (
           <button
             className="candidate-more"

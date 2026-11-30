@@ -1,5 +1,5 @@
 import { CreatePresetDialog } from "./CreatePresetDialog";
-import { ResourceSlotSelect } from "../shared/ResourceSlotSelect";
+import { PresetSlotAdder } from "./PresetSlotAdder";
 // 预设页管理固定范围、锁定和问题修复；任何应用必须先查看实际变更清单。
 import { useEffect, useMemo, useState } from "react";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
@@ -34,6 +34,18 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
     [snapshot.resources],
   );
   const preset = detail.data?.preset;
+  const byCanonical = useMemo(
+    () => new Map(rows.map((row) => [row.canonical, row])),
+    [rows],
+  );
+  const draftByCanonical = useMemo(
+    () => new Map(draft?.map((item) => [item.canonical, item])),
+    [draft],
+  );
+  const savedSlots = useMemo(
+    () => new Set(detail.data?.changes.map(({ item }) => item.canonical)),
+    [detail.data?.changes],
+  );
   useEffect(() => {
     const updates = pendingPresetTasks(pendingCreate, tasks.data || []);
     if (!updates.finished.length) return;
@@ -87,9 +99,26 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
       setDraft([...items.filter((i) => i.canonical !== canonical), changed]);
     }
   }
-  const changes = (detail.data?.changes || []).filter(
+  const savedChanges = (detail.data?.changes || []).filter(
     (c) => all || c.changed || c.issues.length,
   );
+  // 新增部位在保存前也需要可见，放在分页首部以便继续选择候选或撤回。
+  const additions = (draft || [])
+    .filter((item) => !savedSlots.has(item.canonical))
+    .map((item) => {
+      const row = byCanonical.get(item.canonical);
+      const currentHash = row?.disabled ? null : (row?.activeHash ?? null);
+      return {
+        item,
+        savedPath: null,
+        currentHash,
+        currentPath:
+          row?.files.find((file) => file.hash === currentHash)?.path ?? null,
+        changed: item.hash !== (currentHash ?? ""),
+        issues: [] as string[],
+      };
+    });
+  const changes = [...additions, ...savedChanges];
   return (
     <>
       <div className="page-heading">
@@ -259,21 +288,17 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                   </div>
                 )}
                 {draft && preset.scope === "local" && (
-                  <div>
-                    <h3>添加部位</h3>
-                    <ResourceSlotSelect
-                      resources={rows}
-                      value=""
-                      onChange={(row) => {
-                        if (row)
-                          editItem(
-                            row.canonical,
-                            row.disabled ? "" : row.activeHash || "",
-                            row,
-                          );
-                      }}
-                    />
-                  </div>
+                  <PresetSlotAdder
+                    resources={rows}
+                    contains={(row) => draftByCanonical.has(row.canonical)}
+                    onAdd={(row) =>
+                      editItem(
+                        row.canonical,
+                        row.disabled ? "" : row.activeHash || "",
+                        row,
+                      )
+                    }
+                  />
                 )}
                 <label className="check">
                   <input
@@ -292,15 +317,15 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                 </p>
                 <div className="preset-items">
                   {changes.slice(0, limit).map((c) => {
-                    const row = rows.find(
-                      (r) => r.canonical === c.item.canonical,
-                    );
+                    const row = byCanonical.get(c.item.canonical);
                     const item =
-                      draft?.find((i) => i.canonical === c.item.canonical) ||
-                      c.item;
+                      draftByCanonical.get(c.item.canonical) || c.item;
                     const removed =
-                      draft &&
-                      !draft.some((i) => i.canonical === c.item.canonical);
+                      draft && !draftByCanonical.has(c.item.canonical);
+                    const selectedPath = !item.hash
+                      ? row?.originalUrl
+                      : (row?.files.find((f) => f.hash === item.hash)?.path ??
+                        (item.hash === c.item.hash ? c.savedPath : null));
                     return (
                       <div
                         className={`preset-item ${removed ? "removed" : ""}`}
@@ -316,14 +341,17 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                           <div>
                             <AssetImage
                               thumbnail
-                              revision={c.item.hash}
-                              path={
-                                c.item.hash ? c.savedPath : row?.originalUrl
-                              }
-                              label="保存的图片"
+                              revision={item.hash}
+                              path={selectedPath}
+                              label={draft ? "编辑中的图片" : "保存的图片"}
                             />
                             <small>
-                              保存：{c.item.hash ? c.item.displayName : "原版"}
+                              {draft
+                                ? savedSlots.has(item.canonical)
+                                  ? "编辑中"
+                                  : "新增"
+                                : "保存"}
+                              ：{item.hash ? item.displayName : "原版"}
                             </small>
                           </div>
                           <div>

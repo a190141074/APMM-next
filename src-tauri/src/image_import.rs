@@ -1,6 +1,8 @@
 //! 图片先独立暂存、校验再入库；拖入模式允许首个新候选自动应用。
+use crate::management_types::ResourceSlot;
 use crate::*;
 use serde_json::{json, Value};
+use tauri::Manager;
 
 /// 完整解码 PNG，拒绝伪装文件和只有文件头的损坏图片；内存受解码器默认限制约束。
 pub(crate) fn validate_png(path: &Path) -> Result<(), String> {
@@ -60,10 +62,50 @@ pub(crate) fn import_selected(
 /// 库和输出目录由调用方提供，隔离测试与正式导入共用完整提交链。
 pub(super) fn import_into(
     input: Value,
-    mut lib: Library,
+    lib: Library,
     vault: &Path,
     commit: impl Fn(&Library) -> Result<(), String>,
 ) -> Result<Vec<ImportResult>, String> {
+    import_batch(input, lib, vault, commit).map(|(results, _)| results)
+}
+
+/// 任务在同一把写入锁内发布最终库内容，先入库后自动应用的两次写入只产生一次展示更新。
+pub(crate) fn import_task(
+    input: Value,
+    app: &tauri::AppHandle,
+) -> Result<(Vec<ImportResult>, Option<u32>), String> {
+    let state = app.state::<AppState>();
+    let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
+    let lib = load_library();
+    let before = crate::file_verification::library_token(&lib);
+    let (results, committed) = import_batch(input, lib, &vault_dir(), save_library)?;
+    let slots: Option<HashSet<ResourceSlot>> = results
+        .iter()
+        .map(|result| {
+            let section = result.section_key.as_ref()?;
+            Some(ResourceSlot {
+                category: category_of(section),
+                hero_id: result.hero_id.clone()?,
+                section_key: section.clone(),
+                canonical: result.canonical.clone()?,
+            })
+        })
+        .collect();
+    // 新槽位、部分失败或缺少匹配基线时，由终态回补完整快照。
+    let revision = slots.filter(|slots| !slots.is_empty()).and_then(|slots| {
+        let slots = slots.iter().collect::<Vec<_>>();
+        crate::workspace_cache::changed_slots(app, &before, &committed, &slots)
+            .map(|delta| delta.revision)
+    });
+    Ok((results, revision))
+}
+
+fn import_batch(
+    input: Value,
+    mut lib: Library,
+    vault: &Path,
+    commit: impl Fn(&Library) -> Result<(), String>,
+) -> Result<(Vec<ImportResult>, Library), String> {
     let drop_mode = input["dropMode"].as_bool().unwrap_or(false);
     let paths: Vec<String> =
         serde_json::from_value(input["paths"].clone()).map_err(|e| e.to_string())?;
@@ -184,7 +226,7 @@ pub(super) fn import_into(
     for index in first_indices {
         crate::image_drop::apply_first(&mut lib, vault, &mut out[index], &commit);
     }
-    Ok(out)
+    Ok((out, lib))
 }
 
 #[tauri::command]

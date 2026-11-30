@@ -41,8 +41,10 @@ export function MaintenancePanel({
         <button
           className="button"
           onClick={() =>
-            void act(async () =>
-              setNonPng(await api.command(IPC.non_png_mods_check)),
+            void act(
+              async () => setNonPng(await api.command(IPC.non_png_mods_check)),
+              "",
+              { refresh: false },
             )
           }
         >
@@ -50,23 +52,37 @@ export function MaintenancePanel({
         </button>
         <button
           className="button"
-          onClick={() => void act(() => api.command(IPC.logs_reveal))}
+          onClick={() =>
+            void act(() => api.command(IPC.logs_reveal), "已打开诊断日志", {
+              refresh: false,
+            })
+          }
         >
           打开诊断日志
         </button>
         <button
           className="button"
-          onClick={() => void act(() => api.command(IPC.open_modimg))}
+          onClick={() =>
+            void act(
+              () => api.command(IPC.open_modimg),
+              "已打开游戏 Mod 目录",
+              { refresh: false },
+            )
+          }
         >
           打开游戏 Mod 目录
         </button>
         <button
           className="button"
           onClick={() =>
-            void act(async () => {
-              await api.command(IPC.preview_check_update);
-              await preview.refetch();
-            })
+            void act(
+              async () => {
+                await api.command(IPC.preview_check_update);
+                await preview.refetch({ throwOnError: true });
+              },
+              "已检查预览缓存",
+              { refresh: false },
+            )
           }
         >
           检查预览缓存

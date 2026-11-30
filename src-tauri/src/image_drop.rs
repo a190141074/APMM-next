@@ -12,7 +12,7 @@ pub struct ImageDropMatch {
     pub target: Option<ResourceSlot>,
 }
 
-/// 悬停只解析文件名，不打开、解码或复制图片。
+/// 放开到空白区域时解析文件名，不打开、解码或复制图片。
 #[tauri::command]
 pub fn images_match_drop(paths: Vec<String>) -> Vec<ImageDropMatch> {
     paths
@@ -33,20 +33,17 @@ pub fn images_match_drop(paths: Vec<String>) -> Vec<ImageDropMatch> {
         .collect()
 }
 
-/// 名称规则优先于落点；仅拖入允许定向副本使用 canonical 名称。
+/// 先校验显式归属，仅在没有目标的拖入中识别原文件名。修改于 2026-12-01。
 pub(super) fn resolve(
     name: &str,
     hash: &str,
     target: Option<&Value>,
     drop_mode: bool,
 ) -> Result<(Parsed, bool), String> {
-    if drop_mode {
-        if let Some(parsed) = parse_filename(name) {
-            return Ok((parsed, false));
-        }
-        if target.is_none() {
-            return Err("无法识别部位，请选择归属或临时资源".into());
-        }
+    if drop_mode && target.is_none() {
+        return parse_filename(name)
+            .map(|parsed| (parsed, false))
+            .ok_or_else(|| "无法识别部位，请选择归属或临时资源".into());
     }
     let parsed = crate::image_import::parsed_target(name, hash, target)?;
     Ok((parsed, target.is_some()))

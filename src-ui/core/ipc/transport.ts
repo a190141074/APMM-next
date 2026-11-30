@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 原生 API 只在传输层使用，浏览器预览由 service 明确选择 mock。
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -37,10 +38,13 @@ const pickerExtensions = {
   credentials: ["apmmkey"],
   all: ["png", "apmod"],
 };
-export async function pickFiles(kind: keyof typeof pickerExtensions = "all") {
-  if (!native) return pickPreviewFiles(kind);
+export async function pickFiles(
+  kind: keyof typeof pickerExtensions = "all",
+  multiple = kind !== "extension",
+) {
+  if (!native) return pickPreviewFiles(kind, multiple);
   return open({
-    multiple: kind !== "extension",
+    multiple,
     filters: [
       {
         name: kind === "extension" ? "APMM 插件清单" : "资源文件",

@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 工坊测试专用 IPC 夹具，与正式传输隔离。
 export async function installWorkshopFixture(page, serial = false) {
   await page.evaluate(async (serial) => {
@@ -186,10 +187,13 @@ export async function installWorkshopFixture(page, serial = false) {
         }
         case "author_add_source": {
           const d = state.author.drafts.find((d) => d.id === args.id);
-          d.images.push({
+          if (args.path.endsWith(".apmod") && args.password !== "fixture")
+            throw Error("密码错误");
+          (args.preview ? d.images : d.files).push({
             id: crypto.randomUUID(),
-            sourceName: "preview.png",
+            sourceName: args.path.split(/[\\/]/).pop(),
             canonical: "",
+            partId: "",
             sha256: crypto.randomUUID(),
             bytes: 70,
           });

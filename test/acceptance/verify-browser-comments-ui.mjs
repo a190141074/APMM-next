@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 验收可批注的浏览器预设、作者、包向导和布局；隔离状态只存在于 B 盘测试浏览器。
 import { chromium } from "playwright";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -154,6 +155,15 @@ try {
   await page.getByText("导出加密包", { exact: true }).click();
   await dialog().getByRole("button", { name: "下一步", exact: false }).click();
   assert.equal(await dialog().locator(".selection-tree-file").count(), 2);
+  const exportFiles = dialog().locator(".selection-tree-file input");
+  await exportFiles.first().uncheck();
+  await dialog().getByRole("button", { name: "上一步" }).click();
+  await dialog().getByRole("combobox", { name: "导出格式" }).click();
+  await page.getByRole("option", { name: "普通图片包 · .zip" }).click();
+  await dialog().getByRole("button", { name: "下一步" }).click();
+  assert.equal(await exportFiles.first().isChecked(), false);
+  assert.equal(await exportFiles.last().isChecked(), true);
+  assert.equal(await dialog().getByRole("checkbox", { name: "附带应用状态" }).count(), 0);
   await dialog().screenshot({
     path: path.join(output, "package-export-tree.png"),
   });
@@ -162,7 +172,7 @@ try {
     .locator(".preview-file-dialog")
     .getByRole("button", { name: "模拟保存", exact: true })
     .click();
-  await page.getByText("成功 2", { exact: false }).waitFor();
+  await page.getByText("成功 1", { exact: false }).waitFor();
   await page.getByRole("button", { name: "返回工作区", exact: true }).click();
   checks.push("包导出树形多候选、模拟保存与终态统计");
 
@@ -225,6 +235,8 @@ try {
   assert.equal(await versionButton.count(), 1);
   await versionButton.click();
   const changelog = page.getByRole("dialog");
+  assert.equal(await changelog.locator(".changelog-release").count(), 3);
+  await changelog.locator(".changelog-more[aria-expanded=false]").click();
   await changelog.getByText("0.4.20", { exact: false }).waitFor();
   await changelog.getByText("拖入 ZIP", { exact: false }).waitFor();
   await changelog

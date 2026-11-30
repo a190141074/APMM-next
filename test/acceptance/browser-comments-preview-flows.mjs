@@ -36,15 +36,12 @@ export async function verifyRemainingPreviewFlows({
     name: "APX 版本与安装状态",
     exact: true,
   });
-  await version.getByText(/远端补丁/).waitFor();
-  assert.match(
-    await version.locator("small").innerText(),
-    /远端补丁 v1\.0\.0 · 清单生成/,
-  );
-  assert.equal(
-    await version.getByText("版本待确认", { exact: true }).count(),
-    0,
-  );
+  await version.getByText("v1.0.0", { exact: true }).waitFor();
+  assert.match(await version.locator(".version-state").innerText(), /未安装.*Steam 国服/);
+  await version.click();
+  const patchVersion = page.locator(".apx-page .stat").filter({ has: page.getByRole("heading", { name: "远端补丁版本" }) });
+  await patchVersion.getByText("v1.0.0", { exact: true }).waitFor();
+  assert.match(await patchVersion.locator("small").innerText(), /清单生成 2026-11-26/);
   await nav("插件市场").click();
   const assets = page.getByRole("region", {
     name: "资源处理插件",

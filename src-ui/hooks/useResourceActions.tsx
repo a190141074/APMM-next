@@ -1,10 +1,12 @@
 // 详情和直接展开列表共享候选操作；应用仍经既有 IPC，持久状态来自工作区快照。
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { ModFile } from "../core/ipc/generated/ModFile";
-import { useActions } from "./useApp";
+import { syncTaskCompletion, useActions } from "./useApp";
+import { dropSummary, rowTarget } from "../core/domain/dropImport";
+import { errorText } from "../core/domain/resources";
 import { Modal } from "../shared/Ui";
-import { PackageDialog } from "../modules/PackageDialog";
 import { ResourceFileActions } from "../modules/ResourceFileActions";
 import { PanZoomImage } from "../shared/PanZoomImage";
 export function useResourceActions(resources: ResourceRecord[]) {
@@ -16,7 +18,13 @@ export function useResourceActions(resources: ResourceRecord[]) {
     row: ResourceRecord;
     file: ModFile;
   } | null>(null);
-  const [importing, setImporting] = useState<ResourceRecord | null>(null);
+  const [addingKey, setAddingKey] = useState("");
+  const client = useQueryClient();
+  const lifetime = useRef(new AbortController());
+  useEffect(() => {
+    lifetime.current = new AbortController();
+    return () => lifetime.current.abort();
+  }, []);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const {
     api,
@@ -27,6 +35,55 @@ export function useResourceActions(resources: ResourceRecord[]) {
     pendingTargets,
     applyResources,
   } = useActions();
+  /** 玩家从具体部位选择图片后直接入库。普通添加不会触发空槽自动应用。 */
+  const addCandidate = async (row: ResourceRecord) => {
+    const target = rowTarget(row);
+    if (!target) return;
+    const release = api.beginFileIntake();
+    if (!release) {
+      setNotice("请先完成当前导入");
+      return;
+    }
+    const { signal } = lifetime.current;
+    setAddingKey(row.key);
+    try {
+      const chosen = await api.chooseFiles("images");
+      const paths = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
+      if (signal.aborted || !paths.length) return;
+      const results = await api.importDrop(
+        paths,
+        Object.fromEntries(paths.map((path) => [path, target])),
+        signal,
+        undefined,
+        {
+          dropMode: false,
+          taskTitle: "添加候选",
+          onComplete: (task) => {
+            void syncTaskCompletion(client, task).catch((error) => {
+              if (!signal.aborted)
+                setNotice(
+                  "添加候选任务已结束，刷新列表失败：" + errorText(error),
+                );
+            });
+          },
+        },
+      );
+      if (!signal.aborted)
+        setNotice(
+          [
+            row.canonical + " · " + dropSummary(results),
+            ...results
+              .filter((result) => !result.ok)
+              .map((result) => result.file + "：" + result.reason),
+          ].join("；"),
+        );
+    } catch (error) {
+      if (!signal.aborted) setNotice(errorText(error));
+    } finally {
+      release();
+      if (!signal.aborted) setAddingKey("");
+    }
+  };
   const zoomFile = zoom?.file
     ? resources
         .find((r) => r.key === zoom.row.key)
@@ -65,22 +122,11 @@ export function useResourceActions(resources: ResourceRecord[]) {
     setChoices,
     setZoom,
     setManage,
-    setImporting,
+    addingKey,
+    addCandidate,
     apply,
     dialogs: (
       <>
-        {importing && (
-          <PackageDialog
-            mode="import"
-            importKind="images"
-            target={{
-              heroId: importing.entityId,
-              sectionKey: importing.section,
-              canonical: importing.canonical,
-            }}
-            onClose={() => setImporting(null)}
-          />
-        )}
         {manage && (
           <ResourceFileActions {...manage} onClose={() => setManage(null)} />
         )}

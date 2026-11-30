@@ -70,8 +70,8 @@ export function ResourceSlotSelect({
               objects,
               (r) => resourceGroupKey(r),
               (r) =>
-                ["lands", "cursors"].includes(r.category)
-                  ? r.fullName
+                r.category === "lands"
+                  ? `${r.entityName} · ${r.entityId}`
                   : r.entityName,
             )}
           />

@@ -79,6 +79,15 @@ pub struct ResourceSlot {
     pub canonical: String,
 }
 impl ResourceSlot {
+    /// 只读查找槽位，命令重试和快照投影不能因查询缺失项创建空记录。
+    pub(crate) fn entry<'a>(&self, lib: &'a crate::Library) -> Option<&'a crate::ResourceEntry> {
+        crate::lib_map(lib, &self.category)
+            .get(&self.hero_id)?
+            .sections
+            .get(&self.section_key)?
+            .resources
+            .get(&self.canonical)
+    }
     pub fn from_parsed(p: &crate::Parsed) -> Self {
         Self {
             category: crate::category_of(&p.section_key),

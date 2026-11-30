@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 // 工坊双视图、固定操作区和作者封面的定向浏览器验收，所有数据使用隔离夹具。
 // Modified by OpenAI — 2026-11-28
 import { chromium } from "playwright";
@@ -293,6 +294,7 @@ try {
   );
   await acquire(cards().first()).click();
   await apply.check();
+  assert.equal(await page.getByRole("button", { name: "确认加入并应用" }).isDisabled(), true);
   await select("UT_HandCard_10001 应用候选", "同名.png · bbbbbbbb");
   await page
     .getByRole("button", { name: "确认加入并应用", exact: true })
@@ -367,6 +369,26 @@ try {
   await page.getByRole("button", { name: "添加标签", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "不能重复" }).waitFor();
   await page.getByLabel("标签", { exact: true }).fill("");
+  await page.evaluate(() => window.__workshopFixture.pickPaths.push(
+    ["B:/fixtures/one.png", "B:/fixtures/two.png"],
+  ));
+  const addSources = page.getByRole("button", { name: "添加 PNG / ZIP / .apmod" });
+  await addSources.click();
+  await page.locator(".author-files").getByText("two.png", { exact: true }).waitFor();
+  assert.equal(await page.locator(".author-files .author-file").count(), 2);
+  await page.evaluate(() => window.__workshopFixture.pickPaths.push(
+    ["B:/fixtures/three.png", "B:/fixtures/locked.part001.apmod", "B:/fixtures/locked.part002.apmod"],
+  ));
+  await addSources.click();
+  const retry = page.getByRole("dialog").filter({ hasText: "locked.part001.apmod" });
+  await retry.getByRole("button", { name: "添加到草稿" }).click();
+  await retry.getByText("密码错误", { exact: true }).waitFor();
+  await retry.getByLabel("locked.part001.apmod 包密码").fill("fixture");
+  await retry.getByRole("button", { name: "重试失败项" }).click();
+  await retry.waitFor({ state: "hidden" });
+  assert.deepEqual(await page.locator(".author-files .author-file strong").allTextContents(),
+    ["one.png", "two.png", "three.png", "locked.part001.apmod"]);
+  checks.push("多选图片直接入稿，分卷只解析一次，混合来源仅重试失败项");
   await page.evaluate(() =>
     window.__workshopFixture.pickPaths.push(
       "B:/APMM-next-work/fixture/cover.png",

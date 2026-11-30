@@ -135,6 +135,7 @@ export function TaskPanel({
                           void act(
                             () => api.cancel(t.id),
                             "已请求取消，正在等待安全检查点。",
+                            { refresh: "tasks" },
                           )
                         }
                       >
@@ -156,6 +157,7 @@ export function TaskPanel({
                             void act(
                               () => api.command(IPC.task_pause, { id: t.id }),
                               "正在暂停，已下载内容将保留",
+                              { refresh: "tasks" },
                             )
                           }
                         >
@@ -170,6 +172,7 @@ export function TaskPanel({
                           void act(
                             () => api.command(IPC.task_retry, { id: t.id }),
                             "重试任务已加入队列",
+                            { refresh: "tasks" },
                           )
                         }
                       >

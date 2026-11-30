@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { dropSummary, planDrop } from "../../../../src-ui/core/domain/dropImport";
+import {
+  dropSummary,
+  planDrop,
+} from "../../../../src-ui/core/domain/dropImport";
 import type { ResourceRecord } from "../../../../src-ui/core/ipc/generated/ResourceRecord";
 const rule = {
   category: "cursors",
@@ -52,7 +55,7 @@ describe("拖入分流", () => {
     const plan = planDrop(
       ["cursor_up.png"],
       [{ path: "cursor_up.png", target: rule }],
-      landing,
+      undefined,
       [resource("cursor_up", "鼠标抬起")],
       { aliases: {}, overrides: {}, rejected: ["cursor_up"] },
     );
@@ -128,7 +131,11 @@ describe("拖入分流", () => {
         { path: "unknown.png", target: null },
       ],
       landing,
-      [resource("cursor_up", "unknown")],
+      new Proxy([] as ResourceRecord[], {
+        get() {
+          throw new Error("明确落点不应访问资源目录");
+        },
+      }),
       { aliases: {}, overrides: {}, rejected: ["unknown"] },
     );
     expect(plan.targets["cursor_up.png"].canonical).toBe("cursor_down");

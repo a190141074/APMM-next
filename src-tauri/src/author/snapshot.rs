@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 //! 提交预检冻结元数据和文件清单；同一快照保持相同幂等编号，草稿继续编辑不改变上传内容。
 use super::*;
 use serde_json::json;
@@ -218,7 +219,14 @@ pub(crate) async fn author_preflight(id: String) -> Result<AuthorPreview, String
 
 /// 导出冻结后的本地投稿包，不要求服务在线；恢复时仍需核对分类和原始摘要。
 #[tauri::command]
-pub(crate) fn author_export(id: String, destination: String) -> Result<(), String> {
+pub(crate) async fn author_export(id: String, destination: String) -> Result<(), String> {
+    // 大型投稿包的哈希校验、复制与刷盘应交给阻塞线程池。
+    tauri::async_runtime::spawn_blocking(move || export_snapshot(id, destination))
+        .await
+        .map_err(|_| "投稿包导出中断")?
+}
+
+fn export_snapshot(id: String, destination: String) -> Result<(), String> {
     let snapshot = read(&id)?;
     let source = path(&id)?.join("upload.zip");
     if sha256_file(&source)? != snapshot.archive_hash {

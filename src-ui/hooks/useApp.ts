@@ -9,7 +9,8 @@ import { appService, resourceApplyState } from "../core/services/app";
 import { ResourceApplyBusyError } from "../core/domain/resourceApply";
 import { createWorkspaceSync } from "../core/domain/workspaceSync";
 import type { ResourceAction } from "../core/ipc/generated/ResourceAction";
-import { PLUGIN_STATUS_KEYS } from "../core/services/pluginMarket";
+import { syncTaskCompletion } from "../core/services/taskCompletion";
+export { syncTaskCompletion } from "../core/services/taskCompletion";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { errorText } from "../core/domain/resources";
 import { reportFrontendError } from "../core/services/diagnostics";
@@ -71,16 +72,37 @@ export function useDirectorySync() {
     staleTime: Infinity,
   });
 }
-export function useTasks() {
+/** 应用入口持有唯一的事件订阅和轮询，页面共用同一份查询结果。 */
+export function useTasks(observeEvents = false) {
   const client = useQueryClient();
   const q = useQuery({
     queryKey: ["tasks"],
-    queryFn: appService.tasks,
-    refetchInterval: 2000,
+    queryFn: async () => {
+      const previous = client.getQueryData<TaskSnapshot[]>(["tasks"]);
+      const incoming = await appService.tasks();
+      if (previous) {
+        const revisions = new Map(
+          previous.map((task) => [task.id, task.revision]),
+        );
+        for (const task of incoming) {
+          if (
+            !activeTask(task) &&
+            task.revision > (revisions.get(task.id) ?? -1)
+          )
+            void syncTaskCompletion(client, task).catch((error) =>
+              reportFrontendError("ui.task.refresh", error),
+            );
+        }
+      }
+      return incoming;
+    },
+    refetchInterval: observeEvents ? 2000 : false,
+    staleTime: 2000,
     structuralSharing: (old, next) =>
       mergeTasks(old as TaskSnapshot[] | undefined, next as TaskSnapshot[]),
   });
   useEffect(() => {
+    if (!observeEvents) return;
     let disposed = false;
     let off: (() => void) | undefined;
     let offWorkspace: (() => void) | undefined;
@@ -119,19 +141,10 @@ export function useTasks() {
           if (prior && prior.revision >= t.revision) return old;
           return [...old.filter((x) => x.id !== t.id), t];
         });
-        if (!activeTask(t)) {
-          void client.invalidateQueries({ queryKey: ["workspace"] });
-          if (t.kind === "import-session")
-            void client.invalidateQueries({ queryKey: ["import-sessions"] });
-          for (const key of [
-            ...PLUGIN_STATUS_KEYS,
-            IPC.plugin_status,
-            IPC.workshop_list,
-            IPC.update_download_status,
-            IPC.migration_status,
-          ])
-            void client.invalidateQueries({ queryKey: [key] });
-        }
+        if (!activeTask(t))
+          void syncTaskCompletion(client, t).catch((error) =>
+            reportFrontendError("ui.task.refresh", error),
+          );
       })
       .then((f) => {
         if (disposed) f();
@@ -143,7 +156,7 @@ export function useTasks() {
       offWorkspace?.();
       offDelta?.();
     };
-  }, [client]);
+  }, [client, observeEvents]);
   return q;
 }
 export function useActions() {
@@ -159,18 +172,26 @@ export function useActions() {
     async <T>(
       action: () => Promise<T>,
       message = "操作完成",
+      { refresh = true }: { refresh?: boolean | "tasks" } = {},
     ): Promise<T | undefined> => {
       setActionsInFlight((count) => count + 1);
       try {
         const result = await action();
         setNotice(message);
-        await client.invalidateQueries({ queryKey: ["workspace"] });
-        await client.invalidateQueries({ queryKey: ["tasks"] });
+        if (refresh === "tasks") {
+          await client.invalidateQueries({ queryKey: ["tasks"] });
+        } else if (refresh) {
+          await Promise.all([
+            client.invalidateQueries({ queryKey: ["workspace"] }),
+            client.invalidateQueries({ queryKey: ["tasks"] }),
+          ]);
+        }
         return result;
       } catch (e) {
         reportFrontendError("ui.action", e);
         setNotice(errorText(e));
-        await client.invalidateQueries({ queryKey: ["workspace"] });
+        if (refresh === true)
+          await client.invalidateQueries({ queryKey: ["workspace"] });
         return undefined;
       } finally {
         setActionsInFlight((count) => count - 1);
@@ -215,6 +236,7 @@ export function useActions() {
   );
   return {
     act,
+    acceptWorkspaceDelta: workspaceSync(client).accept,
     applyResources,
     busy: actionsInFlight > 0,
     notice,

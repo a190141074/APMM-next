@@ -80,19 +80,22 @@ export function ResourceSearch({
             setOpen(true);
           }}
           onKeyDown={(e) => {
+            // 中文输入法组合期间，回车和方向键由输入法选词。
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
+              return;
             if (e.key === "Escape") setOpen(false);
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setOpen(true);
               setIndex((i) =>
-                Math.max(0, Math.min(i + 1, suggestions.length - 1)),
+                open ? Math.max(0, Math.min(i + 1, suggestions.length - 1)) : 0,
               );
             }
             if (e.key === "ArrowUp") {
               e.preventDefault();
               setIndex((i) => Math.max(0, i - 1));
             }
-            if (e.key === "Enter" && suggestions[index]) {
+            if (open && e.key === "Enter" && suggestions[index]) {
               e.preventDefault();
               choose(suggestions[index].row);
             }

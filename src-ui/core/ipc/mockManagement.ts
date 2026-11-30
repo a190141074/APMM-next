@@ -132,13 +132,23 @@ export function mockManagement(
     else if (command === IPC.rename_file) {
       f.sourceName = args.args.name;
       value = f.sourceName;
-    } else if (!args.keepCurrent) {
+    } else {
       const to = workspace.resources.find(
-        (r) => r.canonical === args.target.canonical,
+        (r) => r.entityId === args.target.heroId && r.section === args.target.sectionKey
+          && r.canonical === args.target.canonical,
       );
       if (!to) throw Error("槽位不存在");
-      r.files = r.files.filter((x) => x !== f);
-      to.files.push(f);
+      if (f.classification) f.classification.pending = null;
+      if (!args.keepCurrent && r !== to) {
+        r.files = r.files.filter((x) => x !== f);
+        if (r.activeHash === f.hash) {
+          r.activeHash = null;
+          r.disabled = false;
+        }
+        if (!to.files.some((candidate) => candidate.hash === f.hash)) to.files.push(f);
+      }
+      value = { baseRevision: workspace.revision, revision: ++workspace.revision,
+        resources: args.keepCurrent || r === to ? [r] : [r, to], removedKeys: [], fullRefresh: false };
     }
   } else return { handled: false };
   return { handled: true, value: structuredClone(value) };

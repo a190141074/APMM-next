@@ -35,7 +35,9 @@ export default function AboutPage({
       rel="noreferrer"
       onClick={(e) => {
         e.preventDefault();
-        void act(() => api.openExternal(url), "已打开项目页面");
+        void act(() => api.openExternal(url), "已打开项目页面", {
+          refresh: false,
+        });
       }}
     >
       {title}

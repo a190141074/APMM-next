@@ -1,3 +1,4 @@
+/* Modified by OpenAI - 2026-12-01 */
 @import "./workshop-cards.css";
 .overview-social-row {
   display: grid;
@@ -97,6 +98,14 @@
 }
 .author-file small {
   display: block;
+}
+.author-slot-options {
+  display: grid;
+  gap: 6px;
+}
+.author-slot-options .button {
+  justify-content: flex-start;
+  text-align: start;
 }
 .author-mode {
   white-space: nowrap;

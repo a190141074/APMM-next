@@ -1,8 +1,8 @@
-// 原生拖入反馈独立于页面筛选；悬停请求带代次，关闭和切页时丢弃旧结果。
-import { useCallback, useEffect, useRef, useState } from "react";
+// 悬停只命中鼠标下的元素，松开后才为没有明确部位的 PNG 匹配归属。修改于 2026-12-01。
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { appService } from "../core/services/app";
-import { useDrop } from "./useApp";
+import { syncTaskCompletion, useDrop } from "./useApp";
 import {
   dropSummary,
   dropMatchingMessage,
@@ -10,19 +10,9 @@ import {
   rowTarget,
   type DropEvent,
 } from "../core/domain/dropImport";
-import type { ImageDropMatch } from "../core/ipc/generated/ImageDropMatch";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
-import type { ImportTarget } from "../core/domain/packages";
 
-export function useResourceDrop({
-  resources,
-  route,
-  blocked,
-  onUnknown,
-  onPackages,
-  onPluginArchives,
-  notice,
-}: {
+type Options = {
   resources: ResourceRecord[];
   route: string;
   blocked: boolean;
@@ -30,179 +20,130 @@ export function useResourceDrop({
   onPackages: (paths: string[]) => void;
   onPluginArchives: (paths: string[]) => void;
   notice: (message: string) => void;
-}) {
+};
+
+export function useResourceDrop(options: Options) {
   const client = useQueryClient();
-  const [feedback, setFeedback] = useState<{
-    message: string;
-    keys: string[];
-  } | null>(null);
-  const current = useRef({
-    resources,
-    route,
-    blocked,
-    onUnknown,
-    onPackages,
-    onPluginArchives,
-    notice,
-  });
-  current.current = {
-    resources,
-    route,
-    blocked,
-    onUnknown,
-    onPackages,
-    onPluginArchives,
-    notice,
-  };
-  const session = useRef({
-    generation: 0,
-    paths: [] as string[],
-    matches: [] as ImageDropMatch[],
-    position: undefined as DropEvent["position"],
-    active: false,
-    ready: false,
-  });
-  const busy = useRef(false);
-  const submission = useRef(0);
+  const byKey = useMemo(
+    () => new Map(options.resources.map((row) => [row.key, row])),
+    [options.resources],
+  );
+  const current = useRef({ ...options, byKey });
+  current.current = { ...options, byKey };
+  const [feedback, setFeedback] = useState<{ message: string } | null>(null);
   const [importing, setImporting] = useState(false);
+  const hover = useRef({
+    active: false,
+    hasImages: false,
+    hasPackages: false,
+    hasOther: false,
+    position: undefined as DropEvent["position"],
+    frame: 0,
+    message: "",
+    element: null as HTMLElement | null,
+  });
+  const generation = useRef(0);
   const abort = useRef(new AbortController());
+
   const clear = useCallback(() => {
-    session.current.generation++;
-    session.current.active = false;
-    session.current.paths = [];
-    session.current.matches = [];
-    session.current.ready = false;
-    setFeedback(null);
+    const state = hover.current;
+    cancelAnimationFrame(state.frame);
+    state.frame = 0;
+    state.active = false;
+    state.element?.classList.remove("resource-drop-target");
+    state.element = null;
+    if (state.message) setFeedback(null);
+    state.message = "";
   }, []);
-  const landing = useCallback(
-    (position: DropEvent["position"]): ImportTarget | undefined => {
-      if (!position) return;
-      const key = document
-        .elementFromPoint(position.x, position.y)
-        ?.closest<HTMLElement>("[data-drop-resource-key]")
-        ?.dataset.dropResourceKey;
-      const row = current.current.resources.find((r) => r.key === key);
-      return row ? rowTarget(row) : undefined;
-    },
+
+  const hit = useCallback((position: DropEvent["position"]) => {
+    const element =
+      position && document.elementFromPoint(position.x, position.y);
+    const slot =
+      element?.closest<HTMLElement>("[data-drop-resource-key]") ?? null;
+    const row =
+      slot?.dataset.dropResourceKey &&
+      current.current.byKey.get(slot.dataset.dropResourceKey);
+    return {
+      slot,
+      row: row || undefined,
+      market:
+        current.current.route === "auxiliary" &&
+        !!element?.closest('[data-plugin-drop-zone="true"]'),
+    };
+  }, []);
+
+  const blocked = useCallback(
+    () =>
+      current.current.blocked ||
+      !!document.querySelector('[role="dialog"], dialog[open]'),
     [],
   );
-  const pluginDropTarget = useCallback((position: DropEvent["position"]) => {
-    if (current.current.route !== "auxiliary" || !position) return false;
-    return !!document
-      .elementFromPoint(position.x, position.y)
-      ?.closest('[data-plugin-drop-zone="true"]');
-  }, []);
   const show = useCallback(() => {
-    const state = session.current;
+    const state = hover.current;
+    state.frame = 0;
     if (!state.active) return;
-    if (pluginDropTarget(state.position)) {
-      setFeedback({
-        message: "松开放入插件 ZIP，识别通过后将进入安装任务队列",
-        keys: [],
-      });
-      return;
+    const { row, slot, market } = hit(state.position);
+    let message: string;
+    let element: HTMLElement | null = null;
+    if (blocked() || appService.fileIntakeBusy)
+      message = "请先完成当前对话框或导入";
+    else if (market) message = "松开放入插件 ZIP，识别通过后将进入安装任务队列";
+    else {
+      const parts: string[] = [];
+      if (state.hasImages) {
+        if (row) {
+          element = slot;
+          parts.push(
+            `松开导入到 ${row.entityName} · ${row.resourceLabel || row.sectionLabel} (${row.canonical})`,
+          );
+        } else parts.push("松开后按名称识别 PNG");
+      }
+      if (state.hasPackages) parts.push("松开导入 APMod");
+      if (state.hasOther) parts.push("仅支持 PNG／APMod");
+      message = parts.join("；") || "松开导入 PNG／APMod";
+      if (!appService.native) message += "（浏览器预览，请在桌面版导入）";
     }
-    const blocked =
-      current.current.blocked ||
-      busy.current ||
-      !!document.querySelector('[role="dialog"]');
-    if (blocked || (appService.native && !state.ready)) {
-      setFeedback({
-        message: blocked ? "请先完成当前对话框或导入" : "正在匹配拖入文件名…",
-        keys: [],
-      });
-      return;
+    if (state.element !== element) {
+      state.element?.classList.remove("resource-drop-target");
+      element?.classList.add("resource-drop-target");
+      state.element = element;
     }
-    const target = landing(state.position);
-    const plan = planDrop(
-      state.paths,
-      state.matches,
-      target,
-      current.current.resources,
-    );
-    const destinations = [
-      ...new Set(Object.values(plan.targets).map((t) => t.canonical)),
-    ];
-    const keys = current.current.resources
-      .filter((r) => destinations.includes(r.canonical))
-      .map((r) => r.key);
-    let message = destinations.length
-      ? `松开导入到 ${destinations
-          .map((cn) => {
-            const r = current.current.resources.find((r) => r.canonical === cn);
-            return r
-              ? `${r.entityName} · ${r.resourceLabel || r.sectionLabel} (${cn})`
-              : cn;
-          })
-          .join("、")}`
-      : "松开导入 PNG／APMod，未知 PNG 将选择归属";
-    const diagnostics = plan.diagnostics.filter(
-      (d) => d.status === "ambiguous" || d.status === "rejected",
-    );
-    if (diagnostics.length)
-      message += `；${diagnostics.slice(0, 3).map(dropMatchingMessage).join("；")}${diagnostics.length > 3 ? "等" : ""}`;
-    if (plan.unknown.length && destinations.length)
-      message += `；另有 ${plan.unknown.length} 个 PNG 需要选择归属`;
-    if (plan.packages.length)
-      message += `；${plan.packages.length} 个 APMod 将进入包向导`;
-    if (plan.unsupported.length)
-      message += `；${plan.unsupported.length} 个文件不支持，仅支持 PNG／APMod`;
-    if (!appService.native) message += "（浏览器预览，请在桌面版导入）";
-    if (current.current.blocked || busy.current) message = "请先完成当前导入";
-    setFeedback({
-      message,
-      keys: current.current.blocked || busy.current ? [] : keys,
-    });
-  }, [landing, pluginDropTarget]);
+    if (state.message !== message) {
+      state.message = message;
+      setFeedback({ message });
+    }
+  }, [blocked, hit]);
+
   const handler = useCallback(
     (event: DropEvent) => {
+      const state = hover.current;
       if (event.type === "leave") {
         clear();
         return;
       }
-      session.current.position = event.position;
       if (event.type === "enter") {
-        clear();
-        session.current.active = true;
-        session.current.paths = event.paths || [];
-        session.current.ready = !appService.native;
-        const generation = session.current.generation;
-        if (appService.native)
-          void appService
-            .matchDrop(session.current.paths)
-            .then((matches) => {
-              if (
-                session.current.generation !== generation ||
-                !session.current.active
-              )
-                return;
-              session.current.matches = matches;
-              session.current.ready = true;
-              show();
-            })
-            .catch(() => {
-              /* 松开时重新匹配，悬停失败不猜名称归属。 */
-            });
-        show();
+        state.active = true;
+        const paths = event.paths || [];
+        state.hasImages =
+          !paths.length || paths.some((path) => /\.png$/i.test(path));
+        state.hasPackages = paths.some((path) => /\.apmod$/i.test(path));
+        state.hasOther = paths.some((path) => !/\.(png|apmod)$/i.test(path));
+      }
+      if (event.type === "enter" || event.type === "over") {
+        state.position = event.position;
+        if (state.active && !state.frame)
+          state.frame = requestAnimationFrame(show);
         return;
       }
-      if (event.type === "over") {
-        show();
-        return;
-      }
-      const target = landing(event.position);
+      const { row, market } = hit(event.position);
       const paths = event.paths || [];
-      const droppedOnPluginMarket = pluginDropTarget(event.position);
       clear();
-      if (
-        current.current.blocked ||
-        busy.current ||
-        document.querySelector('[role="dialog"]')
-      ) {
+      if (blocked() || appService.fileIntakeBusy) {
         current.current.notice("请先完成当前对话框或导入");
         return;
       }
-      if (droppedOnPluginMarket) {
+      if (market) {
         const archives = paths.filter((path) => /\.zip$/i.test(path));
         if (archives.length) current.current.onPluginArchives(archives);
         else current.current.notice("插件市场只接收 .zip 插件包");
@@ -214,19 +155,23 @@ export function useResourceDrop({
         );
         return;
       }
-      busy.current = true;
+      const target = row && rowTarget(row);
+      const release = appService.beginFileIntake();
+      if (!release) return;
       setImporting(true);
-      const generation = submission.current;
+      const version = generation.current;
+      const { signal } = abort.current;
+      const stale = () => signal.aborted || version !== generation.current;
       void (async () => {
         try {
-          const matches = await appService.matchDrop(paths);
-          // 匹配等待期间可能切页、卸载或打开对话框，旧结果不得继续触发导入和归属步骤。
-          if (abort.current.signal.aborted || generation !== submission.current)
-            return;
-          if (
-            current.current.blocked ||
-            document.querySelector('[role="dialog"]')
-          ) {
+          const images = target
+            ? []
+            : paths.filter((path) => /\.png$/i.test(path));
+          const matches = images.length
+            ? await appService.matchDrop(images)
+            : [];
+          if (stale()) return;
+          if (blocked()) {
             current.current.notice("请先完成当前对话框或导入");
             return;
           }
@@ -244,11 +189,35 @@ export function useResourceDrop({
               `不支持：${plan.unsupported.map((p) => p.split(/[\\/]/).pop()).join("、")}；仅支持 PNG／APMod`,
             );
           if (plan.known.length) {
+            current.current.notice(
+              target
+                ? `正在将 ${plan.known.length} 张 PNG 加入 ${target.canonical}…`
+                : `正在导入 ${plan.known.length} 张 PNG…`,
+            );
+            // 名称规则命中的文件继续由后端自动归类，只有落点和智能消歧结果需要提交目标。
+            const targets = target
+              ? plan.targets
+              : Object.fromEntries(
+                  plan.diagnostics
+                    .filter((d) => d.status === "matched")
+                    .map((d) => [d.path, plan.targets[d.path]]),
+                );
             try {
               const results = await appService.importDrop(
                 plan.known,
-                plan.targets,
-                abort.current.signal,
+                targets,
+                signal,
+                undefined,
+                {
+                  onComplete: (task) => {
+                    void syncTaskCompletion(client, task).catch((error) => {
+                      if (!stale())
+                        current.current.notice(
+                          "导入任务已结束，刷新列表失败：" + String(error),
+                        );
+                    });
+                  },
+                },
               );
               messages.push(dropSummary(results));
               for (const r of results)
@@ -259,67 +228,37 @@ export function useResourceDrop({
             } catch (error) {
               messages.push(`PNG 导入未完成：${String(error)}`);
             }
-            await client.invalidateQueries({ queryKey: ["workspace"] });
           }
-          if (abort.current.signal.aborted || generation !== submission.current)
-            return;
-          if (messages.length) current.current.notice(messages.join("；"));
-          if (
-            current.current.blocked ||
-            document.querySelector('[role="dialog"]')
-          ) {
-            if (plan.unknown.length || plan.packages.length)
-              current.current.notice(
-                [
-                  ...messages,
-                  "请先完成当前对话框，再重新拖入尚未处理的文件",
-                ].join("；"),
-              );
-            return;
-          }
-          if (plan.unknown.length)
+          if (stale()) return;
+          if ((plan.unknown.length || plan.packages.length) && blocked())
+            messages.push("请先完成当前对话框，再重新拖入尚未处理的文件");
+          else if (plan.unknown.length)
             current.current.onUnknown(plan.unknown, plan.packages);
           else if (plan.packages.length)
             current.current.onPackages(plan.packages);
+          if (messages.length) current.current.notice(messages.join("；"));
         } catch (error) {
-          if (
-            !abort.current.signal.aborted &&
-            generation === submission.current
-          )
-            current.current.notice(String(error));
+          if (!stale()) current.current.notice(String(error));
         } finally {
-          busy.current = false;
-          if (!abort.current.signal.aborted) setImporting(false);
+          release();
+          if (!signal.aborted) setImporting(false);
         }
       })();
     },
-    [clear, client, landing, pluginDropTarget, show],
+    [blocked, clear, client, hit, show],
   );
+
   useDrop(handler);
   useEffect(() => {
-    // 原生拖入结束后的 leave 只清悬停；仅切页或阻塞变化取消尚未提交的导入。
-    submission.current++;
+    generation.current++;
     clear();
-  }, [route, blocked, clear]);
+  }, [options.route, options.blocked, clear]);
   useEffect(() => {
     abort.current = new AbortController();
     return () => {
       abort.current.abort();
-      submission.current++;
-      session.current.generation++;
-      session.current.active = false;
+      clear();
     };
-  }, []);
-  useEffect(() => {
-    const elements =
-      feedback?.keys.flatMap((key) =>
-        [
-          ...document.querySelectorAll<HTMLElement>("[data-drop-resource-key]"),
-        ].filter((e) => e.dataset.dropResourceKey === key),
-      ) || [];
-    elements.forEach((e) => e.classList.add("resource-drop-target"));
-    return () =>
-      elements.forEach((e) => e.classList.remove("resource-drop-target"));
-  }, [feedback]);
+  }, [clear]);
   return { feedback, importing };
 }

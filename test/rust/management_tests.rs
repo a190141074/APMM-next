@@ -343,3 +343,81 @@ fn management_classification_transaction_merge_metadata_and_failure() {
     assert_eq!(fs::read_dir(game).unwrap().count(), 0);
     staging::remove(root).unwrap();
 }
+
+#[test]
+fn management_classification_applied_platform_stays_in_land_after_rescan() {
+    let (root, game, vault, mut lib) = fixture();
+    let from = slot("UT_Platform_115");
+    let to = slot("UT_Land_114");
+    let moving = add(&mut lib, &vault, &from, "UT_Platform_115.png", 41);
+    let existing = add(&mut lib, &vault, &to, "UT_Land_114.png", 42);
+    for (s, file) in [(&from, &moving), (&to, &existing)] {
+        get_resource(
+            &mut lib,
+            &s.category,
+            &s.hero_id,
+            &s.section_key,
+            &s.canonical,
+        )
+        .active_hash = Some(file.hash.clone());
+        fs::copy(vault_path(&vault, file), game.join(&file.source_name)).unwrap();
+    }
+    candidate_management::move_candidate(&mut lib, &vault, &from, &moving.hash, &to, true, |_| {
+        Ok(())
+    })
+    .unwrap();
+    candidate_management::move_candidate(&mut lib, &vault, &from, &moving.hash, &to, true, |_| {
+        panic!("已完成的归属重试不应再次提交索引。")
+    })
+    .unwrap();
+    assert!(get_resource(
+        &mut lib,
+        &from.category,
+        &from.hero_id,
+        &from.section_key,
+        &from.canonical
+    )
+    .active_hash
+    .is_none());
+    for _ in 0..2 {
+        directory_sync::synchronize_with(&mut lib, &vault, &game, |_| Ok(())).unwrap();
+        assert!(candidate_management::file_mut(&mut lib, &from, &moving.hash).is_err());
+        let dest = candidate_management::file_mut(&mut lib, &to, &moving.hash).unwrap();
+        assert_eq!(sha256_file(&vault_path(&vault, dest)).unwrap(), moving.hash);
+        assert_eq!(
+            get_resource(
+                &mut lib,
+                &to.category,
+                &to.hero_id,
+                &to.section_key,
+                &to.canonical
+            )
+            .active_hash
+            .as_deref(),
+            Some(existing.hash.as_str())
+        );
+    }
+    assert_eq!(
+        sha256_file(&game.join("UT_Platform_115.png")).unwrap(),
+        moving.hash
+    );
+    assert_eq!(
+        sha256_file(&game.join("UT_Land_114.png")).unwrap(),
+        existing.hash
+    );
+    staging::remove(root).unwrap();
+}
+
+#[test]
+fn management_classification_merges_shared_legacy_file_without_removing_it() {
+    let (root, _, vault, mut lib) = fixture();
+    let from = slot("cursor_up");
+    let to = slot("cursor_down");
+    let f = add(&mut lib, &vault, &from, "shared.png", 63);
+    candidate_management::put_candidate(&mut lib, &to, f.clone());
+    candidate_management::move_candidate(&mut lib, &vault, &from, &f.hash, &to, true, |_| Ok(()))
+        .unwrap();
+    let remaining = candidate_management::file_mut(&mut lib, &to, &f.hash).unwrap();
+    assert_eq!(sha256_file(&vault_path(&vault, remaining)).unwrap(), f.hash);
+    staging::remove(root).unwrap();
+}

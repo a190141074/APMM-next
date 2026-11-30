@@ -7,9 +7,14 @@ export function mergeTasks(
   incoming: TaskSnapshot[] = [],
 ) {
   const tasks = new Map(previous.map((t) => [t.id, t]));
+  let changed = false;
   for (const t of incoming) {
     const old = tasks.get(t.id);
-    if (!old || old.revision < t.revision) tasks.set(t.id, t);
+    if (!old || old.revision < t.revision) {
+      tasks.set(t.id, t);
+      changed = true;
+    }
   }
+  if (!changed) return previous;
   return [...tasks.values()].sort((a, b) => a.id.localeCompare(b.id));
 }

@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 //! 草稿、不可变快照和来源协议的隔离文件验证，不调用真实系统凭据库。
 use super::*;
 
@@ -241,7 +242,11 @@ fn author_offline_export_restore_without_credentials() {
     let preview =
         tauri::async_runtime::block_on(snapshot::author_preflight(draft.id.clone())).unwrap();
     let export = root.join("submission.zip");
-    snapshot::author_export(preview.id.clone(), export.to_string_lossy().into()).unwrap();
+    let export_package = || tauri::async_runtime::block_on(snapshot::author_export(
+        preview.id.clone(),
+        export.to_string_lossy().into(),
+    ));
+    export_package().unwrap();
     let receipts = store::author_state().unwrap().receipts;
     assert_eq!(
         receipts
@@ -251,7 +256,7 @@ fn author_offline_export_restore_without_credentials() {
             .status,
         "exported"
     );
-    assert!(snapshot::author_export(preview.id.clone(), export.to_string_lossy().into()).is_err());
+    assert!(export_package().is_err());
     let empty = store::author_new(None).unwrap();
     let restored = offline::import(&empty.id, &export).unwrap().unwrap();
     assert_eq!(restored.metadata, draft.metadata);

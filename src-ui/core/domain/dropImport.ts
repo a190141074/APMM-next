@@ -1,4 +1,4 @@
-// 拖入按完整目录规则、明确落点、未知归属依次分流，页面筛选不参与判断。
+// 明确落点直接决定整批图片的归属，只有空白落点需要查询完整目录。修改于 2026-12-01。
 import type { ImageDropMatch } from "../ipc/generated/ImageDropMatch";
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 import type { ImportTarget } from "./packages";
@@ -18,7 +18,7 @@ export type DropEvent = {
 export type DropTarget = ImportTarget | { temporary: true };
 export type DropMatchDiagnostic = MatchResult & {
   path: string;
-  assignedBy: "matching" | "landing" | "selection";
+  assignedBy: "matching" | "selection";
 };
 export type DropResult = {
   file: string;
@@ -46,10 +46,26 @@ export function planDrop(
 ) {
   const pathKey = (path: string) => path.replaceAll("\\", "/").toLowerCase();
   const unique = [...new Map(paths.map((p) => [pathKey(p), p])).values()];
+  const images = unique.filter((p) => /\.png$/i.test(p));
+  const other = {
+    packages: uniquePackages(unique),
+    unsupported: unique.filter((p) => !/\.(png|apmod)$/i.test(p)),
+  };
+  const diagnostics: DropMatchDiagnostic[] = [];
+  if (landing)
+    return {
+      ...other,
+      known: images,
+      unknown: [] as string[],
+      targets: Object.fromEntries(images.map((path) => [path, landing])),
+      diagnostics,
+    };
   const rules = new Map(matches.map((m) => [pathKey(m.path), m.target]));
-  const candidates = resources.filter(
-    (row) => row.applicationSlot && row.section !== "temporary",
-  );
+  const candidates = images.some((path) => rules.get(pathKey(path)) === null)
+    ? resources.filter(
+        (row) => row.applicationSlot && row.section !== "temporary",
+      )
+    : [];
   const matchRows = candidates.map((row) => ({
     key: row.key,
     canonical: row.canonical,
@@ -59,14 +75,12 @@ export function planDrop(
     name: row.entityName,
     aliases: row.aliases,
   }));
-  const images = unique.filter((p) => /\.png$/i.test(p));
   const targets: Record<string, ImportTarget> = {};
   const known: string[] = [],
     unknown: string[] = [];
-  const diagnostics: DropMatchDiagnostic[] = [];
   for (const path of images) {
     const rule = rules.get(pathKey(path));
-    // 后端完整文件名规则永远优先；没有返回结果时也不猜测请求是否完成。
+    // 空白落点先用完整文件名规则，只有后端明确返回未知时才运行智能匹配。
     const smart =
       rule === null
         ? matchPlayerResource(
@@ -91,14 +105,12 @@ export function planDrop(
         }
       : matched
         ? rowTarget(matched)
-        : smart?.status === "rejected"
-          ? undefined
-          : landing;
+        : undefined;
     if (smart)
       diagnostics.push({
         ...smart,
         path,
-        assignedBy: matched ? "matching" : target ? "landing" : "selection",
+        assignedBy: matched ? "matching" : "selection",
       });
     if (target) {
       known.push(path);
@@ -110,12 +122,11 @@ export function planDrop(
     unknown,
     targets,
     diagnostics,
-    packages: uniquePackages(unique),
-    unsupported: unique.filter((p) => !/\.(png|apmod)$/i.test(p)),
+    ...other,
   };
 }
 
-/** 诊断区分智能命中、玩家明确落点和待选择，不把人工消歧描述为智能成功。 */
+/** 只解释空白落点的智能匹配结果。 */
 export function dropMatchingMessage(diagnostic: DropMatchDiagnostic): string {
   const name = diagnostic.path.split(/[\\/]/).pop() || diagnostic.path;
   if (diagnostic.status === "matched") return `${name}：已唯一匹配资源`;
@@ -125,7 +136,7 @@ export function dropMatchingMessage(diagnostic: DropMatchDiagnostic): string {
     diagnostic.status === "ambiguous"
       ? `${diagnostic.candidates.length} 个候选符合匹配规则`
       : "未找到唯一匹配";
-  return `${name}：${reason}，${diagnostic.assignedBy === "landing" ? "由明确落点指定归属" : "请继续选择归属"}`;
+  return `${name}：${reason}，请继续选择归属`;
 }
 export function dropSummary(results: DropResult[]) {
   const count = {

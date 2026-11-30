@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-01
 import { classifyImageRow } from "../core/domain/importClassification";
 // 导入导出向导管理临时队列；任务完成后才展示真实统计，关闭时释放未提交队列。
 import { useState, useEffect, useRef } from "react";
@@ -85,65 +86,73 @@ function LegacyPackageDialog({
     };
   }, [api]);
   async function inspect() {
-    await act(async () => {
-      if (queue.current) {
-        await api.command(IPC.package_import_queue_cancel, {
-          args: { queueId: queue.current },
-        });
-        queue.current = "";
-      }
-      let previews: any[] = [];
-      if (mode === "export") {
-        const candidates = await api.command(IPC.package_export_candidates);
-        previews = (
-          Array.isArray(candidates) ? candidates : candidates.files || []
-        ).map((x: any, i: number) => ({ ...x, id: String(i) }));
-      } else {
-        const packages = uniquePackages(paths);
-        const images = paths.filter((p) => p.toLowerCase().endsWith(".png"));
-        if (packages.length) {
-          const begin = await api.command(IPC.package_import_queue_begin);
-          queue.current = begin.queueId;
-          try {
-            for (const path of packages)
-              await api.command(IPC.package_import_queue_add, {
-                args: {
-                  queueId: begin.queueId,
-                  path,
-                  password: passwords[path] || password,
-                },
-              });
-            previews = (
-              await api.command(IPC.package_import_queue_preview, {
-                args: { queueId: begin.queueId },
-              })
-            ).files;
-          } catch (e) {
-            await api.command(IPC.package_import_queue_cancel, {
-              args: { queueId: begin.queueId },
-            });
-            queue.current = "";
-            throw e;
-          }
-        }
-        if (images.length)
-          previews.push(
-            ...(await api.command(IPC.images_inspect, {
-              paths: images,
-              target,
-            })),
-          );
-      }
-      setRows(previews);
-      setSelected(
-        new Set(
-          previews
-            .filter((x) => x.status !== "duplicate" && x.status !== "error")
-            .map((x) => x.id),
-        ),
-      );
+    if (mode === "export" && rows.length) {
       setStep(1);
-    }, "识别完成");
+      return;
+    }
+    await act(
+      async () => {
+        if (queue.current) {
+          await api.command(IPC.package_import_queue_cancel, {
+            args: { queueId: queue.current },
+          });
+          queue.current = "";
+        }
+        let previews: any[] = [];
+        if (mode === "export") {
+          const candidates = await api.command(IPC.package_export_candidates);
+          previews = (
+            Array.isArray(candidates) ? candidates : candidates.files || []
+          ).map((x: any, i: number) => ({ ...x, id: String(i) }));
+        } else {
+          const packages = uniquePackages(paths);
+          const images = paths.filter((p) => p.toLowerCase().endsWith(".png"));
+          if (packages.length) {
+            const begin = await api.command(IPC.package_import_queue_begin);
+            queue.current = begin.queueId;
+            try {
+              for (const path of packages)
+                await api.command(IPC.package_import_queue_add, {
+                  args: {
+                    queueId: begin.queueId,
+                    path,
+                    password: passwords[path] || password,
+                  },
+                });
+              previews = (
+                await api.command(IPC.package_import_queue_preview, {
+                  args: { queueId: begin.queueId },
+                })
+              ).files;
+            } catch (e) {
+              await api.command(IPC.package_import_queue_cancel, {
+                args: { queueId: begin.queueId },
+              });
+              queue.current = "";
+              throw e;
+            }
+          }
+          if (images.length)
+            previews.push(
+              ...(await api.command(IPC.images_inspect, {
+                paths: images,
+                target,
+              })),
+            );
+        }
+        setRows(previews);
+        setSelected(
+          new Set(
+            previews
+              .filter((x) => x.status !== "duplicate" && x.status !== "error")
+              .map((x) => x.id),
+          ),
+        );
+        setStep(1);
+      },
+      mode === "export" ? "" : "识别完成",
+      { refresh: false },
+    );
   }
   async function reviewSelection(_next: Set<string>) {
     if (locked || mode !== "import") throw new Error("当前操作尚未结束");
@@ -237,14 +246,15 @@ function LegacyPackageDialog({
             total,
             await runTask(
               format === "apmod" ? "package-export" : "quick-export",
-              {
-                destination,
-                password,
-                items,
-                mode: "zip",
-                includeApplicationState: apply,
-                maxVolumeBytes: 512 * 1024 * 1024,
-              },
+              format === "apmod"
+                ? {
+                    destination,
+                    password,
+                    items,
+                    includeApplicationState: apply,
+                    maxVolumeBytes: 512 * 1024 * 1024,
+                  }
+                : { destination, mode: "zip", items },
             ),
             items.length,
           );
@@ -321,7 +331,7 @@ function LegacyPackageDialog({
       <div className="steps">
         {[
           mode === "import" ? "添加文件" : "选择格式",
-          "识别与选择",
+          mode === "export" ? "选择候选" : "识别与选择",
           "处理结果",
         ].map((s, i) => (
           <span className={step === i ? "active" : ""} key={s}>
@@ -337,18 +347,22 @@ function LegacyPackageDialog({
               <button
                 className="file-picker"
                 onClick={() =>
-                  void act(async () => {
-                    const files = await api.chooseFiles(
-                      target ? "images" : importKind,
-                    );
-                    if (files)
-                      setPaths((p) => [
-                        ...new Set([
-                          ...p,
-                          ...(Array.isArray(files) ? files : [files]),
-                        ]),
-                      ]);
-                  })
+                  void act(
+                    async () => {
+                      const files = await api.chooseFiles(
+                        target ? "images" : importKind,
+                      );
+                      if (files)
+                        setPaths((p) => [
+                          ...new Set([
+                            ...p,
+                            ...(Array.isArray(files) ? files : [files]),
+                          ]),
+                        ]);
+                    },
+                    "",
+                    { refresh: false },
+                  )
                 }
               >
                 <FolderOpen size={38} />
@@ -479,17 +493,19 @@ function LegacyPackageDialog({
             }
             queue={queue.current}
           />
-          <label className="check-field">
-            <input
-              type="checkbox"
-              disabled={locked}
-              checked={apply}
-              onChange={(e) => setApply(e.target.checked)}
-            />
-            {mode === "export"
-              ? "附带应用状态"
-              : "应用包内所选 Mod（图片仅导入）"}
-          </label>
+          {(mode !== "export" || format === "apmod") && (
+            <label className="check-field">
+              <input
+                type="checkbox"
+                disabled={locked}
+                checked={apply}
+                onChange={(e) => setApply(e.target.checked)}
+              />
+              {mode === "export"
+                ? "附带应用状态"
+                : "应用包内所选 Mod（图片仅导入）"}
+            </label>
+          )}
           <div className="dialog-footer">
             <button
               className="button"

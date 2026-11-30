@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 export async function verifyManagementAbout({ page, output, checks }) {
-  await page.getByRole("button", { name: "关于", exact: true }).click();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("tab", { name: "关于", exact: true }).click();
   await page.setViewportSize({ width: 1122, height: 743 });
   await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
   await page.waitForTimeout(220);

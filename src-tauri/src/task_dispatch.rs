@@ -92,6 +92,7 @@ pub fn task_execute(
                 "images-import" => {
                     let handle = app.clone();
                     let input = args.clone();
+                    let task_id = id.clone();
                     tauri::async_runtime::spawn_blocking(move || {
                         let paths: Vec<String> = serde_json::from_value(input["paths"].clone())
                             .map_err(|e| e.to_string())?;
@@ -106,7 +107,10 @@ pub fn task_execute(
                             }
                         }
                         crate::tasks::commit_phase(&handle)?;
-                        let output = crate::image_import::import_selected(input, handle.state())?;
+                        let (output, revision) = crate::image_import::import_task(input, &handle)?;
+                        if let Some(revision) = revision {
+                            handle.state::<crate::tasks::TaskManager>().record_workspace_revision(&task_id, revision);
+                        }
                         // 图片导入允许逐项失败，保留每项结果供结果页准确统计和定位。
                         Ok::<Value, String>(json!(output))
                     })
@@ -216,7 +220,10 @@ pub fn task_execute(
             }
         }
         .await;
-        crate::resource_rules::reload_catalog_names();
+        // 提取工具可能更新 assets/maps，即使部分失败也要重新读取已落盘的名称。
+        if kind == "aux-run" || kind == "migration" {
+            crate::resource_rules::reload_catalog_names();
+        }
         app.state::<crate::tasks::TaskManager>()
             .finish(&app, &id, result);
     });

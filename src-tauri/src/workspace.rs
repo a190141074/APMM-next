@@ -6,6 +6,22 @@ use std::collections::BTreeMap;
 pub(crate) fn snapshot() -> WorkspaceSnapshot {
     snapshot_from_library(&load_library())
 }
+/// 完整快照和定向更新从同一条库记录投影候选、应用标记和文件路径。
+pub(crate) fn set_mod_state(row: &mut ResourceRecord, res: &ResourceEntry, vault: &Path) {
+    row.active_hash = res.active_hash.clone();
+    row.disabled = res.disabled;
+    row.files = res
+        .files
+        .iter()
+        .map(|f| ModFile {
+            hash: f.hash.clone(),
+            source_name: f.source_name.clone(),
+            path: vault_path(vault, f).to_string_lossy().into_owned(),
+            info: Some(f.info.clone()),
+            classification: Some(f.classification.clone()),
+        })
+        .collect();
+}
 pub(crate) fn snapshot_from_library(lib: &Library) -> WorkspaceSnapshot {
     let vd = vault_dir();
     let mut rows: BTreeMap<String, ResourceRecord> = BTreeMap::new();
@@ -54,19 +70,7 @@ pub(crate) fn snapshot_from_library(lib: &Library) -> WorkspaceSnapshot {
                         row.original_status = status;
                         row
                     });
-                    entry.active_hash = res.active_hash.clone();
-                    entry.disabled = res.disabled;
-                    entry.files = res
-                        .files
-                        .iter()
-                        .map(|f| ModFile {
-                            hash: f.hash.clone(),
-                            source_name: f.source_name.clone(),
-                            path: vault_path(&vd, f).to_string_lossy().into_owned(),
-                            info: Some(f.info.clone()),
-                            classification: Some(f.classification.clone()),
-                        })
-                        .collect();
+                    set_mod_state(entry, res, &vd);
                 }
             }
         }

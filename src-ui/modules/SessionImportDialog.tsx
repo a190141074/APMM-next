@@ -83,7 +83,7 @@ export function SessionImportDialog({
       void act(async () => {
         const value = await importSessions.resume(resumeSessionId);
         if (!disposed) adopt(value);
-      });
+      }, "", { refresh: false });
     else
       void api
         .command(IPC.credential_default_password_get)
@@ -135,7 +135,7 @@ export function SessionImportDialog({
       setPasswords({});
       if (!abort.current.signal.aborted) adopt(value);
       void client.invalidateQueries({ queryKey: ["import-sessions"] });
-    }, "分析已保存，请审查当前建议");
+    }, "分析已保存，请审查当前建议", { refresh: false });
   }
   async function save(accept: boolean, selection = selected) {
     const base = current.current;
@@ -190,7 +190,7 @@ export function SessionImportDialog({
     await act(async () => {
       await save(false);
       onClose();
-    }, "会话已保存，可在资源维护中继续");
+    }, "会话已保存，可在资源维护中继续", { refresh: false });
   }
   async function commit() {
     await act(async () => {
@@ -233,7 +233,7 @@ export function SessionImportDialog({
       setPassword("");
       setPasswords({});
       if (!abort.current.signal.aborted) adopt(value);
-    }, "原包与暂存已重新校验，请重新确认当前审查版本");
+    }, "原包与暂存已重新校验，请重新确认当前审查版本", { refresh: false });
   }
   const summary = session ? sessionSummary(session.items) : null;
   const visible = reviewRows(rows, "all").filter(
@@ -269,8 +269,8 @@ export function SessionImportDialog({
                     : chosen
                       ? [chosen]
                       : [];
-                  setPaths([...new Set([...paths, ...additions])]);
-                })
+                  setPaths((previous) => [...new Set([...previous, ...additions])]);
+                }, "", { refresh: false })
               }
             >
               选择文件
@@ -464,7 +464,7 @@ export function SessionImportDialog({
               <button
                 className="button"
                 disabled={locked}
-                onClick={() => void act(() => save(false), "审查选择已保存")}
+                onClick={() => void act(() => save(false), "审查选择已保存", { refresh: false })}
               >
                 保存审查
               </button>

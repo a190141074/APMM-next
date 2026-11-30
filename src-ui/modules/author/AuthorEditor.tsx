@@ -1,5 +1,6 @@
+// Modified by OpenAI - 2026-12-01
 // 草稿编辑、来源选择和提交预览各有独立边界，分类选择引用现有资源槽位。
-import { useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authorService } from "../../core/services/author";
 import type { Work } from "../../core/ipc/generated/Work";
@@ -8,7 +9,8 @@ import type { AuthorPreview } from "../../core/ipc/generated/AuthorPreview";
 import { useAuthorDraft } from "../../hooks/useAuthorDraft";
 import { useActions, useWorkspace } from "../../hooks/useApp";
 import { Modal } from "../../shared/Ui";
-import { ThemedSelect } from "../../shared/ThemedSelect";
+import { AuthorDraftFiles } from "./AuthorDraftFiles";
+import { useAuthorSources } from "./useAuthorSources";
 import { bytes } from "../../core/domain/resources";
 import { AuthorMetadataFields } from "./AuthorMetadataFields";
 import { AuthorCoverEditor } from "./AuthorCoverEditor";
@@ -25,7 +27,11 @@ export function AuthorEditor({
 }) {
   const session = useAuthorDraft(initial);
   const { draft } = session;
-  const { api, act, busy, notice } = useActions();
+  const actions = useActions();
+  const { api, busy, notice } = actions;
+  const act = <T,>(action: () => Promise<T>, message?: string) =>
+    actions.act(action, message, { refresh: false });
+  const sources = useAuthorSources(session, actions);
   const workspace = useWorkspace();
   const author = useQuery({
     queryKey: ["author-state"],
@@ -35,27 +41,17 @@ export function AuthorEditor({
     (work) => work.id === draft.workId,
   )?.published;
   const [preview, setPreview] = useState<AuthorPreview | null>(null);
+  const [exportedPath, setExportedPath] = useState("");
   const [previewPublished, setPreviewPublished] = useState<Work | null>(null);
   const [library, setLibrary] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [path, setPath] = useState("");
-  const [imageSource, setImageSource] = useState(false);
-  const password = useRef<HTMLInputElement>(null);
-  const libraryItems = authorLibraryItems(workspace.data?.resources || []);
-  const addSource = (previewImage: boolean) =>
-    void act(async () => {
-      await session.flush();
-      const files = await api.chooseFiles(previewImage ? "images" : "author");
-      const selected = Array.isArray(files) ? files[0] : files;
-      if (selected) {
-        setImageSource(previewImage);
-        setPath(selected);
-      }
-    }, "");
+  const libraryItems = useMemo(
+    () => (library ? authorLibraryItems(workspace.data?.resources || []) : []),
+    [library, workspace.data?.resources],
+  );
   const setCover = () =>
     void act(async () => {
-      await session.flush();
-      const selected = await api.chooseFiles("images");
+      const selected = await api.chooseFiles("images", false);
       const path = Array.isArray(selected) ? selected[0] : selected;
       if (!path) return;
       await session.flush();
@@ -123,7 +119,7 @@ export function AuthorEditor({
           <button
             className="button"
             disabled={draft.metadataOnly}
-            onClick={() => addSource(false)}
+            onClick={() => sources.choose(false)}
           >
             添加 PNG / ZIP / .apmod
           </button>
@@ -138,106 +134,23 @@ export function AuthorEditor({
             从本地库选择
           </button>
         </div>
-        <div className="author-files">
-          {draft.files.map((file) => (
-            <div className="author-file" key={file.id}>
-              <div>
-                <strong>{file.sourceName}</strong>
-                <small>
-                  {bytes(file.bytes)} · {file.sha256.slice(0, 12)}
-                </small>
-              </div>
-              <ThemedSelect
-                label={`${file.sourceName} 应用槽位`}
-                value={file.canonical}
-                onValueChange={(value) =>
-                  session.edit((d) => ({
-                    ...d,
-                    files: d.files.map((f) =>
-                      f.id === file.id ? { ...f, canonical: value } : f,
-                    ),
-                  }))
-                }
-                options={[
-                  { value: "", label: "请选择分类" },
-                  ...(() => {
-                    const entries = new Map(
-                      (workspace.data?.resources || [])
-                        .filter((r) => r.applicationSlot)
-                        .map((r) => [
-                          r.canonical,
-                          {
-                            value: r.canonical,
-                            label: `${r.entityName} · ${r.resourceLabel || r.canonical}`,
-                          },
-                        ]),
-                    );
-                    if (file.canonical && !entries.has(file.canonical))
-                      entries.set(file.canonical, {
-                        value: file.canonical,
-                        label: file.canonical,
-                      });
-                    return [...entries.values()];
-                  })(),
-                ]}
-              />
-              <ThemedSelect
-                className="publication-file-part"
-                label={`${file.sourceName} 所属子包`}
-                value={file.partId || ""}
-                disabled={draft.metadataOnly}
-                onValueChange={(partId) =>
-                  session.edit((d) => ({
-                    ...d,
-                    files: d.files.map((f) =>
-                      f.id === file.id ? { ...f, partId } : f,
-                    ),
-                  }))
-                }
-                options={[
-                  { value: "", label: "主包" },
-                  ...(draft.metadata.parts || []).map((part) => ({
-                    value: part.id,
-                    label: part.title || part.id,
-                  })),
-                  ...(file.partId &&
-                  !(draft.metadata.parts || []).some(
-                    (part) => part.id === file.partId,
-                  )
-                    ? [
-                        {
-                          value: file.partId,
-                          label: "未匹配子包：" + file.partId,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <button
-                className="text-button"
-                disabled={draft.metadataOnly}
-                onClick={() =>
-                  session.edit((d) => ({
-                    ...d,
-                    files: d.files.filter((f) => f.id !== file.id),
-                  }))
-                }
-              >
-                移除
-              </button>
-            </div>
-          ))}
-        </div>
+        <AuthorDraftFiles
+          files={draft.files}
+          parts={draft.metadata.parts}
+          resources={workspace.data?.resources}
+          disabled={draft.metadataOnly}
+          edit={session.edit}
+        />
         <AuthorCoverEditor
           draft={draft}
           inherited={!!published}
           onCover={setCover}
-          onAdd={() => addSource(true)}
+          onAdd={() => sources.choose(true)}
           onChange={session.edit}
         />
         <AuthorCardPreview draft={draft} published={published} />
       </fieldset>
-      <p role="status">{notice}</p>
+      <p role="status">{notice || sources.progress}</p>
       <p className="muted">
         导出后，通过约定的收稿渠道发送 ZIP。草稿和导出无需服务器。
       </p>
@@ -253,6 +166,7 @@ export function AuthorEditor({
               setPreviewPublished(
                 published ? structuredClone(published) : null,
               );
+              setExportedPath("");
               setPreview(next);
             }, "投稿预检完成")
           }
@@ -260,48 +174,7 @@ export function AuthorEditor({
           预览投稿与导出
         </button>
       </div>
-      {path && (
-        <Modal
-          open
-          title="解析本地来源"
-          onClose={() => {
-            if (!busy && !session.saving) setPath("");
-          }}
-        >
-          <div className="wizard-body">
-            <p>{path.split(/[\\/]/).pop()}</p>
-            {!imageSource && (
-              <label className="field">
-                包密码（加密包填写）
-                <input ref={password} type="password" autoComplete="off" />
-              </label>
-            )}
-            <p role="status">{notice}</p>
-            <button
-              className="button primary"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  const secret = password.current?.value || "";
-                  if (password.current) password.current.value = "";
-                  await session.flush();
-                  session.accept(
-                    await authorService.source(
-                      draft.id,
-                      path,
-                      secret,
-                      imageSource,
-                    ),
-                  );
-                  setPath("");
-                }, "来源已添加")
-              }
-            >
-              解析并添加
-            </button>
-          </div>
-        </Modal>
-      )}
+      {sources.dialog}
       {library && (
         <Modal
           open
@@ -406,7 +279,9 @@ export function AuthorEditor({
             <p>
               此包包含作品资料与原始资源，不包含包密码或管理凭证。导出不代表已交稿。
             </p>
-            <p role="status">{notice}</p>
+            <p role="status">
+              {notice || (exportedPath && `投稿包已导出至 ${exportedPath}`)}
+            </p>
           </div>
           <footer className="wizard-footer">
             <button
@@ -421,11 +296,11 @@ export function AuthorEditor({
                   const dest = await api.saveFile(
                     `${name}-${preview.id.slice(0, 8)}.zip`,
                   );
-                  if (dest) {
-                    await authorService.export(preview.id, dest);
-                    await author.refetch();
-                  } else throw new Error("已取消导出，草稿已保留");
-                }, "投稿包已导出，请通过约定渠道交给维护者")
+                  if (!dest) return;
+                  await authorService.export(preview.id, dest);
+                  setExportedPath(dest);
+                  await author.refetch();
+                }, "")
               }
             >
               导出投稿包

@@ -65,12 +65,33 @@ function commit(
   if (kind === "preset-create")
     return mockManagement(IPC.preset_create, args, workspace).value;
   if (kind === "package-commit") return mockPackageCommit(args, workspace);
-  if (kind === "images-import")
-    return (args.paths || []).map((file: string) => ({
-      file,
-      ok: true,
-      duplicate: true,
-    }));
+  if (kind === "images-import") {
+    const files = new Map(
+      workspace.resources.flatMap((row) =>
+        row.files.map((file) => [file.path, file] as const),
+      ),
+    );
+    return (args.paths || []).map((path: string) => {
+      const source = files.get(path);
+      const target = args.targets?.[path];
+      const row = workspace.resources.find(
+        (item) =>
+          item.entityId === target?.heroId &&
+          item.section === target?.sectionKey &&
+          item.canonical === target?.canonical,
+      );
+      if (!source || !row)
+        return { file: path, ok: false, reason: "预览来源或目标部位不存在" };
+      const duplicate = row.files.some((file) => file.hash === source.hash);
+      if (!duplicate)
+        row.files.push({
+          hash: source.hash,
+          sourceName: source.sourceName,
+          path: source.path,
+        });
+      return { file: source.sourceName, ok: true, duplicate, applied: false };
+    });
+  }
   return {
     files: args.items?.length || 0,
     path: args.destination,

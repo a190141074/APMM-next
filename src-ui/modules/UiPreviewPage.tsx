@@ -1,4 +1,6 @@
+// Modified by OpenAI - 2026-12-01
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { SearchInput } from "../shared/SearchInput";
 
 import { RefreshCw, Store } from "lucide-react";
@@ -55,7 +57,13 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
   const installId = uiPreviewInstallId(status);
   const [mode, setMode] = useState<"player" | "mod">("player");
   const [page, setPage] = useState<(typeof UI_PREVIEW_PAGES)[number]>("Home");
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const catalogQuery = useQuery({
+    queryKey: [PREVIEW_IPC.catalog, installId],
+    queryFn: () => appService.command<Catalog>(PREVIEW_IPC.catalog),
+    enabled: usable,
+    retry: false,
+  });
+  const catalog = usable ? catalogQuery.data : undefined;
   const [source, setSource] = useState<UiPreviewSource>({ kind: "original" });
   const sourceRef = useRef(source);
   const [frameData, setFrameData] = useState<UiPreviewFrameData>({
@@ -81,22 +89,28 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
     };
   }, []);
 
-  const refreshCatalog = useCallback(async () => {
-    if (!usable) return null;
-    const value = await appService.command<Catalog>(PREVIEW_IPC.catalog);
-    setCatalog(value);
-    return value;
-  }, [usable]);
-
   useEffect(() => {
     if (!usable) {
-      setCatalog(null);
       setFrameData({ mode: "player", page: "Home" });
       setMode("player");
-      return;
     }
-    void refreshCatalog().catch((error) => setNotice(errorMessage(error)));
-  }, [usable, refreshCatalog]);
+  }, [usable]);
+
+  async function refreshPreview() {
+    setNotice("");
+    try {
+      const next = await statusQuery.refetch({ throwOnError: true });
+      // 新安装的插件会自动读取对应索引，原插件则在此同步用户刚添加的候选。
+      if (
+        usable &&
+        canOpenUiPreview(next.data) &&
+        uiPreviewInstallId(next.data) === installId
+      )
+        await catalogQuery.refetch({ throwOnError: true });
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }
 
   const loadModPage = useCallback(
     async (
@@ -271,8 +285,8 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
         </div>
         <button
           className="button subtle"
-          disabled={busy || statusQuery.isFetching}
-          onClick={() => void statusQuery.refetch()}
+          disabled={busy || statusQuery.isFetching || catalogQuery.isFetching}
+          onClick={() => void refreshPreview()}
         >
           <RefreshCw size={16} /> 刷新状态
         </button>
@@ -390,26 +404,10 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
                 </>
               )}
             </div>
-            {mode === "mod" && !candidates.length && (
+            {mode === "mod" && catalog && !candidates.length && (
               <p className="muted">
                 资源库中没有可预览的临时候选；可查看官方原版，或连接游戏目录查看已应用内容。
               </p>
-            )}
-            {mode === "mod" && (
-              <details>
-                <summary>页面索引</summary>
-                <button
-                  className="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void refreshCatalog()
-                      .then(() => setNotice("页面和候选索引已刷新。"))
-                      .catch((error) => setNotice(errorMessage(error)))
-                  }
-                >
-                  刷新页面索引
-                </button>
-              </details>
             )}
             {taskId && (
               <div className="action-row">
@@ -451,9 +449,9 @@ export function UiPreviewPage({ onOpenMarket }: { onOpenMarket: () => void }) {
         </div>
       ) : null}
 
-      {(notice || statusQuery.error) && (
+      {(notice || statusQuery.error || (usable && catalogQuery.error)) && (
         <p className="ui-preview-notice" role="status">
-          {notice || errorMessage(statusQuery.error)}
+          {notice || errorMessage(statusQuery.error || catalogQuery.error)}
         </p>
       )}
     </div>

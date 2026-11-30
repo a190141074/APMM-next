@@ -18,8 +18,7 @@ where
             crate::data_dir().join("webview"),
         );
     }
-    let work_root = crate::staging::work_root();
-    std::env::set_var("APMM_WORK_DIR", &work_root);
+    let work_root = crate::staging::initialize_work_root();
     let temp = work_root.join("temp");
     if fs::create_dir_all(&temp).is_ok() {
         std::env::set_var("TEMP", &temp);

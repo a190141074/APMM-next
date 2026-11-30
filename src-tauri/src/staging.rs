@@ -3,9 +3,17 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-/// 返回宿主与子进程共用的暂存根；正式构建使用系统临时目录，调试构建可用开发变量覆盖。
+/// 在主程序启动时固定宿主和子进程共用的工作根。
+pub fn initialize_work_root() -> PathBuf {
+    #[cfg(not(debug_assertions))]
+    std::env::remove_var("APMM_WORK_DIR");
+    let root = work_root();
+    std::env::set_var("APMM_WORK_DIR", &root);
+    root
+}
+
+/// 返回已解析的工作根；主程序入口先固定正式路径，子进程继承同一环境变量。
 pub fn work_root() -> PathBuf {
-    #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("APMM_WORK_DIR") {
         return PathBuf::from(path);
     }

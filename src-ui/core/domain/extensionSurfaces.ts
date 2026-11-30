@@ -14,7 +14,7 @@ type Surface = {
 export type ExtensionSurface = Surface &
   (
     | { renderer: "declarative"; page: ExtensionPage }
-    | { renderer: "asset-tool" | "asset-tool-settings" | "ui-preview" }
+    | { renderer: "asset-tool" | "asset-tool-settings" | "ui-preview" | "crop-tool" }
   );
 export type AssetToolInstall = {
   installed: boolean;
@@ -98,8 +98,9 @@ export function extensionSurfaces(
             page.title,
             page.icon,
           ),
-          renderer: "declarative",
-          page,
+          ...(plugin.id === "studio.apmm-crop-tool" && surface === "sidebar"
+            ? { renderer: "crop-tool" as const }
+            : { renderer: "declarative" as const, page }),
         });
       }
     }

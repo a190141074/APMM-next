@@ -177,6 +177,8 @@ pub fn run() {
         mod_preview::mod_preview_catalog,
         mod_preview::mod_preview_read,
         image_import::images_inspect,
+        crop_tool::crop_tool_read_image,
+        crop_tool::crop_tool_write_png,
         image_drop::images_match_drop,
         updates::update_startup_status,
         updates::update_download_status,
@@ -337,6 +339,7 @@ mod aux_manifest;
 mod auxiliary;
 mod downloads;
 mod image_import;
+mod crop_tool;
 mod migration;
 mod plugin_archive;
 mod portable_update;

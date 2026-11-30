@@ -59,6 +59,28 @@ describe("插件扩展入口", () => {
     });
   });
 
+  it("为裁切工具清单提供受宿主控制的专用页面", () => {
+    const state = extensionSurfaces(
+      [
+        {
+          ...plugin("studio.apmm-crop-tool"),
+          contributes: {
+            sidebar: [
+              { id: "crop", title: "APMM 裁切工具", icon: "panels", blocks: [] },
+            ],
+            settings: [],
+          },
+        },
+      ],
+      undefined,
+      undefined,
+    );
+    expect(state.sidebar[0]).toMatchObject({
+      key: "plugin:studio.apmm-crop-tool:sidebar:crop",
+      renderer: "crop-tool",
+    });
+  });
+
   it("插件更新保留路由，生成新的页面实例", () => {
     const before = extensionSurfaces(
       [plugin("creator.first")],

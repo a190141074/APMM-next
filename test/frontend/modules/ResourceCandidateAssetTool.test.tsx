@@ -115,4 +115,21 @@ describe("资源行资产工具联动", () => {
       markup.indexOf("candidate-add"),
     );
   });
+  it("添加候选按钮直接启动当前部位的导入", () => {
+    const record = row("ready");
+    const addCandidate = vi.fn();
+    const setImporting = vi.fn();
+    const actions = {
+      pendingTargets: {},
+      addCandidate,
+      setImporting,
+    } as unknown as ReturnType<typeof useResourceActions>;
+    const tree = ResourceCandidateRow({ row: record, actions });
+    const add = button(tree, "添加候选");
+
+    add!.props.onClick();
+
+    expect(addCandidate).toHaveBeenCalledWith(record);
+    expect(setImporting).not.toHaveBeenCalled();
+  });
 });

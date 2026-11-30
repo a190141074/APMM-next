@@ -77,3 +77,11 @@ CNB 源码和资产使用 `Push-Cnb.ps1`；GitHub 源码使用 HTTPS Git，Relea
 资产维护统一从同级 APMM-asset-tools 的 CLI 进入，固定索引、快照和 OpenFairyGUI 默认从该项目 archive/ 读取，早期工具保存在 archive/legacy-apmm-util/；不回退同级旧目录。历史原包、索引、报告和上游工具包保持只读，原始来源路径及摘要不改写。维护项目使用资产插件当前 apmm_util 核心，并在自己的命名空间维护布局与配置能力。新输出、可选分析依赖与临时目录放工作盘；先运行 doctor 核对实际绑定来源与缺失依赖。维护归档不属于用户预览插件的运行依赖，用户插件必须自带其签名清单声明的全部静态资源。
 
 宿主目录为 `APMM-next-desktop`，完整文档入口为 `docs/README.md`，开发指南为 `docs/CONTRIBUTING.md`，许可正文为 `docs/legal/`。同级 `../APMM-plugin-asset-tool/` 和 `../APMM-plugin-ui-preview/` 各自维护插件源码、测试、依赖和专属构建工具；宿主只维护协议、安装、IPC 与集成验收。插件构建从对应项目根执行 `node tools/build.mjs`，资产分类同步在资产插件根执行 `python tools/sync-definitions.py`，参数以该项目 README 为准。机器报告和临时产物保存在源码外的 B 盘，人工报告使用本项目 Git 忽略的编号 `reports/`。纯文档、skill 与目录整理不升版。
+
+## 资产工作台交付易错点
+
+- 构建前先冻结本轮输入并记录摘要。若打包器发现输入在构建期间变化，立即停止当前结果，从稳定快照重建；不要把正在变化的工作树产物交付为已验证包。
+- 原生验收的游戏路径必须是包含唯一 `*_Data` 目录的实际游戏目录（例如 `...\Astral Party\8vJXn6CN`），不要传更上层的父目录；验收脚本应在启动前检查目录身份。
+- 原生验收工作根使用短路径，例如 `B:\APMM-next-work\au29`。深层临时目录可能使 Python `.pyd` 依赖超过 Windows 路径限制，导致假失败。
+- 隔离包和原生 IPC 验收通过后，用户已授权交付时直接执行备份、安装和回读：宿主只替换程序文件并保留 `data`，插件写入 `data\auxiliary\asset-tool\versions` 并更新 `current`，随后核对实际版本、清单摘要、文件完整性和能力探测。不要只留下隔离证据而把已授权的实际安装推回给用户。
+- 安装完成后的用户验收由用户进行。用户明确说“安装好我来验证”时，完成落盘和回读后停止桌面操控，只提供实际启动入口、版本和验证边界。

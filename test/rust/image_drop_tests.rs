@@ -5,11 +5,11 @@ use serde_json::json;
 use std::cell::{Cell, RefCell};
 
 #[test]
-fn drop_names_win_over_wrong_landing_and_match_without_reading_files() {
+fn explicit_drop_landing_wins_over_filename_and_matches_without_reading_files() {
     let target = json!({"heroId":"cursor","sectionKey":"cursor","canonical":"cursor_down"});
     let (parsed, manual) = resolve("cursor_up.png", "hash", Some(&target), true).unwrap();
-    assert_eq!(parsed.canonical, "cursor_up");
-    assert!(!manual);
+    assert_eq!(parsed.canonical, "cursor_down");
+    assert!(manual);
     assert_eq!(
         resolve("cursor_up.png", "hash", Some(&target), false)
             .unwrap()

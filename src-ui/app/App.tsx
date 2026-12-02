@@ -59,6 +59,8 @@ import { TaskPopover } from "../modules/TaskPopover";
 // 修改于 2026-11-28：任务完整页和小窗共享快照，旧库提醒不再占用全局顶部空间。
 import { TaskPage } from "../modules/TaskPage";
 import { useStartup } from "../hooks/useStartup";
+import { useTaskAttention } from "../hooks/useTaskAttention";
+import { useUpdateFeedback } from "../hooks/useUpdateFeedback";
 import { activeTask } from "../core/domain/tasks";
 import { WelcomeDialog } from "../modules/WelcomeDialog";
 import {
@@ -139,10 +141,10 @@ export function App() {
   const search = searches[searchKey] || "";
   const setSearch = (value: string) =>
     setSearches((previous) => ({ ...previous, [searchKey]: value }));
-  const { availableVersion, dismissUpdate } = useStartup(
-    workspace.data,
-    setNotice,
-  );
+  const { availableVersion, dismissUpdate } = useStartup(workspace.data);
+  const viewingTasks = tasksOpen || route === "tasks";
+  const updateFeedback = useUpdateFeedback(workspace.data?.dataDir, viewingTasks);
+  const unreadTasks = useTaskAttention(tasks.data, viewingTasks, workspace.data?.dataDir, tasks.initialTerminalIds);
   const {
     mode: theme,
     setMode: setTheme,
@@ -260,6 +262,21 @@ export function App() {
       setResourceResetToken((value) => value + 1);
     setRoute("cosmetics");
   };
+  const migrationCount = migrationStatus.data?.sources.filter((source) => source.newMods > 0).length || 0;
+  const attentionCount = migrationCount + unreadTasks + updateFeedback.filter((entry) => !entry.read).length;
+  const taskPanel = {
+    tasks: tasks.data || [],
+    loading: tasks.isPending,
+    error: tasks.error,
+    onRefresh: () => void tasks.refetch(),
+    updateFeedback,
+    reminders: migrationCount > 0 && (
+      <MigrationTaskNotice status={migrationStatus.data} onReview={() => {
+        setTasksOpen(false);
+        navigate("settings", "directories");
+      }} />
+    ),
+  };
   return (
     <div
       className={`app ${collapsed ? "collapsed" : ""} ${dropFeedback ? "resource-drop-active" : ""}`}
@@ -336,28 +353,12 @@ export function App() {
           <TaskPopover
             open={tasksOpen}
             onOpenChange={setTasksOpen}
-            tasks={tasks.data || []}
-            loading={tasks.isPending}
-            error={tasks.error}
-            onRefresh={() => void tasks.refetch()}
+            {...taskPanel}
             onExpand={() => {
               setTasksOpen(false);
               navigate("tasks");
             }}
-            attentionCount={
-              migrationStatus.data?.sources.filter(
-                (source) => source.newMods > 0,
-              ).length || 0
-            }
-            reminders={
-              <MigrationTaskNotice
-                status={migrationStatus.data}
-                onReview={() => {
-                  setTasksOpen(false);
-                  navigate("settings", "directories");
-                }}
-              />
-            }
+            attentionCount={attentionCount}
           />
           <button
             className="icon-button"
@@ -478,18 +479,7 @@ export function App() {
                     navigate={navigate}
                   />
                 ) : route === "tasks" ? (
-                  <TaskPage
-                    tasks={tasks.data || []}
-                    loading={tasks.isPending}
-                    error={tasks.error}
-                    onRefresh={() => void tasks.refetch()}
-                    reminders={
-                      <MigrationTaskNotice
-                        status={migrationStatus.data}
-                        onReview={() => navigate("settings", "directories")}
-                      />
-                    }
-                  />
+                  <TaskPage {...taskPanel} />
                 ) : route === "presets" ? (
                   <PresetsPage snapshot={workspace.data} />
                 ) : route === "settings" ? (
@@ -564,7 +554,10 @@ export function App() {
           </span>
           <span>{workspace.data?.resources.length || 0} 个资源槽位</span>
           <button onClick={() => setTasksOpen(true)}>
-            {running ? `${running} 个任务进行中` : "工作区已就绪"}{" "}
+            {[
+              running ? `${running} 个任务进行中` : "",
+              attentionCount ? `${attentionCount} 项提醒` : "",
+            ].filter(Boolean).join(" · ") || "工作区已就绪"}{" "}
             <ListTodo size={13} />
           </button>
         </footer>

@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { bytes } from "../core/domain/resources";
 import { activeTask } from "../core/domain/tasks";
+import type { UpdateFeedback } from "../core/domain/updateFeedback";
+import { UpdateFeedbackRecords } from "./UpdateFeedbackRecords";
 import {
   describeTaskResult,
   taskStatusFeedback,
@@ -25,6 +27,7 @@ export type TaskPanelProps = {
   error: Error | null;
   onRefresh: () => void;
   reminders?: ReactNode;
+  updateFeedback?: UpdateFeedback[];
 };
 
 export function TaskPanel({
@@ -33,10 +36,16 @@ export function TaskPanel({
   error,
   onRefresh,
   reminders,
+  updateFeedback = [],
 }: TaskPanelProps) {
   const { api, act, busy, notice, setNotice } = useActions();
   const [actionTaskId, setActionTaskId] = useState("");
   const tasks = [...snapshots].reverse();
+  const records = [
+    ...tasks.filter(activeTask),
+    ...(updateFeedback.length ? [updateFeedback] : []),
+    ...tasks.filter((task) => !activeTask(task)),
+  ];
   const actOnTask = (
     id: string,
     operation: () => Promise<unknown>,
@@ -58,20 +67,26 @@ export function TaskPanel({
             </button>
           </div>
         )}
-        {loading ? (
+        {loading && (
           <div className="task-empty" role="status">
             <LoaderCircle className="spin" size={24} />
             <p>正在读取任务…</p>
           </div>
-        ) : !tasks.length && !error ? (
+        )}
+        {!loading && !records.length && !error && !reminders && (
           <div className="task-empty">
             <ListTodo size={28} />
             <strong>暂无任务</strong>
             <p>下载、提取与安装的进度会显示在这里。</p>
           </div>
-        ) : (
+        )}
+        {records.length > 0 && (
           <div className="task-list">
-            {tasks.map((t) => {
+            {records.map((t) => {
+              if (Array.isArray(t))
+                return (
+                  <UpdateFeedbackRecords key="update-results" entries={t} />
+                );
               const result = describeTaskResult(t);
               const feedback = taskStatusFeedback(t, result);
               return (

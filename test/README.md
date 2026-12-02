@@ -54,6 +54,7 @@ Rust 测试使用 MSVC 包装器，并按模块定向执行；作品资料测试
 | 入口（在宿主根执行） | 范围与边界 |
 | --- | --- |
 | `node test/acceptance/reference-journal-native.mjs` | 真实 storage 测试子进程在库提交前后硬退出，再由发行程序启动恢复与二次启动验证幂等；先完成正常初始化再采集精确库字节基线。不等同于在发行进程内注入全部故障矩阵。 |
+| `node test/acceptance/update-recovery-native.mjs` | 在三个隔离发行副本核对旧更新已读回执、未读回执和未结记录，验证任务角标、弹层和完整页面；另通过真实预设任务检查快速失败的反馈。 |
 | `node test/acceptance/reference-maintenance-native.mjs` | 真实设置页恢复确认/取消、共享引用、原路径重占与游戏文件占用，以及只读空间统计、日志脱敏和候选资料并发合并；只写本次 B 盘游戏夹具。 |
 | `node test/acceptance/reference-trash-recovery-native.mjs` | 真实 `remove_at` 测试子进程在库提交前后中断，发行启动处理真实回收凭据，再经 UI 验证占用、恢复和显式收尾；UI 收尾须先独立观察真实终态与隔离副本消失，随后才验证重复 IPC 幂等。 |
 | `node test/acceptance/reference-session-native.mjs` | 空游戏根下的图片成功/包应用失败后续做、实际 `task_cancel` 接受及 `cancelled` 终态、观测真实部分提交后仅终止自有 launcher 并重启续做；`APMM_REFERENCE_SESSION_CASE=partial/cancel/hard-exit` 可单独复现，缺省依次执行。 |

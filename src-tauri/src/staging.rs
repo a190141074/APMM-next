@@ -17,7 +17,17 @@ pub fn work_root() -> PathBuf {
     if let Some(path) = std::env::var_os("APMM_WORK_DIR") {
         return PathBuf::from(path);
     }
-    std::env::temp_dir().join("apmm-next-work")
+    root_for_temp(&std::env::temp_dir())
+}
+
+fn root_for_temp(temp: &Path) -> PathBuf {
+    // 更新助手重启宿主时会继承宿主自己的临时目录。复用其父目录才能找到仍待确认的更新。
+    if let Some(root) = temp.parent() {
+        if temp.ends_with("apmm-next-work/temp") {
+            return root.to_owned();
+        }
+    }
+    temp.join("apmm-next-work")
 }
 pub fn root() -> PathBuf {
     work_root().join("staging")

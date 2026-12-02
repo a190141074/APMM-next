@@ -13,7 +13,8 @@ export function TaskPage(props: TaskPanelProps) {
           <div className="eyebrow">TASKS</div>
           <h1 id="task-page-title">任务进程</h1>
           <p>
-            {running} 项进行中 · 共 {props.tasks.length}{" "}
+            {running} 项进行中 · 共{" "}
+            {props.tasks.length + (props.updateFeedback?.length || 0)}{" "}
             项记录。切换页面后任务继续运行。
           </p>
         </div>

@@ -83,6 +83,28 @@ pub fn default_update_sources() -> Vec<Source> {
     sources
 }
 
+/// 选择可用更新源中的最高 SemVer 版本；版本相同时保留测速排名靠前的源。
+fn select_newest_manifest(
+    candidates: impl IntoIterator<Item = (UpdateManifest, String)>,
+) -> Option<(UpdateManifest, String)> {
+    let mut selected: Option<(UpdateManifest, String)> = None;
+    for candidate in candidates {
+        let Ok(candidate_version) =
+            semver::Version::parse(candidate.0.version.trim_start_matches('v'))
+        else {
+            continue;
+        };
+        let replace = selected.as_ref().is_none_or(|(manifest, _)| {
+            semver::Version::parse(manifest.version.trim_start_matches('v'))
+                .is_ok_and(|version| candidate_version > version)
+        });
+        if replace {
+            selected = Some(candidate);
+        }
+    }
+    selected
+}
+
 /// 安装包地址白名单：仅允许配置中的 CNB 发布仓库与 GitHub Release 资产。
 pub fn is_allowed_update_asset_url(url: &str) -> bool {
     if url.contains('?') || url.contains('#') {
@@ -143,7 +165,7 @@ fn get_text(url: &str, max_bytes: u64) -> Result<String, String> {
     String::from_utf8(collected).map_err(|_| "更新清单不是 UTF-8 文本".into())
 }
 
-/// 并发测速并按可用性选出最优清单源，拉取并解析清单。
+/// 并发测速并读取可用更新源，选择 SemVer 最高的有效清单。
 pub fn fetch_update_manifest() -> Result<UpdateManifest, String> {
     fetch_update_manifest_with_source().map(|(manifest, _)| manifest)
 }
@@ -157,24 +179,43 @@ pub fn fetch_update_manifest_with_source() -> Result<(UpdateManifest, String), S
         UPDATE_CONNECT_TIMEOUT,
         UPDATE_PROBE_TIMEOUT,
     );
+    let results = std::thread::scope(|scope| {
+        let handles = ranked
+            .iter()
+            .filter(|score| score.usable)
+            .map(|score| {
+                scope.spawn(move || {
+                    let name = score.source.name.to_string();
+                    let text = get_text(&score.source.url, 8 * 1024 * 1024)?;
+                    let manifest = serde_json::from_str::<UpdateManifest>(&text)
+                        .map_err(|error| format!("更新清单格式无效：{}", error))?;
+                    if manifest.schema != 2
+                        || semver::Version::parse(manifest.version.trim_start_matches('v')).is_err()
+                    {
+                        return Err("更新清单缺少版本号".into());
+                    }
+                    Ok((manifest, name))
+                })
+            })
+            .collect::<Vec<_>>();
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err("更新源读取线程异常".into()))
+            })
+            .collect::<Vec<_>>()
+    });
     let mut last_error = String::new();
-    for score in ranked.iter().filter(|s| s.usable) {
-        match get_text(&score.source.url, 8 * 1024 * 1024) {
-            Ok(text) => match serde_json::from_str::<UpdateManifest>(&text) {
-                Ok(manifest)
-                    if manifest.schema == 2
-                        && semver::Version::parse(manifest.version.trim_start_matches('v'))
-                            .is_ok() =>
-                {
-                    return Ok((manifest, score.source.name.to_string()))
-                }
-                Ok(_) => last_error = "更新清单缺少版本号".into(),
-                Err(e) => last_error = format!("更新清单格式无效：{}", e),
-            },
-            Err(e) => last_error = e,
+    let mut candidates = Vec::new();
+    for result in results {
+        match result {
+            Ok(candidate) => candidates.push(candidate),
+            Err(error) => last_error = error,
         }
     }
-    Err(format!("无法获取更新清单：{}", last_error))
+    select_newest_manifest(candidates).ok_or_else(|| format!("无法获取更新清单：{}", last_error))
 }
 
 /// 比对当前版本，返回需要更新的清单（无更新返回 None）。

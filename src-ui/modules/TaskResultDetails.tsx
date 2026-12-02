@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
 import { activeTask } from "../core/domain/tasks";
+import { bytes } from "../core/domain/resources";
 import {
   describeTaskResult,
   taskPhaseLabel,
@@ -59,23 +60,24 @@ function ResultItems({ items, label }: { items: ResultItem[]; label: string }) {
 }
 
 export function TaskStageFeedback({ task }: { task: TaskSnapshot }) {
+  const transfer = task.kind === "update-download" && task.phase === "download";
   const hasTotal =
     typeof task.total === "number" &&
     Number.isFinite(task.total) &&
-    task.total >= 0;
+    (transfer ? task.total > 0 : task.total >= 0);
   const hasDone = Number.isFinite(task.done) && task.done >= 0;
+  const amount = (value: number) =>
+    transfer
+      ? bytes(value)
+      : value.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
   return (
     <div className="task-stage-feedback">
       <span>阶段：{taskPhaseLabel(task.phase)}</span>
       <span>
         进度：
-        {hasDone
-          ? task.done.toLocaleString("zh-CN", { maximumFractionDigits: 2 })
-          : "未知"}
+        {hasDone ? amount(task.done) : "未知"}
         {" / "}
-        {hasTotal
-          ? task.total!.toLocaleString("zh-CN", { maximumFractionDigits: 2 })
-          : "总量未知"}
+        {hasTotal ? amount(task.total!) : "总量未知"}
       </span>
       <small>修订号：{task.revision}</small>
     </div>

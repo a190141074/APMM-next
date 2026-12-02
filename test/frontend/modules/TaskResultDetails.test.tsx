@@ -21,6 +21,8 @@ vi.mock("@radix-ui/react-popover", () => ({
   Close: ({ children }: any) => children,
 }));
 import { TaskPopover } from "../../../src-ui/modules/TaskPopover";
+import { TaskPage } from "../../../src-ui/modules/TaskPage";
+import { updateFeedbackFromReceipt } from "../../../src-ui/core/domain/updateFeedback";
 const task = (changes: Partial<TaskSnapshot> = {}): TaskSnapshot => ({
   id: "a",
   title: "处理资源",
@@ -50,6 +52,59 @@ const renderPopover = (snapshots: TaskSnapshot[]) =>
   );
 
 describe("任务反馈组件", () => {
+  it("小窗与完整页优先显示运行中的真实下载，显示最近更新及折叠历史", () => {
+    const download = task({
+      title: "下载软件更新包",
+      kind: "update-download",
+      status: "running",
+      phase: "download",
+      done: 1048576,
+      total: 2097152,
+    });
+    const feedback = updateFeedbackFromReceipt({
+      status: "read-error",
+      message: "无法读取启动事务",
+    })!;
+    const earlier = {
+      ...updateFeedbackFromReceipt({
+        status: "complete",
+        version: "0.4.23",
+        message: "先前回执",
+      })!,
+      read: true,
+    };
+    const panel = {
+      tasks: [download],
+      loading: false,
+      error: null,
+      onRefresh: () => {},
+      updateFeedback: [feedback, earlier],
+    };
+    const popup = renderToStaticMarkup(
+      <TaskPopover
+        {...panel}
+        open
+        onOpenChange={() => {}}
+        attentionCount={1}
+      />,
+    );
+    const page = renderToStaticMarkup(<TaskPage {...panel} />);
+    for (const html of [popup, page]) {
+      expect(html.indexOf("下载软件更新包")).toBeLessThan(
+        html.indexOf("更新状态读取失败"),
+      );
+      expect(html).toContain("1.0 MB / 2.0 MB");
+      expect(html).toContain("无法读取启动事务");
+      expect(html).toContain("历史更新记录（1）");
+      expect(html).not.toContain("先前回执");
+    }
+    expect(popup).toContain('class="task-count">2');
+    expect(popup).toContain("1 项进行中 · 1 项提醒");
+    expect(page).toContain("共 3 项记录");
+    expect(
+      renderToStaticMarkup(<TaskPage {...panel} tasks={[]} />),
+    ).not.toContain("暂无任务");
+  });
   it("提供独立的完整任务页入口，关闭按钮仍然保留", () => {
     const html = renderToStaticMarkup(
       <TaskPopover

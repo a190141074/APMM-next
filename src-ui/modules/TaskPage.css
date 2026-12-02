@@ -63,6 +63,15 @@
 .task-page .task-reminder {
   margin: 0 0 16px;
 }
+.update-feedback-history summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 0;
+}
+.update-feedback-history .task-card {
+  margin-top: 8px;
+}
 @media (max-width: 720px) {
   .task-page .task-controls {
     width: 100%;

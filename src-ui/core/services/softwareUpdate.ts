@@ -23,7 +23,7 @@ export function installSoftwareUpdate(
     );
     if (receipt?.version !== version) {
       phase("downloading");
-      const id = await api.task("update-download", "下载并安装软件更新", {
+      const id = await api.task("update-download", "下载软件更新包", {
         version,
       });
       const task = await api.waitTask(id);

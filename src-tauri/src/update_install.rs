@@ -101,20 +101,19 @@ pub async fn update_apply(
         let state = app.state::<AppState>();
         let _guard = state.mutation.lock().map_err(|_| "库写入锁不可用")?;
         let (path, job) = prepare(version, asset_path)?;
-        let pending = data_dir().join("updates/pending.json");
-        let previous = data_dir().join("updates/last-result.json");
-        if previous.exists() {
-            fs::rename(
-                &previous,
-                data_dir().join(format!("updates/result-previous-{}.json", job.id)),
-            )
-            .map_err(|e| e.to_string())?;
-        }
-        portable::write_json(&pending, &serde_json::json!({"job":path}))?;
-        let mut child = crate::updates::spawn_helper(&path, false).map_err(|error| {
-            let _ = fs::remove_file(&pending);
-            error
-        })?;
+        let data = data_dir();
+        let records =
+            crate::updates::pending::Records::open(&data, true)?.ok_or("无法打开更新记录目录")?;
+        records.resolve(&job.destination, &job.kind)?;
+        records.publish(&path, &job)?;
+        let mut child = match crate::updates::spawn_helper(&path, false) {
+            Ok(child) => child,
+            Err(error) => {
+                records.withdraw(&path, &job.id)?;
+                return Err(error);
+            }
+        };
+        drop(records);
         let marker = path
             .parent()
             .unwrap()
@@ -132,7 +131,9 @@ pub async fn update_apply(
             {
                 let _ = child.kill();
                 let _ = child.wait();
-                let _ = fs::remove_file(&pending);
+                if let Some(records) = crate::updates::pending::Records::open(&data, false)? {
+                    records.withdraw(&path, &job.id)?;
+                }
                 let error = fs::read_to_string(path.with_extension("error.log"))
                     .unwrap_or_else(|_| "更新助手未完成准备，当前程序保持打开".into());
                 return Err(error);

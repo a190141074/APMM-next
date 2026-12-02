@@ -72,6 +72,8 @@ export function useDirectorySync() {
     staleTime: Infinity,
   });
 }
+// 实时事件可能先于首次列表到达。只有完整清单才能确定本工作区已有的终态历史。
+const initialTaskHistory = new WeakMap<QueryClient, string[]>();
 /** 应用入口持有唯一的事件订阅和轮询，页面共用同一份查询结果。 */
 export function useTasks(observeEvents = false) {
   const client = useQueryClient();
@@ -80,6 +82,11 @@ export function useTasks(observeEvents = false) {
     queryFn: async () => {
       const previous = client.getQueryData<TaskSnapshot[]>(["tasks"]);
       const incoming = await appService.tasks();
+      if (!initialTaskHistory.has(client))
+        initialTaskHistory.set(
+          client,
+          incoming.filter((task) => !activeTask(task)).map((task) => task.id),
+        );
       if (previous) {
         const revisions = new Map(
           previous.map((task) => [task.id, task.revision]),
@@ -157,7 +164,7 @@ export function useTasks(observeEvents = false) {
       offDelta?.();
     };
   }, [client, observeEvents]);
-  return q;
+  return { ...q, initialTerminalIds: initialTaskHistory.get(client) };
 }
 export function useActions() {
   const client = useQueryClient();

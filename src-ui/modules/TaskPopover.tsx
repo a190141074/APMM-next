@@ -17,14 +17,20 @@ export function TaskPopover({
   attentionCount?: number;
 }) {
   const running = panel.tasks.filter(activeTask).length;
-  const count = running || attentionCount;
+  const count = running + attentionCount;
+  const summary = [
+    running ? running + " 项进行中" : "",
+    attentionCount ? attentionCount + " 项提醒" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger asChild>
         <button
           className="icon-button task-trigger"
           aria-label="任务进程"
-          title="任务进程"
+          title={summary || "任务进程"}
         >
           <ListTodo size={16} />
           {count > 0 && <span className="task-count">{count}</span>}
@@ -41,13 +47,7 @@ export function TaskPopover({
         >
           <div className="task-popover-heading">
             <h2 id="task-popover-title">任务进程</h2>
-            <span>
-              {running
-                ? running + " 项进行中"
-                : attentionCount
-                  ? attentionCount + " 项提醒"
-                  : "后台任务"}
-            </span>
+            <span>{summary || "后台任务"}</span>
             {onExpand && (
               <button
                 className="icon-button"

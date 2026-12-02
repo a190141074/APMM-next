@@ -7,8 +7,8 @@ import {
   cpSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
-  existsSync,
 } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import path from "node:path";
@@ -85,7 +85,7 @@ writeFileSync(
     version: 1,
     heroes: {},
     monsters: {},
-    settings: { updateAutoCheck: false },
+    settings: { updateAutoCheck: false, previewDownloadPrompt: false },
   }),
 );
 writeFileSync(path.join(appDir, "data/keep.txt"), "user-data-must-survive");
@@ -169,23 +169,20 @@ try {
     throw Error(applyError);
   await browser.close().catch(() => {});
   let job;
+  const updates = path.join(appDir, "data/updates");
   for (let i = 0; i < 300; i++) {
-    const pending = path.join(appDir, "data/updates/pending.json");
-    if (existsSync(pending)) {
-      const { job: jobPath } = JSON.parse(readFileSync(pending, "utf8"));
-      if (existsSync(jobPath)) {
-        job = JSON.parse(readFileSync(jobPath, "utf8"));
-        if (
-          [
-            "complete",
-            "rolled-back",
-            "recovery-required",
-            "failed-before-apply",
-          ].includes(job.status)
-        )
-          break;
+    // 隔离库只执行一次更新；工作区领取回执后仍可从已读文件核对终态。
+    for (const name of readdirSync(updates)) {
+      if (name !== "last-result.json" && !name.startsWith("result-read-")) continue;
+      try {
+        const receipt = JSON.parse(readFileSync(path.join(updates, name), "utf8"));
+        if (receipt.version === build.version && path.resolve(receipt.destination) === appDir)
+          job = receipt;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
       }
     }
+    if (job) break;
     await delay(250);
   }
   assert.equal(job?.status, "complete", JSON.stringify(job));
@@ -212,6 +209,15 @@ try {
     window.__TAURI_INTERNALS__.invoke("workspace_snapshot"),
   );
   assert.equal(snapshot.version, build.version);
+  const taskTrigger = restarted.getByRole("button", { name: "任务进程", exact: true });
+  await taskTrigger.locator(".task-count").waitFor();
+  await taskTrigger.click();
+  const receipt = restarted.locator(".task-popover").getByRole("article", { name: "软件更新结果" });
+  await receipt.getByRole("heading", { name: "软件更新已完成" }).waitFor();
+  await receipt.getByText("v" + build.version, { exact: true }).waitFor();
+  await receipt.getByText(job.message, { exact: true }).waitFor();
+  await taskTrigger.locator(".task-count").waitFor({ state: "hidden" });
+  await restarted.screenshot({ path: path.join(output, "update-task.png") });
   const report = {
     output,
     status: job.status,
@@ -221,6 +227,7 @@ try {
     userDataPreserved: true,
     unrelatedFilePreserved: true,
     startupAcknowledged: true,
+    updateTaskVisible: true,
   };
   writeFileSync(
     prepareParent(path.join(reportDir, "verification-update-app.json")),

@@ -2,6 +2,7 @@
 use crate::portable_update as portable;
 use crate::*;
 use tauri::Manager;
+pub(crate) mod pending;
 pub(crate) const UPDATE_RUNTIME_FILES: [&str; 4] = [
     "astral-mod-manager.exe",
     "astral-mod-manager.exe.manifest",
@@ -38,14 +39,12 @@ pub(crate) fn find_update_payload(root: &Path) -> Option<PathBuf> {
     }
     None
 }
-fn pending_path() -> PathBuf {
-    data_dir().join("updates/pending.json")
-}
-fn pending_job() -> Result<PathBuf, String> {
-    let value: serde_json::Value =
-        serde_json::from_slice(&fs::read(pending_path()).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
-    Ok(PathBuf::from(value["job"].as_str().ok_or("更新记录无效")?))
+fn install_dir() -> Result<PathBuf, String> {
+    std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or("程序目录无效".into())
 }
 pub(crate) fn spawn_helper(path: &Path, recover: bool) -> Result<std::process::Child, String> {
     let helper = path
@@ -65,10 +64,16 @@ pub(crate) fn spawn_helper(path: &Path, recover: bool) -> Result<std::process::C
     cmd.spawn().map_err(|e| e.to_string())
 }
 pub fn recover_at_startup() -> Result<bool, String> {
-    let Ok(path) = pending_job() else {
+    let data = data_dir();
+    let Some(records) = pending::Records::open(&data, false)? else {
         return Ok(false);
     };
-    let mut job = portable::load_job(&path)?;
+    let install = install_dir()?;
+    let Some((path, mut job)) =
+        records.resolve(&install, crate::installation::kind_at(&install))?
+    else {
+        return Ok(false);
+    };
     if job.kind == "msi" {
         return Ok(false);
     }
@@ -104,20 +109,26 @@ pub fn recover_at_startup() -> Result<bool, String> {
 }
 #[tauri::command]
 pub async fn update_startup_status() -> Result<serde_json::Value, String> {
-    let mut awaiting = false;
-    if let Ok(path) = pending_job() {
-        let job = portable::load_job(&path)?;
-        if job.status == "awaiting-startup" && job.version == env!("CARGO_PKG_VERSION") {
-            awaiting = true;
-            portable::write_json(
-                &data_dir()
-                    .join("updates")
-                    .join(format!("ack-{}.json", job.id)),
-                &serde_json::json!({"version":job.version,"ready":true}),
-            )?;
+    let (awaiting, result) = tauri::async_runtime::spawn_blocking(|| {
+        let data = data_dir();
+        let result = data.join("updates/last-result.json");
+        let Some(records) = pending::Records::open(&data, false)? else {
+            return Ok((false, result));
+        };
+        let install = install_dir()?;
+        if let Some((_, job)) = records.resolve(&install, crate::installation::kind_at(&install))? {
+            if job.status == "awaiting-startup" && job.version == env!("CARGO_PKG_VERSION") {
+                portable::write_json(
+                    &data.join("updates").join(format!("ack-{}.json", job.id)),
+                    &serde_json::json!({"version":job.version,"ready":true}),
+                )?;
+                return Ok((true, result));
+            }
         }
-    }
-    let result = data_dir().join("updates/last-result.json");
+        Ok::<_, String>((false, result))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     if awaiting {
         for _ in 0..50 {
             if result.is_file() {
@@ -126,17 +137,19 @@ pub async fn update_startup_status() -> Result<serde_json::Value, String> {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     }
-    // 原子领取一次性提示，保留已读记录供诊断，不在每次启动重复展示。
-    let consumed = data_dir()
-        .join("updates")
-        .join(format!("result-read-{}.json", uuid::Uuid::new_v4()));
-    if fs::rename(&result, &consumed).is_err() {
-        return Ok(serde_json::Value::Null);
-    }
-    Ok(fs::read(consumed)
-        .ok()
-        .and_then(|v| serde_json::from_slice(&v).ok())
-        .unwrap_or(serde_json::Value::Null))
+    tauri::async_runtime::spawn_blocking(move || {
+        let data = data_dir();
+        let Some(records) = pending::Records::open(&data, false)? else {
+            return Ok(serde_json::Value::Null);
+        };
+        if awaiting {
+            let install = install_dir()?;
+            records.resolve(&install, crate::installation::kind_at(&install))?;
+        }
+        records.claim()
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

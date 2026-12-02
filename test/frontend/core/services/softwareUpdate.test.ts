@@ -35,7 +35,7 @@ describe("一次点击安装软件更新", () => {
     await installSoftwareUpdate("0.4.12", phase, f.api);
     expect(f.task).toHaveBeenCalledWith(
       "update-download",
-      "下载并安装软件更新",
+      "下载软件更新包",
       { version: "0.4.12" },
     );
     expect(f.command.mock.calls.map(([name]) => name)).toEqual([

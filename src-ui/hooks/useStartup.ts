@@ -1,14 +1,11 @@
 import { IPC } from "../core/ipc/commands";
-// 工作区成功读取后确认更新启动；分钟计时器按剩余时间调度，卸载时取消。
+// 工作区就绪后按检查间隔调度更新查询，卸载时取消计时器。
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { appService } from "../core/services/app";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import { updateCheckDelay } from "../core/domain/updateSchedule";
-export function useStartup(
-  snapshot: WorkspaceSnapshot | undefined,
-  notify: (v: string) => void,
-) {
+export function useStartup(snapshot: WorkspaceSnapshot | undefined) {
   const client = useQueryClient();
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const latest = useRef(snapshot);
@@ -18,23 +15,7 @@ export function useStartup(
       localStorage.getItem("apmm.reduce-motion") || "false";
   }, []);
   const ready = !!snapshot;
-  const startupResult = useRef<Promise<any>>();
   const lastAttempt = useRef(0);
-  useEffect(() => {
-    if (!ready || !appService.native) return;
-    let disposed = false;
-    startupResult.current ??= appService.command(IPC.update_startup_status);
-    void startupResult.current
-      .then((result) => {
-        if (!disposed && result?.message) notify(result.message);
-      })
-      .catch((e) => {
-        if (!disposed) notify(`更新恢复记录：${String(e)}`);
-      });
-    return () => {
-      disposed = true;
-    };
-  }, [ready, notify]);
   useEffect(() => {
     if (!ready || !appService.native) return;
     let disposed = false;

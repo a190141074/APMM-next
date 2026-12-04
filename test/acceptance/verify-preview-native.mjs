@@ -1,4 +1,5 @@
 // 使用本轮预览缓存验证发行 WebView 的资源来源与原图解码；窗口位于独立桌面。
+// 修改日期：2026-12-04。由维护配置推导完整预览集合与分组，避免沿用旧版固定数量。
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
@@ -18,6 +19,19 @@ assert.equal(
   "原生验收必须使用当前源码版本的构建",
 );
 const sourceRoot = path.resolve(import.meta.dirname, "../..");
+// 独立期望来自受版本控制的配置，不能用被测程序的返回值反推。
+const previewCatalog = JSON.parse(
+  readFileSync(path.join(sourceRoot, "config/manifest.json"), "utf8"),
+).filter((entry) => entry.preview == null);
+const previewGroups = JSON.parse(
+  readFileSync(path.join(sourceRoot, "config/preview-groups.json"), "utf8"),
+);
+const expectedPreviewFiles = new Set(
+  previewCatalog.map(
+    (entry) =>
+      entry.previewFile ?? `${entry.canonical}.${entry.previewExt ?? "webp"}`,
+  ),
+).size;
 assert.ok(build.sourceInputs?.length, "需要记录当前程序输入的正式构建报告");
 for (const input of build.sourceInputs) {
   assert.equal(
@@ -171,27 +185,35 @@ try {
   assert.equal(snapshot.version, build.version);
   assert.equal(snapshot.gameDir, null);
   const status = await call("preview_status");
-  assert.equal(status.expectedFiles, 2187);
-  assert.equal(status.cachedFiles, 2187);
+  assert.equal(status.expectedFiles, expectedPreviewFiles);
+  assert.equal(status.cachedFiles, expectedPreviewFiles);
   assert.equal(status.missingFiles, 0);
-  assert.equal(status.bundles.length, 8);
-  for (const category of [
-    "heroes",
-    "cards",
-    "monsters",
-    "chips",
-    "lands",
-    "cursors",
-  ]) {
-    const rows = snapshot.resources.filter((r) => r.category === category);
-    assert.ok(rows.length, category);
+  assert.equal(status.bundles.length, previewGroups.length);
+  assert.deepEqual(
+    status.bundles.map((bundle) => bundle.key).sort(),
+    previewGroups.map((group) => group.key).sort(),
+  );
+  for (const group of previewGroups) {
+    const expectedNames = previewCatalog
+      .filter((entry) => group.sections.includes(entry.section))
+      .map((entry) => entry.canonical)
+      .sort();
+    const rows = snapshot.resources.filter((row) =>
+      group.sections.includes(row.section),
+    );
+    assert.ok(rows.length, group.key);
+    assert.deepEqual(
+      rows.map((row) => row.canonical).sort(),
+      expectedNames,
+      group.key,
+    );
     assert.ok(
       rows.every((r) => r.originalUrl && r.originalStatus === "cache"),
-      category,
+      group.key,
     );
   }
   checks.push(
-    "发行程序版本、数据目录与八个预览分包均来自本轮构建；2187 个资源原图无缺失",
+    `发行程序版本、数据目录与 ${previewGroups.length} 个预览分包均来自本轮构建；${expectedPreviewFiles} 个资源原图无缺失`,
   );
   await page.locator(".nav-item").filter({ hasText: "卡面" }).first().click();
   await page.locator(".resource-page img").first().waitFor();

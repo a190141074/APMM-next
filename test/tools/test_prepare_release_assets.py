@@ -23,29 +23,35 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def make_previews(public):
+def make_previews(public, three_generations=False):
     """生成隔离的小型预览输入，不依赖维护机上的历史构建产物。"""
-    public.mkdir(parents=True)
+    public.mkdir(parents=True, exist_ok=True)
     prefix = read_json(SOURCE / "config/cnb.json")["update"]["rawPrefix"]
     github = "https://github.com/a190141074/AstralPartyModManager-Previews"
     manifests = {}
-    for role, name, count in (("modern", "preview-manifest-v4.json", 8),
-                              ("legacy", "preview-manifest.json", 3)):
+    roles = (("modern", "preview-manifest-v5.json", 9),
+             ("v4", "preview-manifest-v4.json", 8),
+             ("legacy", "preview-manifest.json", 3)) if three_generations else (
+                 ("modern", "preview-manifest-v4.json", 8), ("legacy", "preview-manifest.json", 3))
+    for role, name, count in roles:
         bundles = []
         for index in range(count):
             key = f"fixture-{index}"
-            filename = (f"APMM-previews-{key}-4.zip" if role == "modern"
-                        else f"astral-party-previews-{key}-preview-v4-compat.zip")
-            relative = f"bundles/preview-v4/{filename}" if role == "modern" else f"bundles/{filename}"
+            filename = (f"APMM-previews-{key}-4.zip" if role == "modern" else
+                        f"APMM-previews-{key}-4-v4-compat.zip" if role == "v4" else
+                        f"astral-party-previews-{key}-preview-v4-compat.zip")
+            relative = f"bundles/preview-v4/{filename}" if role != "legacy" else f"bundles/{filename}"
             bundle = public / relative
             bundle.parent.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(bundle, "w") as archive:
                 archive.writestr("fixture.txt", f"{role} preview {index}")
             bundles.append({"key": key, "version": "4",
-                            "bundleUrl": prefix + relative if role == "modern"
+                            "bundleUrl": prefix + relative if role != "legacy"
                             else f"{github}/releases/download/preview-v4/{filename}",
                             "bytes": bundle.stat().st_size, "sha256": sha(bundle)})
         manifests[role] = {"schema": 2, "bundles": bundles}
+        if three_generations:
+            manifests[role]["version"] = "4"
         (public / name).write_text(json.dumps(manifests[role]), encoding="utf-8")
     provenance = {"previewVersion": "4", "gameVersion": "fixture",
                   "encoding": {"format": "WEBP", "lossless": False, "quality": 50,
@@ -204,6 +210,42 @@ class PrepareReleaseAssetsTests(unittest.TestCase):
             filename = item["path"].rsplit("/", 1)[-1]
             target = self.repo if item["channel"] == "cnb" else self.github
             self.assertEqual((target / item["path"]).read_bytes(), source_packages[filename].read_bytes())
+
+    def test_three_generations_are_published_with_distinct_attachments_and_manifests(self):
+        make_previews(self.previews, three_generations=True)
+        result = self.run_tool("--previews-only", "--previews", self.previews)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = read_json(self.reports / "publication-plan.json")
+        self.assertEqual(plan["manifestsLast"], ["preview-manifest-v5.json",
+                                                   "preview-manifest-v4.json", "preview-manifest.json"])
+        attachments = plan["github"]["previews"]["attachments"]
+        self.assertEqual(len(attachments), 24)
+        self.assertEqual(len(set(attachments)), 24)
+        destination = self.github / "previews/preview-v4"
+        for name, count in (("preview-manifest-v5.json", 9),
+                            ("preview-manifest-v4.json", 8), ("preview-manifest.json", 3)):
+            manifest = read_json(destination / name)
+            self.assertEqual(manifest["version"], "4")
+            self.assertEqual(len(manifest["bundles"]), count)
+            for bundle in manifest["bundles"]:
+                filename = bundle["bundleUrl"].rsplit("/", 1)[-1]
+                self.assertEqual(sha(destination / filename), bundle["sha256"])
+        self.assertIn("preview-manifest-v5.json", (self.repo / "README.md").read_text(encoding="utf-8"))
+
+    def test_wrong_v4_role_path_is_rejected_before_any_asset_write(self):
+        make_previews(self.previews, three_generations=True)
+        name = "preview-manifest-v4.json"
+        manifest = read_json(self.previews / name)
+        manifest["bundles"][0]["bundleUrl"] = manifest["bundles"][0]["bundleUrl"].replace("-v4-compat", "")
+        (self.previews / name).write_text(json.dumps(manifest), encoding="utf-8")
+        report_path = self.previews.parent / "preview-build.json"
+        report = read_json(report_path)
+        report["manifests"]["v4"] = manifest
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        result = self.run_tool("--previews-only", "--previews", self.previews)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("预览清单链接不符", result.stderr)
+        self.assertFalse((self.repo / "bundles").exists())
 
     def test_bad_release_version_size_and_sha_fail_before_mutation(self):
         for field in ("version", "bytes", "sha256"):

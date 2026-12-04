@@ -1,9 +1,10 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
+//! 修改日期：2026-12-03。按一致的分包版本校验并选择最新预览清单。
 use crate::*;
 
 /* ============ 可下载预览缓存 ============ */
 
-pub(crate) const PREVIEW_MANIFEST_URL: &str = "https://github.com/a190141074/AstralPartyModManager-Previews/releases/latest/download/preview-manifest-v4.json";
+pub(crate) const PREVIEW_MANIFEST_URL: &str = "https://github.com/a190141074/AstralPartyModManager-Previews/releases/latest/download/preview-manifest-v5.json";
 pub(crate) const PREVIEW_RELEASE_DOWNLOAD_PREFIX: &str =
     "https://github.com/a190141074/AstralPartyModManager-Previews/releases/download/";
 pub(crate) const PREVIEW_MAX_BYTES: u64 = 256 * 1024 * 1024;
@@ -449,6 +450,19 @@ pub(crate) fn validate_preview_manifest(
             return Err("invalid preview bundle".into());
         }
     }
+    if manifest.schema >= 2 {
+        let version = &manifest.bundles[0].version;
+        if version.parse::<u64>().is_err()
+            || manifest
+                .bundles
+                .iter()
+                .any(|bundle| bundle.version != *version)
+        {
+            return Err("invalid preview bundle version".into());
+        }
+        // 分包清单的版本来自一致的包版本，不能让缺失或过时的顶层字段影响择源。
+        manifest.version = version.clone();
+    }
     if manifest.schema < 2
         && (manifest.version.is_empty() || manifest.bundle_url.is_empty() || manifest.files == 0)
     {
@@ -528,6 +542,18 @@ pub(crate) fn manifest_version_rank(version: &str) -> u64 {
     version.parse::<u64>().unwrap_or(0)
 }
 
+/// 先选择较新的预览清单，版本相同时再比较同次请求的耗时。
+pub(crate) fn select_preview_manifest(
+    mut candidates: Vec<(&'static str, Duration, RemotePreviewManifest)>,
+) -> Option<(&'static str, Duration, RemotePreviewManifest)> {
+    candidates.sort_by(|a, b| {
+        manifest_version_rank(&b.2.version)
+            .cmp(&manifest_version_rank(&a.2.version))
+            .then_with(|| a.1.cmp(&b.1))
+    });
+    candidates.into_iter().next()
+}
+
 /// 换源时不以旧清单覆盖新缓存；同版本缺图仍需补齐。
 pub(crate) fn preview_needs_update(local: Option<&PreviewBundleStatus>, remote: &str) -> bool {
     let Some(local) = local else {
@@ -583,12 +609,7 @@ pub(crate) fn fetch_preview_manifest(
     {
         return Err("用户取消下载".into());
     }
-    valid.sort_by(|a, b| {
-        manifest_version_rank(&b.2.version)
-            .cmp(&manifest_version_rank(&a.2.version))
-            .then_with(|| a.1.cmp(&b.1))
-    });
-    if let Some((source, elapsed, manifest)) = valid.into_iter().next() {
+    if let Some((source, elapsed, manifest)) = select_preview_manifest(valid) {
         if let Some(app) = app {
             emit_preview_progress(
                 app,

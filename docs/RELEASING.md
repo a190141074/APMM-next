@@ -74,7 +74,7 @@ python -X utf8 -B tools/prepare-release-assets.py --assets-repo <CNB资产仓> -
 
 1. CNB 资产仓按阶段显式暂存。先推版本目录及校验文件，必要时一并推预览 ZIP。每个阶段用 `Push-Cnb.ps1 -Repository Assets -Checkout <资产仓> -Commit <本阶段完整SHA>` 预检，获授权后加 `-Execute` 推送。用 `python -X utf8 -B test/acceptance/verify-cnb-publication.py --plan <publication-plan.json> --stage <编号>` 逐文件核对公网字节数和摘要，见到 `ALL_OK` 再进入下一阶段。编号从 1 起，按计划 `cnb.stages` 的顺序取值。再提交与核验预览清单，保留历史直链及原字节。
 2. GitHub 应用草稿从 `application/v<版本>/` 取四类包、`SHA256SUMS.txt`、`update-manifest-v2.json` 和 `update-manifest.json`。将 `RELEASE-NOTES.md` 内容填入发布说明。新版清单使用同标签的 GitHub 附件地址。旧版清单沿用已验证的 CNB 桥接入口，0.3.39 测试版兼容包独立下载。
-3. GitHub 预览草稿从 `previews/preview-v<N>/` 按计划取完整和兼容 ZIP、两份预览清单及摘要。新版和旧版清单分别指向对应集合。需要补齐预览时，先公开并核验该预览 Release，再公开应用 Release。
+3. GitHub 预览草稿从 `previews/preview-v<N>/` 按计划取完整、v4 兼容及早期兼容 ZIP、三份预览清单及摘要。各代清单分别指向自己的固定集合。需要补齐预览时，先公开并核验该预览 Release，再公开应用 Release。
 4. 使用 `tools/Upload-GitHubReleaseAssets.ps1` 和 `publication-plan.json` 完成 GitHub 发行。脚本通过 PowerShell 调用 GitHub REST API，创建草稿、上传附件、公开与核验均可在终端完成。
 
    | 参数              | 用途                                                                         |
@@ -100,12 +100,13 @@ python -X utf8 -B tools/prepare-release-assets.py --assets-repo <CNB资产仓> -
 当前游戏已移除但旧资源目录仍保留的项目，只能沿用已核对的历史预览，不能标记为本轮重新提取。其名单和来源摘要写入本地构建报告。
 
 ```text
-preview-manifest-v4.json       当前客户端完整清单
-bundles/preview-v4/            五类资源，角色按部位分为四包，共八包
-preview-manifest.json          旧客户端兼容清单
-bundles/*-compat.zip           旧客户端所需的平铺兼容入口
+preview-manifest-v5.json       当前客户端完整清单
+preview-manifest-v4.json       0.4.11 等既有客户端的固定八组集合
+preview-manifest.json          更早客户端的固定兼容集合
+bundles/preview-v<N>/          当前完整包与独立命名的 v4 兼容包
+bundles/*-compat.zip           更早客户端所需的平铺兼容入口
 ```
 
-旧客户端的资源白名单固定在其二进制中，不能直接给它们追加资源。因此兼容清单只刷新旧文件集合，完整新资源通过独立清单交给新客户端。两套包复用同一份压缩 WebP 字节，不二次压缩；完整包按分类和角色部位供应用选择下载。每包仍须小于 256 MiB，不能用拆包替代压缩。已有 `preview-v3` 文件保留原字节，避免中断正在下载的旧清单。
+旧客户端的资源白名单和分组固定在其二进制中，不能直接给它们追加资源。新增完整集合使用独立的 `preview-manifest-v5.json`，CNB 与 GitHub 的当前客户端入口同步切换；既有 `preview-manifest-v4.json` 保留旧八组和 2187 个文件，更早的 `preview-manifest.json` 保留各自原集合。构建时从已核验摘要的旧包读取固定名单，不用当前分类反推旧归属。三套包复用同一份压缩 WebP 字节，不二次压缩；完整包按分类和角色部位供应用选择下载。每包仍须小于 256 MiB，不能用拆包替代压缩。已有版本目录、包和旧直链保持原字节。
 
-上线顺序是预览包、摘要核验、预览清单。应用更新清单只能在相应的完整预览清单可读取后切换。新旧客户端的 GitHub 兜底也分别读取完整和兼容清单，不能因相同版本号而混用。发布完成必须回读公网清单和实际 ZIP，并重新核对大小、SHA-256 与文件数；本地准备完成不代表远端已生效。
+上线顺序是预览包、摘要核验、三代预览清单。应用更新清单只能在相应的完整预览清单可读取后切换。各代客户端的 GitHub 兜底也分别读取对应清单，不能因相同资源版本号而混用。schema 2 的分包必须使用一致的数字版本，新清单同时写入顶层版本以兼容旧择源逻辑；当前客户端按实际分包版本选择最新清单，同版本沿用测速次序。发布完成必须回读公网清单和实际 ZIP，并重新核对大小、SHA-256 与文件数；本地准备完成不代表远端已生效。

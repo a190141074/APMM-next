@@ -21,6 +21,56 @@ fn relaunched_host_resolves_the_same_root_even_without_an_override() {
 }
 
 #[test]
+fn legacy_handoff_preserves_an_absolute_work_root_paired_with_temp() {
+    let work = std::env::temp_dir().join("legacy-custom-work");
+    assert_eq!(
+        resolve_work_root(&work.join("temp"), Some(&work), None),
+        work
+    );
+}
+
+#[test]
+fn ordinary_startup_ignores_unpaired_and_relative_development_roots() {
+    let temp = std::env::temp_dir().join("runtime-system-temp");
+    let development = std::env::temp_dir().join("development-work");
+    assert_eq!(
+        resolve_work_root(&temp, Some(&development), None),
+        temp.join("apmm-next-work")
+    );
+    assert_eq!(
+        resolve_work_root(
+            Path::new("relative/temp"),
+            Some(Path::new("relative")),
+            None
+        ),
+        PathBuf::from("relative/temp/apmm-next-work")
+    );
+}
+
+#[test]
+fn legacy_handoff_without_a_work_override_uses_only_the_temp_derived_pending_root() {
+    let work = std::env::temp_dir().join("old-system-temp/apmm-next-work");
+    let temp = work.join("temp");
+    let nested = temp.join("apmm-next-work");
+    let job =
+        nested.join("staging/application-update-5d6e04b9-b5a0-45e2-a7aa-4b729d20b823/job.json");
+    assert_eq!(resolve_work_root(&temp, None, Some(&job)), nested);
+    for invalid in [
+        work.join(
+            "elsewhere/staging/application-update-5d6e04b9-b5a0-45e2-a7aa-4b729d20b823/job.json",
+        ),
+        nested.join("staging/application-update-not-a-uuid/job.json"),
+        nested.join(
+            "staging/application-update-5d6e04b9-b5a0-45e2-a7aa-4b729d20b823/nested/job.json",
+        ),
+        nested.join("staging/application-update-5d6e04b9-b5a0-45e2-a7aa-4b729d20b823/../job.json"),
+    ] {
+        assert_eq!(resolve_work_root(&temp, None, Some(&invalid)), work);
+    }
+    assert_eq!(resolve_work_root(&temp, None, None), work);
+}
+
+#[test]
 fn commits_new_file_without_overwriting_existing_destination() {
     let root = create("copy-test").unwrap();
     let source = root.join("source");

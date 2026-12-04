@@ -18,6 +18,7 @@
 - MSI 提权取消时保留原窗口。安装进程清空 `AUTOLAUNCHAPP`、`WIXUI_EXITDIALOGOPTIONALCHECKBOX`，不能填 `0`：旧模板按非空判断，仍会自动启动。由普通权限观察进程启动新版，避免提权应用误写数据。
 - Installer 返回成功后仍核对安装身份、版本及发行文件。MSI 不套用便携文件回滚；卸载不附带用户数据清理。
 - 保留 `data/updates`、独立 staging 的安装日志、就绪和一次性结果记录。失败重试前读记录，不能靠删除整个 data 或共用缓存处理更新故障。
+- 旧版交接须同时核对继承 WORK、TEMP 与实际 pending 路径。绝对 WORK 仅在 TEMP 精确为 WORK/temp 时复用；旧版无 B 盘的重复拼接只允许 pending 在 TEMP 派生的有限候选中消歧，随后仍由 Records.resolve 完整校验。不能为了让启动确认通过而放宽任意历史计划执行边界。
 
 定位：`installation.rs`、`update_channel.rs`、`update_package.rs`、`update_install.rs`、`update_gate.rs`、`portable_update.rs`、`msi_update.rs`、`update_bootstrap.rs`、`bin/astral-updater.rs`。
 

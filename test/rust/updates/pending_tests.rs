@@ -1,5 +1,39 @@
 use super::*;
 
+#[test]
+fn startup_hint_reads_only_the_local_pointer_without_creating_lock_or_directory() {
+    let root = crate::staging::create("startup-hint-test").unwrap();
+    let data = root.join("data");
+    assert!(startup_job_hint(&data).unwrap().is_none());
+    assert!(!data.exists());
+    let pointer = data.join("updates/pending.json");
+    let job = root.join("staging/application-update-5d6e04b9-b5a0-45e2-a7aa-4b729d20b823/job.json");
+    let original = serde_json::to_vec(&serde_json::json!({"job":job})).unwrap();
+    fs::create_dir_all(pointer.parent().unwrap()).unwrap();
+    fs::write(&pointer, &original).unwrap();
+    assert_eq!(startup_job_hint(&data).unwrap(), Some(job));
+    assert_eq!(fs::read(&pointer).unwrap(), original);
+    assert!(!data.join("updates/records.lock").exists());
+    crate::staging::remove(root).unwrap();
+}
+
+#[test]
+fn startup_hint_preserves_corrupt_and_wrong_type_pointers_for_standard_recovery() {
+    let root = crate::staging::create("startup-hint-test").unwrap();
+    let data = root.join("data");
+    let pointer = data.join("updates/pending.json");
+    fs::create_dir_all(pointer.parent().unwrap()).unwrap();
+    fs::write(&pointer, b"{").unwrap();
+    assert!(startup_job_hint(&data).is_err());
+    assert_eq!(fs::read(&pointer).unwrap(), b"{");
+    fs::remove_file(&pointer).unwrap();
+    fs::create_dir(&pointer).unwrap();
+    assert!(startup_job_hint(&data).is_err());
+    assert!(pointer.is_dir());
+    assert!(!data.join("updates/records.lock").exists());
+    crate::staging::remove(root).unwrap();
+}
+
 struct Fixture {
     root: PathBuf,
     parent: PathBuf,

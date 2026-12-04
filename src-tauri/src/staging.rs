@@ -1,15 +1,59 @@
 //! 专用暂存路径与白名单清理边界，禁止把用户输入作为递归删除根。
+//! 修改日期：2026-12-04。兼容旧版更新交接的工作根，只在继承临时目录派生的候选中消歧。
 use std::{
     fs,
     path::{Path, PathBuf},
 };
-/// 在主程序启动时固定宿主和子进程共用的工作根。
-pub fn initialize_work_root() -> PathBuf {
+/// 固定宿主与子进程共用的工作根；更新指针仅用于有限路径消歧，不授权执行计划。
+pub fn initialize_work_root(_pending_job: Option<&Path>) -> PathBuf {
     #[cfg(not(debug_assertions))]
-    std::env::remove_var("APMM_WORK_DIR");
+    let root = resolve_work_root(
+        &std::env::temp_dir(),
+        std::env::var_os("APMM_WORK_DIR").as_deref().map(Path::new),
+        _pending_job,
+    );
+    #[cfg(debug_assertions)]
     let root = work_root();
     std::env::set_var("APMM_WORK_DIR", &root);
     root
+}
+
+fn resolve_work_root(
+    temp: &Path,
+    inherited_work: Option<&Path>,
+    pending_job: Option<&Path>,
+) -> PathBuf {
+    // 旧版会把自身的工作根写入 TEMP；只有精确配对才继承，普通开发变量仍被忽略。
+    if let Some(work) = inherited_work.filter(|work| work.is_absolute()) {
+        if temp == work.join("temp") {
+            return work.to_owned();
+        }
+    }
+    let default = root_for_temp(temp);
+    let legacy = temp.join("apmm-next-work");
+    // 无工作根覆盖且无 B 盘的旧版会重复拼接 TEMP。指针只能选择这个预先派生的候选。
+    let legacy_pending = pending_job
+        .filter(|job| {
+            job.is_absolute()
+                && !job
+                    .components()
+                    .any(|part| part == std::path::Component::ParentDir)
+        })
+        .and_then(|job| job.strip_prefix(legacy.join("staging")).ok())
+        .is_some_and(|relative| {
+            let mut parts = relative.iter();
+            let directory = parts.next().and_then(|part| part.to_str()).unwrap_or("");
+            directory
+                .strip_prefix("application-update-")
+                .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok())
+                && parts.next() == Some(std::ffi::OsStr::new("job.json"))
+                && parts.next().is_none()
+        });
+    if legacy_pending {
+        legacy
+    } else {
+        default
+    }
 }
 
 /// 返回已解析的工作根；主程序入口先固定正式路径，子进程继承同一环境变量。

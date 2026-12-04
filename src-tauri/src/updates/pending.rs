@@ -1,4 +1,5 @@
 //! 更新指针由应用在本地数据目录内交接。历史回执只用于收尾，不能授权执行历史助手。
+//! 修改日期：2026-12-04。为旧版交接提供只读路径提示，不在此阶段读取或执行更新计划。
 use crate::portable_update::{self, Job};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -41,6 +42,19 @@ fn regular(path: &Path, directory: bool) -> Result<bool, String> {
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
     let bytes = fs::read(path).map_err(|e| format!("读取 {} 失败：{e}", path.display()))?;
     serde_json::from_slice(&bytes).map_err(|e| format!("更新记录 {} 无效：{e}", path.display()))
+}
+
+/// 只读本安装的更新指针，不创建锁或目录；提示不能替代恢复阶段的完整计划校验。
+pub(crate) fn startup_job_hint(data: &Path) -> Result<Option<PathBuf>, String> {
+    let directory = data.join("updates");
+    if !regular(&directory, true)? {
+        return Ok(None);
+    }
+    let path = directory.join("pending.json");
+    if !regular(&path, false)? {
+        return Ok(None);
+    }
+    read::<Pending>(&path).map(|pending| Some(pending.job))
 }
 
 fn terminal(status: &str) -> bool {

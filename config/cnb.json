@@ -4,7 +4,7 @@
     "ownerRepo": "astral-weird-egg/astral-party-mod-manager-assets",
     "rawPrefix": "https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/",
     "bundleDir": "bundles",
-    "manifestPath": "preview-manifest-v4.json"
+    "manifestPath": "preview-manifest-v5.json"
   },
   "update": {
     "enabled": true,

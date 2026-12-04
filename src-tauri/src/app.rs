@@ -1,4 +1,5 @@
 //! 修改日期：2026-11-27。启动先核对索引，恢复失败时保留最小只读故障壳。
+//! 修改日期：2026-12-04。旧版更新指针只用于 TEMP 候选消歧，后续仍完整核对活动计划。
 use std::fs;
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
@@ -18,7 +19,11 @@ where
             crate::data_dir().join("webview"),
         );
     }
-    let work_root = crate::staging::initialize_work_root();
+    // 这里只读指针；损坏记录仍由随后持锁执行的标准恢复流程报告并保留。
+    let pending_job = crate::updates::pending::startup_job_hint(&crate::data_dir())
+        .ok()
+        .flatten();
+    let work_root = crate::staging::initialize_work_root(pending_job.as_deref());
     let temp = work_root.join("temp");
     if fs::create_dir_all(&temp).is_ok() {
         std::env::set_var("TEMP", &temp);

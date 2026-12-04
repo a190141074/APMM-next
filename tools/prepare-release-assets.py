@@ -1,4 +1,5 @@
 """核对已审计的应用和预览包，在隔离目录准备 CNB 与 GitHub 的发布材料。"""
+# 修改于 2026-12-03：发布三代固定预览集合，同时兼容既有 v4 构建输入。
 
 import argparse
 import hashlib
@@ -18,7 +19,7 @@ PREFIX = CNB_UPDATE["rawPrefix"]
 GITHUB_APP = CNB_UPDATE["fallback"].split("/releases/", 1)[0]
 GITHUB_PREVIEWS = "https://github.com/a190141074/AstralPartyModManager-Previews"
 UPDATE_NAMES = ("update-manifest-v2.json", "update-manifest.json")
-PREVIEW_NAMES = ("preview-manifest-v4.json", "preview-manifest.json")
+PREVIEW_NAMES = ("preview-manifest-v5.json", "preview-manifest-v4.json", "preview-manifest.json")
 PACKAGE_SUFFIXES = {
     "portable": "-portable.zip",
     "msi": ".msi",
@@ -151,7 +152,7 @@ def load_application(report_path, version):
 
 
 def load_previews(public):
-    """校验两套预览共享同一预览版本，沿用构建器记录的编码来源和包摘要。"""
+    """校验三代固定集合及包摘要；旧构建仍可只提供 v4 和最早兼容集合。"""
     public = public.resolve()
     provenance = read_json(public.parent / "preview-build.json")
     if provenance.get("encoding") != {"format": "WEBP", "lossless": False, "quality": 50,
@@ -161,13 +162,21 @@ def load_previews(public):
     if not re.fullmatch(r"[0-9]+", version):
         raise ValueError("预览构建报告的版本必须是整数。")
     tag = f"preview-v{version}"
-    manifests = {name: read_json(public / name) for name in PREVIEW_NAMES}
+    three_generations = (public / PREVIEW_NAMES[0]).exists()
+    roles = ((PREVIEW_NAMES[0], "modern"), (PREVIEW_NAMES[1], "v4"), (PREVIEW_NAMES[2], "legacy")) \
+        if three_generations else ((PREVIEW_NAMES[1], "modern"), (PREVIEW_NAMES[2], "legacy"))
+    if set(provenance["manifests"]) != {role for _, role in roles}:
+        raise ValueError("预览清单代际与构建报告不一致。")
+    manifests = {name: read_json(public / name) for name, _ in roles}
     packages = {}
     github_prefix = f"{GITHUB_PREVIEWS}/releases/download/{tag}/"
-    for name, role in zip(PREVIEW_NAMES, ("modern", "legacy")):
+    filenames = set()
+    for name, role in roles:
         manifest = manifests[name]
         if manifest != provenance["manifests"][role] or manifest["schema"] != 2 or not manifest["bundles"]:
             raise ValueError(f"预览清单与构建报告不一致：{name}")
+        if three_generations and str(manifest.get("version", "")) != version:
+            raise ValueError(f"预览顶层版本不符：{name}")
         names = set()
         for bundle in manifest["bundles"]:
             key = bundle["key"]
@@ -175,8 +184,9 @@ def load_previews(public):
                     or str(bundle["version"]) != version):
                 raise ValueError(f"预览清单存在重复分类或版本不符：{key}")
             names.add(key)
-            if role == "modern":
-                relative = f"bundles/{tag}/APMM-previews-{key}-{version}.zip"
+            if role in ("modern", "v4"):
+                suffix = "-v4-compat" if role == "v4" else ""
+                relative = f"bundles/{tag}/APMM-previews-{key}-{version}{suffix}.zip"
                 expected_url = PREFIX + relative
             else:
                 filename = f"astral-party-previews-{key}-{tag}-compat.zip"
@@ -184,6 +194,10 @@ def load_previews(public):
                 expected_url = github_prefix + filename
             if bundle["bundleUrl"] != expected_url:
                 raise ValueError(f"预览清单链接不符：{name} / {key}")
+            filename = PurePosixPath(relative).name
+            if filename in filenames:
+                raise ValueError("预览不同代际的附件名重复。")
+            filenames.add(filename)
             package = Package.checked(inside(public, relative), bundle)
             packages[relative] = package
     return tag, manifests, packages, provenance
@@ -235,12 +249,13 @@ def cnb_documents(repo, version, preview_info, previews_only=False):
 """
         documents["releases/README.md"] = release_index
     if preview_info:
-        tag, _, _, provenance = preview_info
+        tag, manifests, _, provenance = preview_info
         retained = len(provenance["retainedLegacy"])
         game = provenance["gameVersion"]
+        current_manifest = next(iter(manifests))
         text = section("原图预览", f"""## 原图预览
 
-[完整 {tag} 预览包](bundles/{tag}/)使用质量 50 的有损 WebP，保留原图尺寸和透明通道。当前客户端读取 "preview-manifest-v4.json"，旧客户端读取独立的固定资源集合清单 "preview-manifest.json"。
+[完整 {tag} 预览包](bundles/{tag}/)使用质量 50 的有损 WebP，保留原图尺寸和透明通道。当前客户端读取 "{current_manifest}"，旧客户端继续读取对应的固定资源集合清单 "preview-manifest-v4.json" 或 "preview-manifest.json"。
 
 预览版本独立于应用版本。{retained} 个历史项目沿用已核验的旧预览，其他原图来自游戏 {game} 的提取结果。
 """)
@@ -346,7 +361,7 @@ def prepare(args):
 
     plan = {"version": version, "repository": str(repo), "remoteApplied": False,
             "files": [record(output) for output in outputs],
-            "manifestsLast": [*(PREVIEW_NAMES if previews else ()), *( () if previews_only else UPDATE_NAMES)],
+            "manifestsLast": [*(previews[1] if previews else ()), *( () if previews_only else UPDATE_NAMES)],
             "cnb": {"repository": CNB_UPDATE["ownerRepo"], "branch": "main", "stages": cnb},
             "github": github}
     report = Output(report_dir() / "publication-plan.json", json_bytes(plan), mutable=True)

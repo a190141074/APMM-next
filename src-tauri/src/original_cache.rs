@@ -1,4 +1,5 @@
 //! 原图校验独立于工作区读取；只发布当前文件的成功结果，坏图不伪装成可用原图。
+//! 修改日期：2026-12-09。空工作队列不复制整份校验缓存。
 use crate::file_verification::{Stamp, VerificationCache, VerificationStats};
 use crate::*;
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -50,6 +51,9 @@ pub(crate) fn lookup(path: &Path, png: bool) -> Option<Result<String, String>> {
 pub(crate) fn warm(checkpoint: impl Fn() -> Result<(), String>) -> Result<bool, String> {
     let (jobs, mut cache) = {
         let mut state = state().lock().map_err(|_| "原图缓存锁不可用")?;
+        if state.pending.is_empty() {
+            return Ok(false);
+        }
         (std::mem::take(&mut state.pending), state.cache.clone())
     };
     if jobs.is_empty() {

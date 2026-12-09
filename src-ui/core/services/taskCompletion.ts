@@ -1,4 +1,5 @@
 // 任务事件、轮询补报与前台等待可能同时收到同一终态，共用按修订号去重的查询刷新。
+// 修改日期：2026-12-08。后台缓存终态只刷新插件状态，不影响已完成的安装任务。
 import type { QueryClient } from "@tanstack/react-query";
 import { IPC } from "../ipc/commands";
 import type { TaskSnapshot } from "../ipc/generated/TaskSnapshot";
@@ -6,6 +7,10 @@ import type { WorkspaceSnapshot } from "../ipc/generated/WorkspaceSnapshot";
 
 function affectedQueries(kind: string): string[] {
   switch (kind) {
+    case "candidate-similarity-scan":
+      return [];
+    case "candidate-similarity-clean":
+      return ["workspace", IPC.candidate_trash_list];
     case "package-export":
     case "quick-export":
     case "aux-export":
@@ -34,6 +39,7 @@ function affectedQueries(kind: string): string[] {
       return ["workspace", IPC.plugin_status];
     case "apx-restore":
     case "apx-cache":
+    case "apx-prefetch":
     case "apx-export":
       return [IPC.plugin_status];
     default:
@@ -62,8 +68,12 @@ export function syncTaskCompletion(
       task.workspaceRevision
   )
     return Promise.resolve();
+  const workspaceCurrent = typeof task.workspaceRevision === "number" &&
+    (client.getQueryData<WorkspaceSnapshot>(["workspace"])?.revision ?? -1) >= task.workspaceRevision;
   const done = Promise.all(
-    affectedQueries(task.kind).map((key) =>
+    affectedQueries(task.kind).filter((key) =>
+      key !== "workspace" || task.kind !== "candidate-similarity-clean" || !workspaceCurrent,
+    ).map((key) =>
       client.invalidateQueries({ queryKey: [key] }, { throwOnError: true }),
     ),
   )

@@ -8,7 +8,7 @@
 
 导入收藏 · 对照挑选 · 切换搭配 · 打包分享
 
-![Windows x64](https://img.shields.io/badge/Windows-x64-6477dc?style=flat-square) [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-555?style=flat-square)](LICENSE.txt)
+![Windows x64](https://img.shields.io/badge/Windows-x64-6477dc?style=flat-square) [![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-555?style=flat-square)](LICENSE.txt)
 
 **桌面与后端** ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white) ![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8d8?style=flat-square&logo=tauri&logoColor=white) ![WebView2](https://img.shields.io/badge/WebView2-0078d4?style=flat-square) ![Tokio 1](https://img.shields.io/badge/Tokio-1-333333?style=flat-square)
 
@@ -28,9 +28,7 @@ APMM 是一个面向 Astral Party 的静态立绘 Mod 管理器。把下载的 P
 
 **当前支持静态立绘 Mod，后续将扩展动态贴图与动画支持。**
 
-0.4.25 汇集了 0.4.11 之后的桌面更新：PNG 可直接拖到具体部位或通过「添加候选」入库；批量导入支持审查、部分失败重试和中断后继续；移除候选可在回收站恢复。局部预设可选择具体部位，投稿支持多图，原图与候选的大图对比也会跟随窗口调整。右上角与侧栏的「任务进程」集中显示后台结果、未读提醒和更新回执。
-
-**本次发行主程序与资源列表的下载预览包。资产工具、游戏 UI 预览和裁切工具等独立插件仍不发布新版本，也不随主程序打包。** 已有插件按其签名清单和实际能力继续使用。
+主程序、资源列表预览包和可选插件分别分发。日常导入与应用 Mod 只需主程序和适配游戏渠道的 APX；提取原图、游戏 UI 预览等功能按需安装对应插件。各版本的具体改动见[更新日志](CHANGELOG.md)，插件可用能力以其实际版本为准。
 
 ## 界面预览
 
@@ -72,24 +70,24 @@ APMM 是一个面向 Astral Party 的静态立绘 Mod 管理器。把下载的 P
 
 目前提供 **Windows x64** 版本，运行需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。普通使用无需安装 Node.js、Rust 或 Python。
 
-优先从 **[CNB 下载页](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets)** 获取版本与资源。当前发行版本为 **0.4.25**：
+优先从 **[CNB 下载页](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets)** 获取已发布版本与资源，或使用 [GitHub Releases](https://github.com/a190141074/APMM-next/releases) 备用下载。选择页面中所需版本的 Windows x64 文件：
 
-| 版本              | 下载                                                                                                                                                                          | 适合谁                                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **安装版（MSI）** | [下载 0.4.25 安装版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.25/windows-x86_64/APMM-0.4.25-windows-x86_64.msi)          | 日常固定使用，希望通过系统安装和卸载。       |
-| **便携版（ZIP）** | [下载 0.4.25 便携版](https://cnb.cool/astral-weird-egg/astral-party-mod-manager-assets/-/git/raw/main/releases/0.4.25/windows-x86_64/APMM-0.4.25-windows-x86_64-portable.zip) | 希望解压即用，将程序和数据放在同一个文件夹。 |
+| 版本              | 下载                                      | 适合谁                                       |
+| ----------------- | ----------------------------------------- | -------------------------------------------- |
+| **安装版（MSI）** | `APMM-<版本>-windows-x86_64.msi`          | 日常固定使用，希望通过系统安装和卸载。       |
+| **便携版（ZIP）** | `APMM-<版本>-windows-x86_64-portable.zip` | 希望解压即用，将程序和数据放在同一个文件夹。 |
 
 - **安装版**：运行 MSI，按向导安装。用户数据保存在 `%LOCALAPPDATA%\APMM`。
-- **便携版**：解压 ZIP，打开 `APMM-0.4.25` 文件夹，运行 `astral-mod-manager.exe`。用户数据保存在程序旁的 `data` 文件夹。
+- **便携版**：完整解压 ZIP，打开 `APMM-<版本>` 文件夹，运行 `astral-mod-manager.exe`。用户数据保存在程序旁的 `data` 文件夹，建议放在有写入权限且空间充足的位置。
 - **备用渠道**：[GitHub Releases](https://github.com/a190141074/APMM-next/releases)。两边的发布进度可能不同，请核对所选页面的版本号。
 
-每个 CNB 发行包旁均有同名 `.sha256` 校验文件，GitHub Release 提供 `SHA256SUMS.txt`。安装版与便携版使用各自的更新包；0.3.36 自动更新使用 `legacy-bridge`，本地 0.3.39 测试版使用独立的 `compat-0.3.39`，均保留原 `data`。详细范围见[安装与更新指南](docs/UPDATING.md)。
+CNB 发行包旁提供同名 `.sha256` 校验文件，GitHub Release 提供 `SHA256SUMS.txt`。普通用户选择标准 MSI 或便携 ZIP；旧版专用兼容包及更新方式见[安装与更新指南](docs/UPDATING.md)。
 
 ## 开始使用
 
 1. **连接游戏**：启动 APMM，进入「设置 → 目录与资源」，自动检测或手动选择游戏目录。
 2. **准备 APX**：进入「APX 插件」，选择自己的游戏渠道，确认补丁适配版本后安装。静态立绘 Mod 需要 APX 支持。
-3. **准备预览**：按启动提示下载预览图，或在「设置 → 目录与资源」点击「下载预览图」。需要制作 Mod 或查看无损原图时，使用「插件市场」管理已有的独立资产工具；本次不提供新插件包。
+3. **准备预览**：按启动提示下载预览图，或在「设置 → 目录与资源」点击「下载预览图」。需要制作 Mod 或查看无损原图时，在「插件市场」按需安装独立资产工具；主程序不内置该工具。
 4. **导入并应用**：通过顶部「Mod 包」入口导入 PNG 或 APMod，核对资源归属和内容。APMod 可选择导入时应用，也可仅加入资源库，之后在资源页点击想使用的图片即可应用。
 5. **保存搭配**：在「预设」中保存当前组合；切换前先查看变更清单。想恢复时，选择原版或使用「还原所选」，无需先提取原图。
 
@@ -111,7 +109,7 @@ APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不�
 
 不必。导入和应用静态立绘 Mod 无需资产工具；提取本地原图时才需要它。资产工具作为独立插件安装，支持离线插件包，主程序不内置其运行时。
 
-主程序提供三栏图片资产工作台，但范围加载、直接提取等功能取决于已安装插件的实际能力。旧插件保留基础提取入口，缺少新能力时会提示升级，不会自动退回全量扫描。本轮不发布新版资产工具，也不提供新的游戏 UI 预览或裁切插件包；已有插件与保存方案的兼容边界见[图片资产工作台](docs/ASSET-WORKBENCH.md)。
+主程序提供三栏图片资产工作台，但范围加载、直接提取等功能取决于已安装插件的实际能力。旧插件保留基础提取入口，缺少新能力时会提示升级，不会自动退回全量扫描。插件与保存方案的兼容边界见[图片资产工作台](docs/ASSET-WORKBENCH.md)。
 
 ### 导入的 Mod 为什么没有生效？
 
@@ -119,7 +117,7 @@ APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不�
 
 ### 如何更新？会丢失原来的资源库吗？
 
-在「设置 → 更新」检查新版本，点击「安装更新并重启」。安装版和便携版分别使用对应的更新包，正常更新会保留用户数据；便携更新启动失败时会回滚程序文件。手动更新便携版时，退出旧程序，将新包 `APMM-0.4.25` 文件夹内的程序文件复制到原程序目录，保留原 `data`，避免再嵌套一层文件夹。更新结果与恢复问题可在「任务进程」查看；详细操作及失败恢复见[安装与更新指南](docs/UPDATING.md)。
+在「设置 → 更新」检查新版本，点击「安装更新并重启」。安装版和便携版分别使用对应的更新包，正常更新会保留用户数据；便携更新启动失败时会回滚程序文件。手动更新便携版时，退出旧程序，将新包 `APMM-<版本>` 文件夹内的程序文件复制到原程序目录，保留原 `data`，避免再嵌套一层文件夹。更新结果与恢复问题可在「任务进程」查看；详细操作及失败恢复见[安装与更新指南](docs/UPDATING.md)。
 
 ## 文档与开发
 
@@ -153,7 +151,7 @@ APX 的可用性取决于游戏渠道与适配版本。**Steam 国际服暂不�
 
 具体版本以 `package.json`、`src-tauri/Cargo.toml` 和各工具的锁文件为准。前端位于 `src-ui/`，桌面后端位于 `src-tauri/`；资产工具位于同级独立项目 `../APMM-plugin-asset-tool/`，UI 预览插件位于 `../APMM-plugin-ui-preview/`，工坊维护工具位于 `workshop-service/`。
 
-准备好[开发指南](docs/CONTRIBUTING.md)所列环境后，在仓库根目录运行：
+贡献代码请从[开发指南](docs/CONTRIBUTING.md)开始，先设置自己的工作目录和工具链，再在包含 `package.json` 的源码目录运行：
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -176,4 +174,4 @@ APMM 的开发也参考了以下项目：
 
 具体采用范围与来源见[参考项目表](docs/REFERENCE-PROJECTS.md)。
 
-本项目以 **[GPL-3.0-only](LICENSE.txt)** 分发。第三方组件与运行库保留各自许可，详见 [NOTICE](docs/legal/NOTICE.md) 和 [第三方声明](docs/legal/THIRD_PARTY_NOTICES.md)。游戏资源及玩家作品的权利归各自权利人所有。
+本项目以 **[AGPL-3.0-only](LICENSE.txt)** 分发。第三方组件与运行库保留各自许可，详见 [NOTICE](docs/legal/NOTICE.md) 和 [第三方声明](docs/legal/THIRD_PARTY_NOTICES.md)。游戏资源及玩家作品的权利归各自权利人所有。

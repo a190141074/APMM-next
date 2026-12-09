@@ -29,10 +29,10 @@ MSI 助手使用一个普通权限观察进程和一个提权安装进程。取�
 
 ## 打包与许可
 
-`node tools/build-portable.mjs` 构建主程序及 helper，`node tools/build-distributions.mjs` 派生 MSI、0.3.36 桥接 ZIP 与 0.3.39 兼容 ZIP，生成大小与摘要报告。MSI 使用 WiX Toolset 3.14.1、固定 UpgradeCode，拒绝较旧版本。WiX 工具与包均保留各自许可；项目源码采用 GPL-3.0-only。
+`node tools/build-portable.mjs` 构建主程序及 helper，`node tools/build-distributions.mjs` 派生 MSI、0.3.36 桥接 ZIP 与 0.3.39 兼容 ZIP，生成大小与摘要报告。MSI 使用 WiX Toolset 3.14.1、固定 UpgradeCode，拒绝较旧版本。WiX 工具与包均保留各自许可；项目源码采用 AGPL-3.0-only。
 
 已打包的本地 0.3.39 不认识 next 助手、安装标记与独立 NOTICE；它的兼容包只携带旧白名单文件，并把归属说明合入 THIRD_PARTY_NOTICES.md。此前公开的是 0.3.36，因此旧在线清单仍提供 legacy-bridge；0.3.39 本地测试版使用独立 compat 包，或退出后将标准便携包解压到原目录。两者均保留原 data。
 
 制作和侧载 MSI 本身不需要申请 Microsoft Store 账号。MSI 包可以不签名；可信证书签名、SmartScreen 信誉及 Microsoft Store 上架是另行处理的分发事项。当前产物未做 Authenticode 签名。采用 MSIX 或商店分发须另外评估证书、应用身份和发布流程，本次不切换到 MSIX。
 
-资料：Microsoft 的 Windows Installer [签名说明](https://learn.microsoft.com/en-us/windows/win32/msi/digital-signatures-and-windows-installer)、Tauri [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)、GNU [GPL 常见问题](https://www.gnu.org/licenses/gpl-faq.html)。GPL 分发随版本提供对应源码与构建说明，不能只改许可名称而遗漏第三方归属。
+资料：Microsoft 的 Windows Installer [签名说明](https://learn.microsoft.com/en-us/windows/win32/msi/digital-signatures-and-windows-installer)、Tauri [Windows Installer](https://v2.tauri.app/distribute/windows-installer/)、GNU [许可证常见问题](https://www.gnu.org/licenses/gpl-faq.html)。AGPL 分发随版本提供对应源码与构建说明，不能只改许可名称而遗漏第三方归属。

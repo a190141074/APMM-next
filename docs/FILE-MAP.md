@@ -15,6 +15,8 @@
 | `../APMM-plugin-asset-tool/` | 可选的本地游戏资产提取工具                      |
 | `../APMM-plugin-ui-preview/` | 可选 UI 预览插件的查看器与生命周期测试          |
 | `../APMM-asset-tools/` | 面向 AI 的统一资产维护 CLI、独有布局与配置代码；复用资产插件基础解析 |
+| `../APMM-asset-tools/library/` | 开发维护统一目录与可复用成果批次；详见 [资产库](../../APMM-asset-tools/docs/LIBRARY.md)，不属于应用运行数据 |
+| `../APMM-asset-tools/archive/` | 原路径不变的历史索引、快照和上游工具，只读登记到统一目录 |
 | `workshop-service/`   | 本地投稿审核和静态目录生成，HTTP 服务为可选能力 |
 | `tools/`              | 类型生成、构建、打包和隔离验收入口              |
 | `vendor/`             | 固定的第三方源码、运行库及许可                  |
@@ -92,3 +94,13 @@
 导入审查的各阶段通过 `modules/ImportSessionStep.tsx` 排列正文、提示与常驻操作区。应用弹窗焦点及关闭行为由 `shared/Ui.tsx` 管理，独立大图和双图的窗口布局在 `interface.css`，图片缩放与平移在 `shared/PanZoomImage.tsx`。
 
 资产工作台的 AssetToolWorkbench.ts 当前为 506 行，负责同一 React hook 的查询、选择、预览修订与全局任务衔接；混合范围的纯规划已独立到 core/services/assetScopePlan.ts。保留 hook 的共享状态和 effect 生命周期，避免仅为行数增加交叉状态包装。对应 AssetToolWorkbenchScope.test.tsx 为 535 行，集中覆盖该 hook 的冷启动、范围组合和兼容边界；按行为分组，不混入生产实现。此处记录超过 500 行评审阈值的职责结论，后续新增独立职责应另建模块。
+
+APX 目录的物理身份、去重与 app.info 安全解析集中在 `src-tauri/src/apx_directories/matching.rs`；`apx_directories.rs` 保留渠道配置、候选与唯一修复编排。前端 `core/domain/apxDirectories.ts` 规划同一安装的 root/Data 联动，`modules/ApxDirectories.tsx` 提交确认结果。
+
+`src-tauri/src/apx/cache_jobs.rs` 独立负责安装/还原/完整缓存载荷范围及后台让位流程。已有超过 500 行的 `apx.rs` 只接入范围和共享目录解析；`tasks.rs` 的新增代码仍围绕统一任务状态、去重及通道所有权，未在其中堆入 APX 下载业务。后台缓存以现有 TaskSnapshot 的 `apx-prefetch` kind 表达，前端任务展示和查询失效复用现有入口。
+
+手动相似查重位于 `src-tauri/src/candidate_similarity/`：`scan.rs` 串行读取并计算指纹，`fingerprint.rs` 保存差异哈希、颜色及透明度筛选，`store.rs` 管理有界派生缓存与最近扫描，`groups.rs` 提供阈值分组、分页与保护投影，`clean.rs` 在既有候选回收事务前重新核验引用和内容。`tasks.rs` 的独立只读扫描通道不成为资源写入上下文，清理继续使用原写入通道。
+
+前端 `modules/candidate-similarity/` 共用现有任务、对比及回收入口。`CandidateSimilarityDialog.tsx` 编排扫描、取消、分页和确认，`SimilarityReview.tsx` 展示候选与保护原因，`review.ts` 校验选择及逐项结果。`directory_monitor/committed.rs` 保留可信内部提交链与已知槽位的局部同步；观察阶段的计数由 `directory_observation.rs` 和 `directory_scan.rs` 输出，未知变化仍走原保守路径。
+
+发行回读由 `test/acceptance/verify-cnb-publication.py` 按阶段或全部计划验证，阶段只输出 `STAGE_OK`，全部才输出 `ALL_OK`；显式 `--report` 保存失败和续做依据。`verify-update-app.mjs` 的公开发现模式使用真实旧二进制执行正常检查、下载与安装，和预填收据的安装链验收分开记录。

@@ -1,5 +1,5 @@
 // 关于页按主要引用分组；完整第三方清单和许可证只在用户打开声明窗口时展示。
-// 修改日期：2026-11-27。登记恢复、诊断与可继续导入的交互参考来源。
+// 修改日期：2026-12-08。同步宿主 AGPL 许可及 APX 目录身份参考来源。
 import { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import licenseText from "../../LICENSE.txt?raw";
@@ -56,7 +56,7 @@ export default function AboutPage({
           <img src="/logo.svg" alt="APMM" />
           <div>
             <h2>Astral Party Mod Manager</h2>
-            <small>管理、应用与分享游戏 Mod · GPL-3.0</small>
+            <small>管理、应用与分享游戏 Mod · AGPL-3.0-only</small>
           </div>
           <Badge>v{version}</Badge>
         </div>
@@ -187,7 +187,7 @@ export default function AboutPage({
           <div className="credit-row">
             <div>
               <strong>AstralParty.Toys</strong>
-              <small>逐文件元数据缓存与插件设置表单参考 · AGPL-3.0</small>
+              <small>逐文件元数据缓存、APX 目录身份与插件设置表单参考 · AGPL-3.0</small>
             </div>
             {link(
               "主页",

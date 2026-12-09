@@ -1,9 +1,9 @@
 // 列表与卡片按可见资源的位置衔接；动画只影响展示，快速切换和卸载均可取消。
-// 修改日期：2026-11-28。两种浏览模式保留各自滚动位置，并迁移旧紧凑布局。
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+// 修改日期：2026-12-08。布局与排列读取统一偏好，各页面仍保留各自滚动位置。
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useResourceViewPreferences } from "./useResourceViewPreferences";
 import { useAppearance } from "./useAppearance";
 import {
-  readResourceLayout,
   type ResourceLayout,
 } from "../core/domain/resourcePresentation";
 type Layout = ResourceLayout;
@@ -14,9 +14,7 @@ export function useResourceLayout(
   initialScroll = 0,
   category = route,
 ) {
-  const [layout, setLayout] = useState<Layout>(() =>
-    readResourceLayout(localStorage, route, category),
-  );
+  const { layout, setLayout, order, setOrder } = useResourceViewPreferences(route, category);
   const { appearance } = useAppearance();
   const rects = useRef(new Map<string, DOMRect>());
   const animations = useRef<Animation[]>([]);
@@ -52,7 +50,6 @@ export function useResourceLayout(
     }
     pendingScroll.current = positions.get(`${route}.${next}`) || 0;
     cancel();
-    localStorage.setItem(`apmm.resource-layout.${route}`, next);
     setLayout(next);
   };
   useLayoutEffect(() => {
@@ -126,5 +123,5 @@ export function useResourceLayout(
     };
   }, [layout, appearance.reduceMotion]);
   useLayoutEffect(() => () => cancel(), []);
-  return { layout, change, rememberScroll };
+  return { layout, change, rememberScroll, order, setOrder };
 }

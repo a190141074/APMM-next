@@ -1,4 +1,5 @@
 // APX 页面展示渠道、独立目录和文件校验，安装与导出仍走原有事务。
+// 修改日期：2026-12-08。自动后台缓存保留任务进度，但不锁住后续安装入口。
 import { useState } from "react";
 import {
   Archive,
@@ -43,7 +44,8 @@ export function ApxPage() {
   >(null);
   const restricted = platform === "INT_STEAM" || platform === "CN_ANDROID";
   const running = (tasks.data || []).filter(
-    (t) => t.kind.startsWith("apx-") && activeTask(t),
+    (t) =>
+      t.kind.startsWith("apx-") && t.kind !== "apx-prefetch" && activeTask(t),
   );
   const waiting = busy || running.length > 0;
   const openConfirmation = (action: NonNullable<typeof confirm>) => {
@@ -232,6 +234,7 @@ export function ApxPage() {
           channels.find(([key]) => key === platform)?.[1] || platform
         }
         data={data}
+        defaultPolicy={workspace.data?.settings.pluginDirectoryDefaultPolicy}
         waiting={waiting}
         onRefresh={() => q.refetch()}
       />

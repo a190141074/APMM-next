@@ -32,6 +32,7 @@ export const demo: WorkspaceSnapshot = {
     updateSkippedVersion: null,
     updateLastCheckedAt: null,
     pluginPlatform: "CN_STEAM",
+    pluginDirectoryDefaultPolicy: "ask",
     presets: [],
     previewDownloadPrompt:
       localStorage.getItem("apmm.demo-preview-download-prompt") !== "false",

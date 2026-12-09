@@ -28,6 +28,7 @@ import { useMigrationStatus } from "./LegacyMigrationNotice";
 import type { ExtensionSurface } from "../core/domain/extensionSurfaces";
 import { ExtensionContributionPage } from "./extensions/ExtensionContributionPage";
 import { AssetToolSettingsPanel } from "./extensions/AssetToolSettingsPanel";
+import { ThemedSelect } from "../shared/ThemedSelect";
 export function SettingsPage({
   snapshot,
   onPresets,
@@ -241,6 +242,31 @@ export function SettingsPage({
                   }
                 />
               </label>
+              <div className="settings-row">
+                <span>
+                  手动指定 APX 目录后
+                  <small>
+                    “自动修正”会清除已保留的目录路径；“保留”可再次开启确认。
+                  </small>
+                </span>
+                <ThemedSelect
+                  label="手动指定 APX 目录后"
+                  value={settings.pluginDirectoryDefaultPolicy || "ask"}
+                  disabled={busy}
+                  onValueChange={(value) =>
+                    void act(
+                      () =>
+                        api.settings({ pluginDirectoryDefaultPolicy: value }),
+                      "APX 目录偏好已保存",
+                    )
+                  }
+                  options={[
+                    { value: "ask", label: "每次询问是否保留" },
+                    { value: "keep", label: "不再提醒，默认保留" },
+                    { value: "repair", label: "不再提醒，默认自动修正" },
+                  ]}
+                />
+              </div>
             </section>
           )}
           {category === "appearance" && <AppearanceSettingsPanel />}

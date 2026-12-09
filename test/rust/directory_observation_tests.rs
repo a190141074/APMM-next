@@ -3,6 +3,59 @@ use super::*;
 use crate::management_tests::{fixture, png};
 use std::cell::Cell;
 
+#[test]
+fn hot_observation_validates_only_notified_files_and_ancestors() {
+    let (root, game, vault, _) = fixture();
+    let target = game.join("cursor_up.png");
+    let unrelated = vault.join("cursor_down.png");
+    png(&target, 70);
+    png(&unrelated, 71);
+    let roots = vec![vault.clone(), game.clone()];
+    let mut cache = VerificationCache::default();
+    let prior = observe(&roots, &mut cache, None, &[], false);
+    png(&target, 72);
+    let changed = observe(&roots, &mut cache, Some(&prior), &[target], false);
+    // 未涉及的根仍由监听代数保护，不在单文件提交锁内重新打开全部文件。
+    png(&unrelated, 73);
+    assert!(changed.stable());
+    staging::remove(root).unwrap();
+}
+
+#[test]
+fn identical_verification_cache_save_preserves_file_identity() {
+    let (root, _, _, _) = fixture();
+    let target = root.join("cache.json");
+    let cache = VerificationCache::default();
+    cache.save(&target).unwrap();
+    let first = Stamp::read(&target).unwrap();
+    cache.save(&target).unwrap();
+    assert_eq!(Stamp::read(&target).unwrap(), first);
+    staging::remove(root).unwrap();
+}
+
+#[test]
+fn observation_without_incremental_scope_preserves_full_validation_contract() {
+    let (root, game, vault, _) = fixture();
+    let target = game.join("cursor_up.png");
+    png(&target, 74);
+    let observed = observe(
+        &[game.clone(), vault],
+        &mut VerificationCache::default(),
+        None,
+        &[],
+        false,
+    );
+    // 预设保存会摘出游戏根单独复核，不能因没有增量范围而跳过读前检查。
+    let selected = Observation {
+        roots: BTreeMap::from([(game.clone(), observed.root(&game).unwrap().clone())]),
+        ..Default::default()
+    };
+    assert!(selected.stable());
+    png(&target, 75);
+    assert!(!selected.stable());
+    staging::remove(root).unwrap();
+}
+
 fn observe(
     roots: &[PathBuf],
     cache: &mut VerificationCache,

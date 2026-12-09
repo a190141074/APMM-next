@@ -499,6 +499,16 @@
 .apx-page details.settings-card > summary {
   font-size: 13px;
 }
+.apx-page details.settings-card > .apx-directory-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.apx-directory-summary > button {
+  flex: none;
+  font-size: 12px;
+}
 .apx-directories > .muted {
   margin: 6px 0;
   font-size: 11px;
@@ -527,6 +537,17 @@
 }
 .apx-directories .directory-row strong {
   font-size: 12px;
+}
+.directory-repair-choice {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.directory-repair-choice > button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .update-reminder {
   position: fixed;

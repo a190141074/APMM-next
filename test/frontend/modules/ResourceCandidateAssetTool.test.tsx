@@ -57,6 +57,17 @@ function row(originalStatus: string): ResourceRecord {
 }
 
 describe("资源行资产工具联动", () => {
+  it("详情紧凑模式保留所有候选与部位名，列表仍限制三张预览", () => {
+    const record = row("ready");
+    record.files = Array.from({ length: 5 }, (_, i) => ({ hash: `hash-${i}`, sourceName: `候选${i}`, path: `/fixture/${i}.png` }));
+    const actions = { pendingTargets: {} } as unknown as ReturnType<typeof useResourceActions>;
+    const detail = renderToStaticMarkup(ResourceCandidateRow({ row: record, actions, compact: true, candidateLimit: null, showEntityName: false }));
+    expect(detail).toContain("compact-part");
+    expect(detail).toContain("<h3>手牌</h3>");
+    expect(detail.match(/class="candidate-apply"/g)).toHaveLength(5);
+    const list = renderToStaticMarkup(ResourceCandidateRow({ row: record, actions, compact: true }));
+    expect(list.match(/class="candidate-apply"/g)).toHaveLength(3);
+  });
   it.each([
     ["missing", "补齐本地原图"],
     ["cache", "提取无损原图"],

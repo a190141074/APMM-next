@@ -1,4 +1,6 @@
 //! 把现有命令放入统一任务中心；后台生命周期独立于页面。
+//! 修改日期：2026-12-08。安装先发布成功终态并释放通道，再安排独立的 APX 后台缓存。
+//! Modified by OpenAI - 2026-12-09。只读查重独立排队，候选回收继续使用写入通道。
 use crate::*;
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -12,12 +14,15 @@ pub fn task_execute(
     if !matches!(
         kind.as_str(),
         "scan"
+            | "candidate-similarity-scan"
+            | "candidate-similarity-clean"
             | "preset-create"
             | "images-import"
             | "preview"
             | "apx-install"
             | "apx-restore"
             | "apx-cache"
+            | "apx-prefetch"
             | "apx-export"
             | "workshop-install"
             | "author-upload"
@@ -45,9 +50,46 @@ pub fn task_execute(
         args
     };
     let manager = app.state::<crate::tasks::TaskManager>();
-    let (id, cancel) = manager.begin(&title, &kind, args.clone());
+    let (id, cancel, created) = manager.begin(&title, &kind, args.clone());
+    if !created {
+        return Ok(id);
+    }
     let returned = id.clone();
+    if kind == "candidate-similarity-scan" {
+        let lane = manager.scan_lane.clone();
+        tauri::async_runtime::spawn(async move {
+            let Ok(_permit) = lane.acquire_owned().await else {
+                return;
+            };
+            if cancel.load(Ordering::Acquire) {
+                app.state::<crate::tasks::TaskManager>().finish(
+                    &app,
+                    &id,
+                    Err("排队扫描已取消".into()),
+                );
+                return;
+            }
+            app.state::<crate::tasks::TaskManager>().start(&app, &id);
+            let handle = app.clone();
+            let task_id = id.clone();
+            let result = tauri::async_runtime::spawn_blocking(move || {
+                let category = args["category"].as_str().map(String::from);
+                crate::candidate_similarity::scan_task(&handle, &task_id, category, &cancel)
+            })
+            .await
+            .map_err(|error| format!("相似扫描失败：{error}"))
+            .and_then(|value| value);
+            app.state::<crate::tasks::TaskManager>()
+                .finish(&app, &id, result);
+        });
+        return Ok(returned);
+    }
     let lane = manager.lane.clone();
+    if kind == "apx-prefetch" {
+        let platform = resolve_plugin_platform(args["platform"].as_str());
+        tauri::async_runtime::spawn(crate::apx::cache_jobs::run(app, id, platform, cancel, lane));
+        return Ok(returned);
+    }
     tauri::async_runtime::spawn(async move {
         let _permit = lane.acquire_owned().await.unwrap();
         if cancel.load(Ordering::Acquire) {
@@ -63,6 +105,17 @@ pub fn task_execute(
         let platform = args["platform"].as_str().map(String::from);
         let result: Result<Value, String> = async {
             match kind.as_str() {
+                "candidate-similarity-clean" => {
+                    let handle = app.clone();
+                    let task_id = id.clone();
+                    let input = args.clone();
+                    let flag = cancel.clone();
+                    tauri::async_runtime::spawn_blocking(move || {
+                        crate::candidate_similarity::clean_task(&handle, &task_id, input, &flag)
+                    })
+                    .await
+                    .map_err(|error| format!("候选回收失败：{error}"))?
+                }
                 "preset-create" => {
                     let handle = app.clone();
                     let task = id.clone();
@@ -109,7 +162,9 @@ pub fn task_execute(
                         crate::tasks::commit_phase(&handle)?;
                         let (output, revision) = crate::image_import::import_task(input, &handle)?;
                         if let Some(revision) = revision {
-                            handle.state::<crate::tasks::TaskManager>().record_workspace_revision(&task_id, revision);
+                            handle
+                                .state::<crate::tasks::TaskManager>()
+                                .record_workspace_revision(&task_id, revision);
                         }
                         // 图片导入允许逐项失败，保留每项结果供结果页准确统计和定位。
                         Ok::<Value, String>(json!(output))
@@ -141,9 +196,11 @@ pub fn task_execute(
                 "apx-restore" => plugin_restore(platform, app.clone(), app.state())
                     .await
                     .map(|v| json!(v)),
-                "apx-cache" => plugin_prepare_cache(platform, app.clone(), app.state())
-                    .await
-                    .map(|v| json!(v)),
+                "apx-cache" | "apx-prefetch" => {
+                    plugin_prepare_cache(platform, app.clone(), app.state())
+                        .await
+                        .map(|v| json!(v))
+                }
                 "apx-export" => plugin_export(
                     platform,
                     value("destination"),
@@ -224,8 +281,21 @@ pub fn task_execute(
         if kind == "aux-run" || kind == "migration" {
             crate::resource_rules::reload_catalog_names();
         }
+        let installed_platform = if kind == "apx-install" {
+            result
+                .as_ref()
+                .ok()
+                .and_then(|value| value["platform"].as_str())
+                .map(String::from)
+        } else {
+            None
+        };
         app.state::<crate::tasks::TaskManager>()
             .finish(&app, &id, result);
+        drop(_permit);
+        if let Some(platform) = installed_platform {
+            crate::apx::cache_jobs::schedule(&app, &platform);
+        }
     });
     Ok(returned)
 }

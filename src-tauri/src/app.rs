@@ -72,6 +72,14 @@ where
         );
     }
     let tasks = if startup.ready {
+        if let Err(error) = crate::apx_directories::repair_directories_after_software_update() {
+            crate::write_log(
+                "warn",
+                "apx.directory_update",
+                &error,
+                None,
+            );
+        }
         crate::tasks::TaskManager::restore()
     } else {
         crate::tasks::TaskManager::default()

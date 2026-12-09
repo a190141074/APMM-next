@@ -1,4 +1,5 @@
 // 小窗和完整任务页共用真实快照、诊断和操作，不复制任务状态。修改于 2026-11-28。
+// 修改日期：2026-12-08。APX 后台缓存沿用任务面板的暂停、取消与重试入口。
 import { useState, type ReactNode } from "react";
 import { IPC } from "../core/ipc/commands";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
@@ -177,6 +178,7 @@ export function TaskPanel({
                       [
                         "preview",
                         "apx-cache",
+                        "apx-prefetch",
                         "update-download",
                         "aux-install",
                       ].includes(t.kind) && (

@@ -52,6 +52,8 @@ PowerShell 下 `pnpm.cmd` 经 cmd 转发时可能改变带 `|` 的正则参数�
 
 资产源码测试先进入同级 `../APMM-plugin-asset-tool/`，使用现有 `.venv/Scripts/python.exe -X utf8 -B -m unittest ...` 和 `PYTHONPATH=src`；优先相关模块。分类生成在该项目根执行 `python tools/sync-definitions.py`。不要为了普通 UI 任务重新打包整个资产运行时。
 
+AI 资产维护先按 `../APMM-asset-tools/docs/LIBRARY.md` 查询 library list/show，核对来源、状态与完整性后复用。只在 B 盘补算缺失或过期部分，校验后自动入库可复用成果，再结束任务；archive/ 只读登记，partial/needs-review 不自动提升。临时、测试、构建、缓存和签名材料不入库。空间检查分别记录 B 盘生成量与 D 盘入库量，入库成功不授权删除原件，仍需单独确认准确清理白名单。
+
 ## 浏览器证据的范围
 
 `tools/local-preview.ts` 可以读取受限的本地元数据和真实图片；测试可以在传输边界注入平台目录和任务夹具。真实图片解码和 DOM 操作不代表浏览器已经执行原生游戏写入。

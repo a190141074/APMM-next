@@ -1,4 +1,5 @@
 //! 文件校验的可重建缓存。元数据只用于快速筛选，强制校验和实际应用不信任缓存。
+//! 修改日期：2026-12-09。相同派生缓存保留原文件，避免空通知反复发布缓存。
 use crate::*;
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -32,7 +33,7 @@ impl Stamp {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct VerifiedFile {
     pub stamp: Stamp,
     pub hash: String,
@@ -142,6 +143,9 @@ impl VerificationCache {
 pub(crate) fn write_cache(path: &Path, value: &impl Serialize) -> Result<(), String> {
     ensure_dir(path.parent().ok_or("缓存路径缺少目录")?).map_err(|e| e.to_string())?;
     let bytes = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+    if fs::read(path).is_ok_and(|existing| existing == bytes) {
+        return Ok(());
+    }
     let temp = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
     fs::write(&temp, bytes).map_err(|e| e.to_string())?;
     #[cfg(windows)]

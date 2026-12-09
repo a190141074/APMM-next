@@ -1,4 +1,5 @@
 //! 工作台查询与成组修改适配；复用旧库和应用事务，不维护第二份 Mod 状态。
+//! 修改日期：2026-12-09。实际应用与外部绑定同事务提交，监视器按已提交版本接续观察。
 use crate::dto::*;
 use crate::*;
 use std::collections::BTreeMap;
@@ -202,6 +203,18 @@ fn apply_items_with<T>(
         );
         resource.active_hash = item.hash.clone();
         resource.disabled = false;
+        resource.external_present = false;
+        // 目录同步保存历史绑定；正常应用同时维护当前精确文件，避免后续核对再次改库。
+        if let Some(hash) = &item.hash {
+            let parsed = parse_filename(&item.canonical).ok_or("不支持的应用槽位")?;
+            lib.external_bindings.insert(
+                format!("{}.png", item.canonical),
+                crate::management_types::ExternalBinding {
+                    hash: hash.clone(),
+                    slot: crate::management_types::ResourceSlot::from_parsed(&parsed),
+                },
+            );
+        }
         prepared.push((item.canonical.clone(), source));
     }
     let prepare_time = prepared_at.elapsed();
@@ -210,6 +223,10 @@ fn apply_items_with<T>(
     let commit_time = commit_at.elapsed();
     let display_at = Instant::now();
     let result = committed(&before_token, &lib, &items);
+    crate::directory_monitor::committed::record(
+        &before_token,
+        &crate::file_verification::library_token(&lib),
+    );
     if started.elapsed() >= Duration::from_millis(250) {
         write_log("info", "resources.apply", "资源应用耗时", Some(&serde_json::json!({
             "items": items.len(), "totalMs": started.elapsed().as_millis(),

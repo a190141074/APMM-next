@@ -1,6 +1,7 @@
 // 原版、候选、比较和管理按钮共用同一布局，列表模式仅控制标题、选择和候选数量。
 // 修改日期：2026-11-26。单张补图保持精确范围，并支持进入资产工作台。
 // 修改日期：2026-11-28。皮肤标题下不重复标记；资产与定位位于原图左侧，原版和候选之间独立分隔。
+// 修改日期：2026-12-08。详情的紧凑样式与候选数量独立控制，保留部位标题和完整操作。
 import {
   Plus,
   Check,
@@ -23,6 +24,8 @@ export function ResourceCandidateRow({
   showVariant = byPart,
   focusKey,
   compact = false,
+  candidateLimit = compact ? 3 : null,
+  showEntityName = compact && !byPart,
   selected,
   onSelect,
   onMore,
@@ -33,6 +36,8 @@ export function ResourceCandidateRow({
   showVariant?: boolean;
   focusKey?: string;
   compact?: boolean;
+  candidateLimit?: number | null;
+  showEntityName?: boolean;
   selected?: boolean;
   onSelect?: () => void;
   onMore?: () => void;
@@ -74,7 +79,7 @@ export function ResourceCandidateRow({
           </button>
         )}
         <h3>
-          {compact && !byPart
+          {showEntityName
             ? r.entityName
             : r.resourceLabel || r.sectionLabel}
         </h3>
@@ -220,7 +225,7 @@ export function ResourceCandidateRow({
           </button>
         </div>
         <span className="candidate-divider" aria-hidden="true" />
-        {r.files.slice(0, compact ? 3 : undefined).map((f) => (
+        {r.files.slice(0, candidateLimit ?? undefined).map((f) => (
           <div
             className={`candidate ${!r.disabled && r.activeHash === f.hash ? "applied" : ""} ${applying && target === f.hash ? "is-pending" : ""}`}
             key={f.hash}

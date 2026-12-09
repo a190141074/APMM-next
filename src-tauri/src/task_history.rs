@@ -1,4 +1,5 @@
 //! 保存任务历史和可重试参数；密码只留在当前进程，重启后不恢复包队列。
+//! Modified by OpenAI - 2026-12-09。相似清理的扫描凭据只在当前进程有效，重启后必须重新审查。
 use crate::dto::TaskSnapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -23,7 +24,7 @@ pub fn retry_args(kind: &str, args: &Value) -> Option<Value> {
             _ => false,
         }
     }
-    if kind == "package-commit" || contains_secret(args) {
+    if matches!(kind, "package-commit" | "candidate-similarity-clean") || contains_secret(args) {
         None
     } else {
         Some(args.clone())
@@ -38,6 +39,9 @@ pub fn load(path: &Path) -> Result<Vec<Record>, String> {
         serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     for record in &mut records {
+        if record.snapshot.kind == "candidate-similarity-clean" {
+            record.args = None;
+        }
         let s = &mut record.snapshot;
         if matches!(s.status.as_str(), "queued" | "running") {
             s.status = "failed".into();
@@ -50,7 +54,11 @@ pub fn load(path: &Path) -> Result<Vec<Record>, String> {
             record.args.is_some() && matches!(s.status.as_str(), "failed" | "cancelled" | "paused");
         if !s.can_retry && matches!(s.status.as_str(), "failed" | "cancelled" | "paused") {
             s.message
-                .push_str(" 请重新打开导入或导出窗口；密码和临时队列不会保存到历史。");
+                .push_str(if s.kind == "candidate-similarity-clean" {
+                    " 请重新手动扫描并审查候选，历史清理选择不能直接重试。"
+                } else {
+                    " 请重新打开导入或导出窗口；密码和临时队列不会保存到历史。"
+                });
         }
     }
     Ok(records)

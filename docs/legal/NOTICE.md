@@ -1,10 +1,10 @@
 # APMM Next 归属与许可
 
-APMM Next 自 0.4.1 起按 GNU General Public License version 3（GPL-3.0-only）分发。完整许可见 `LICENSE.txt`。
+APMM Next 自 0.4.26 起按 GNU Affero General Public License version 3（AGPL-3.0-only）分发；此前版本保留其发行时的许可。完整许可见 `LICENSE.txt`。
 
 本项目参考 NapCatQQ-Desktop 的设置分组、字段布局、插件市场多资源安装卡片和页面切换体验；页面过渡在 APMM 路由上重新实现，保留 WAAPI、中断续接及减少动画支持。NapCatQQ-Desktop 由其贡献者维护，采用 GPL-3.0，来源为 https://github.com/NapNeko/NapCatQQ-Desktop 。JASM 用作模组管理体验参考。
 
-历史兼容代码、应用图标与吸猫动画来自旧 APMM。第三方库及 vendored 源码保留各自版权和原有许可，完整依赖声明见 `THIRD_PARTY_NOTICES.md`。GPL-3.0 声明不替代第三方独立许可。Microsoft WebView2 加载器按照其原有运行库条款分发。
+历史兼容代码、应用图标与吸猫动画来自旧 APMM。第三方库及 vendored 源码保留各自版权和原有许可，完整依赖声明见 `THIRD_PARTY_NOTICES.md`。宿主的 AGPL-3.0-only 声明不替代第三方独立许可。Microsoft WebView2 加载器按照其原有运行库条款分发。
 
 固定依赖 Wry 0.55.1 的 Windows 初始化入口包含本项目的局部修复，落实脚本仅在主框架执行的限制。原版本、其余平台行为及 Apache-2.0 OR MIT 许可保留，改动和来源归档摘要见源码 `vendor/wry/APMM-PATCH.md`。
 

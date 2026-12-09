@@ -1,7 +1,7 @@
 [package]
 name = "astral-mod-manager"
-version = "0.4.25"
-license = "GPL-3.0-only"
+version = "0.4.27"
+license = "AGPL-3.0-only"
 description = "Astral Party 贴图管理与切换工具"
 edition = "2021"
 default-run = "astral-mod-manager"

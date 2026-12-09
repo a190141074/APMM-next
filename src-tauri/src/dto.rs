@@ -96,6 +96,8 @@ pub struct WorkspaceSettings {
     #[ts(optional)]
     pub monitor_directories: Option<bool>,
     pub preview_download_prompt: bool,
+    #[ts(optional)]
+    pub plugin_directory_default_policy: Option<String>,
     pub update_auto_check: bool,
     pub update_interval_minutes: u32,
     pub update_skipped_version: Option<String>,
@@ -112,6 +114,7 @@ impl From<&crate::storage::Settings> for WorkspaceSettings {
             outimg_path: s.outimg_path.clone(),
             monitor_directories: Some(s.monitor_directories),
             preview_download_prompt: s.preview_download_prompt,
+            plugin_directory_default_policy: Some(s.plugin_directory_default_policy.clone()),
             plugin_platform: s.plugin_platform.clone(),
             search_mode: s.search_mode.clone().unwrap_or_else(|| "smart".into()),
             presets: s

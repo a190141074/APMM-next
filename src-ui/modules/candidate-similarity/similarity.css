@@ -1,0 +1,171 @@
+/* Modified by OpenAI — 2026-12-09 */
+/* 查重窗口保留主题变量，组列表和图片比较在窄窗口依次排列。 */
+.similarity-modal {
+  width: min(1440px, calc(100vw - 40px));
+  max-width: 1440px;
+}
+.similarity-body {
+  gap: 14px;
+}
+.similarity-toolbar,
+.similarity-footer,
+.similarity-task {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.similarity-threshold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.similarity-threshold input {
+  width: 160px;
+  accent-color: var(--accent);
+}
+.similarity-review {
+  display: grid;
+  grid-template-columns: minmax(170px, 230px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.similarity-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 620px;
+  overflow: auto;
+}
+.similarity-groups button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+}
+.similarity-groups button strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.similarity-groups button span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.similarity-groups button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.similarity-group-content {
+  min-width: 0;
+}
+.similarity-group-content h3 {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.similarity-group-content > p,
+.similarity-summary {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.similarity-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.similarity-candidate {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+}
+.similarity-candidate.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.similarity-candidate > .asset-image {
+  width: 100%;
+  height: 150px;
+}
+.similarity-candidate .asset-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.similarity-candidate > span {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.similarity-choice {
+  display: flex;
+  align-items: start;
+  gap: 7px;
+  font-size: 12px;
+  min-width: 0;
+}
+.similarity-choice input {
+  margin: 2px 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+.similarity-choice strong {
+  overflow-wrap: anywhere;
+}
+.similarity-protected {
+  color: var(--accent);
+}
+.similarity-candidate .action-row {
+  gap: 5px;
+}
+.similarity-candidate .button {
+  font-size: 11px;
+  padding: 5px 7px;
+}
+.similarity-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.similarity-comparison h4 {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.similarity-comparison .pan-zoom-image {
+  height: 330px;
+  min-height: 240px;
+}
+.similarity-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.similarity-footer > span {
+  font-size: 12px;
+  margin-right: auto;
+}
+@media (max-width: 850px) {
+  .similarity-review {
+    grid-template-columns: 1fr;
+  }
+  .similarity-groups {
+    flex-direction: row;
+    max-height: 120px;
+  }
+  .similarity-groups button {
+    min-width: 180px;
+  }
+  .similarity-threshold {
+    margin-left: 0;
+  }
+  .similarity-comparison {
+    grid-template-columns: 1fr;
+  }
+}

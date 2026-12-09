@@ -157,12 +157,13 @@ try {
     1,
   );
   assert.equal(
-    await page.getByRole("button", { name: "智能匹配", exact: true }).count(),
-    3,
+    await page.getByRole("button", { name: "一键修复", exact: true }).count(),
+    1,
   );
+  assert.equal(await page.getByRole("button", { name: "智能匹配", exact: true }).count(), 0);
   await page.screenshot({ path: path.join(output, "apx-dark.png") });
   checks.push(
-    "独立补丁缓存卡片已移除，三个目录都有智能匹配，安装/还原/导出入口保留",
+    "智能匹配合并为目录卡片右上角的一键修复，安装/还原/导出入口保留",
   );
   await page.route("**/src-ui/core/ipc/mock.ts*", async (route) => {
     const response = await route.fetch();
@@ -179,7 +180,8 @@ try {
         return {platform:args.platform, locallowDir:dirs.locallow || "", gameDataDir:dirs.data || "", gameRootDir:dirs.root || "", remoteVersion:"test", files:[]};
       }
       if (command === IPC.plugin_match_directory) {
-        return structuredClone(window.__directoryCandidates[args.platform]?.[args.which] || []);
+        const source = args.repair ? window.__repairCandidates : window.__directoryCandidates;
+        return structuredClone(source[args.platform]?.[args.which] || []);
       }
       if (command === IPC.plugin_set_directory) {
         window.__directoryWrites.push(structuredClone(args));
@@ -207,6 +209,18 @@ try {
     window.__directoryCandidates = {
       CN_STEAM: { root: ["B:/steam-copy-1", "B:/steam-copy-2"] },
       CN_TAPTAP: { locallow: ["B:/tap-new-cache"] },
+    };
+    window.__repairCandidates = {
+      CN_STEAM: {
+        locallow: ["B:/steam-new-cache"],
+        data: ["B:/steam-original/Data", "B:/steam-copy-2/Data"],
+        root: ["B:/steam-original", "B:/steam-copy-2"],
+      },
+      CN_TAPTAP: {
+        locallow: ["B:/tap-new-cache"],
+        data: ["B:/tap-original/Data"],
+        root: ["B:/tap-original"],
+      },
     };
     window.__directoryWrites = [];
     window.__pickedDirectory = "B:/manual-root";

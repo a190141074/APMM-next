@@ -1,6 +1,7 @@
 // 详情页保留皮肤、部位和整组操作；候选行与直接列表使用相同的状态和命令。
-// 修改日期：2026-11-28。独立打开详情时也默认使用标准预览尺寸。
-import { useEffect, useState } from "react";
+// 修改日期：2026-12-08。详情与列表共用显示偏好；紧凑时仍保留全部候选。
+import { useEffect } from "react";
+import { ResourceViewControls } from "./ResourceViewControls";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import {
@@ -14,6 +15,8 @@ import {
 import {
   resourceSizeStyle,
   type ResourceSize,
+  type ResourceLayout,
+  type ResourceListOrder,
 } from "../core/domain/resourcePresentation";
 import { ResourceSizeControls } from "./ResourceSizeControls";
 import { Badge, Empty } from "../shared/Ui";
@@ -21,6 +24,10 @@ import { useResourceActions } from "../hooks/useResourceActions";
 import { ResourceCandidateRow } from "./ResourceCandidateRow";
 export function ResourceDetail({
   resources,
+  layout = "grid",
+  order = "skin",
+  onLayoutChange,
+  onOrderChange,
   onClose,
   focusKey,
   filter = "all",
@@ -34,6 +41,10 @@ export function ResourceDetail({
   onClearFilters,
 }: {
   resources: ResourceRecord[];
+  layout?: ResourceLayout;
+  order?: ResourceListOrder;
+  onLayoutChange?: (layout: ResourceLayout) => void;
+  onOrderChange?: (order: ResourceListOrder) => void;
   onClose: () => void;
   focusKey?: string;
   filter?: Filter;
@@ -46,7 +57,7 @@ export function ResourceDetail({
   onUnifiedChange?: (unified: boolean) => void;
   onClearFilters?: () => void;
 }) {
-  const [byPart, setByPart] = useState(false);
+  const byPart = order === "part";
   const actions = useResourceActions(resources);
   const { choices, apply, pending, pendingTargets, notice } = actions;
   const groupPending = resources.some((r) => Object.hasOwn(pendingTargets, r.key));
@@ -64,9 +75,9 @@ export function ResourceDetail({
   useEffect(() => {
     if (focusKey)
       document
-        .getElementById(`part-${focusKey}`)
+        .querySelector(`.detail-page [id="${layout === "list" ? "list-part" : "part"}-${CSS.escape(focusKey)}"]`)
         ?.scrollIntoView({ block: "center" });
-  }, [focusKey, first.entityId]);
+  }, [focusKey, first.entityId, layout, order]);
   return (
     <section
       className="detail-page"
@@ -91,20 +102,9 @@ export function ResourceDetail({
             onUnifiedChange={onUnifiedChange}
           />
         )}
-        <div className="segments">
-          <button
-            className={!byPart ? "active" : ""}
-            onClick={() => setByPart(false)}
-          >
-            按皮肤
-          </button>
-          <button
-            className={byPart ? "active" : ""}
-            onClick={() => setByPart(true)}
-          >
-            按部位
-          </button>
-        </div>
+        {onLayoutChange && onOrderChange && (
+          <ResourceViewControls layout={layout} order={order} onLayoutChange={onLayoutChange} onOrderChange={onOrderChange} showOrder />
+        )}
       </div>
       <div className="detail-scroll">
         <div className="page-heading">
@@ -198,7 +198,11 @@ export function ResourceDetail({
                 key={r.key}
                 row={r}
                 actions={actions}
+                compact={layout === "list"}
+                candidateLimit={null}
                 byPart={byPart}
+                showVariant={byPart}
+                showEntityName={false}
                 focusKey={focusKey}
               />
             ))}

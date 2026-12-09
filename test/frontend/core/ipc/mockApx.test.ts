@@ -1,4 +1,5 @@
 // APX 模拟验证渠道隔离、版本与缓存递进，不读写游戏和真实下载目录。
+// 修改日期：2026-12-08。新版本安装成功后，完整缓存等待独立后台任务完成。
 import { describe, expect, it } from "vitest";
 import { IPC } from "../../../../src-ui/core/ipc/commands";
 import {
@@ -44,6 +45,10 @@ describe("APX浏览器模拟", () => {
     expect(status()).toMatchObject({
       localPluginVersion: "1.1.0",
       installedFiles: 3,
+      cacheUpToDate: false,
+    });
+    commitMockApxTask("apx-prefetch", {}, state);
+    expect(status()).toMatchObject({
       cacheUpToDate: true,
     });
     commitMockApxTask("apx-restore", {}, state);

@@ -1,9 +1,11 @@
 // APX 浏览器流程使用内存文件状态和版本收据，不请求远端、不操作游戏和下载缓存。
+// 修改日期：2026-12-08。模拟后台缓存，并区分安装完成与完整缓存就绪。
 import { IPC } from "./commands";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
 
 export const MOCK_APX_TASK_KINDS = [
   "apx-cache",
+  "apx-prefetch",
   "apx-install",
   "apx-restore",
   "apx-export",
@@ -151,9 +153,9 @@ export function commitMockApxTask(
     platform === "CN_ANDROID"
   )
     throw Error("Android 仅支持导出补丁");
-  if (kind === "apx-cache") current.cache = current.remote;
-  else if (kind === "apx-install") {
+  if (kind === "apx-cache" || kind === "apx-prefetch")
     current.cache = current.remote;
+  else if (kind === "apx-install") {
     current.local = current.remote;
   } else if (kind === "apx-restore") current.local = null;
   else {

@@ -1,4 +1,6 @@
-// 修改日期：2026-11-28。重复点击紧凑按钮切换角色排列，分组和候选操作保留原资源身份。
+// 修改日期：2026-12-08。列表与详情共用全局布局和排列，资源身份与候选操作保持一致。
+import { ResourceViewControls } from "./ResourceViewControls";
+import { CandidateSimilarityButton } from "./candidate-similarity/CandidateSimilarityDialog";
 import { ResourceDetail } from "./ResourceDetail";
 import { ResourceList } from "./ResourceList";
 import { ResourceGroupCard } from "./ResourceGroupCard";
@@ -6,7 +8,6 @@ import {
   resourceSizes,
   resourceSizeStyle,
   readResourceSize,
-  readResourceListOrder,
   type ResourceSize,
 } from "../core/domain/resourcePresentation";
 import { useResourceLayout } from "../hooks/useResourceLayout";
@@ -15,9 +16,6 @@ import "../resource-feedback.css";
 import { useState, useMemo, useRef, useEffect, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  LayoutGrid,
-  List,
-  ListTree,
   FolderOpen,
   CheckSquare,
 } from "lucide-react";
@@ -83,9 +81,6 @@ export function ResourcePage({
   const [size, setSize] = useState<ResourceSize>(() =>
     readResourceSize(localStorage, stateKey),
   );
-  const [listOrder, setListOrder] = useState(() =>
-    readResourceListOrder(localStorage, stateKey),
-  );
   const [selected, setSelected] = useState<Set<string>>(
     new Set(initial?.selected),
   );
@@ -97,20 +92,12 @@ export function ResourcePage({
   const scroll = useRef<HTMLDivElement>(null);
   const {
     layout,
+    order: listOrder,
+    setOrder: setListOrder,
     change: changeLayout,
     rememberScroll,
   } = useResourceLayout(scroll, stateKey, initial?.scroll || 0, route);
   const scrollPosition = useRef(initial?.scroll || 0);
-  const compact = () => {
-    if (layout !== "list") {
-      changeLayout("list");
-    } else if (route === "heroes") {
-      const next = listOrder === "skin" ? "part" : "skin";
-      localStorage.setItem(`apmm.resource-list-order.${stateKey}`, next);
-      setListOrder(next);
-      scroll.current?.scrollTo({ top: 0 });
-    }
-  };
   const [width, setWidth] = useState(900);
   const filtered = useMemo(
     () =>
@@ -293,37 +280,7 @@ export function ResourcePage({
             ]}
           />
           <div className="spacer" />
-          <div
-            className="resource-view-mode"
-            role="group"
-            aria-label="资源布局"
-          >
-            <button
-              title={
-                route === "heroes"
-                  ? `紧凑 · ${listOrder === "skin" ? "皮肤优先" : "部位优先"}（再次点击切换）`
-                  : "紧凑"
-              }
-              aria-label="紧凑"
-              aria-pressed={layout === "list"}
-              data-order={route === "heroes" ? listOrder : "part"}
-              onClick={compact}
-            >
-              {route === "heroes" && listOrder === "skin" ? (
-                <ListTree size={16} />
-              ) : (
-                <List size={16} />
-              )}
-            </button>
-            <button
-              title="分组浏览"
-              aria-label="分组浏览"
-              aria-pressed={layout === "grid"}
-              onClick={() => changeLayout("grid")}
-            >
-              <LayoutGrid size={16} />
-            </button>
-          </div>
+          <ResourceViewControls layout={layout} order={listOrder} onLayoutChange={changeLayout} onOrderChange={setListOrder} showOrder={route === "heroes"} />
           <ResourceSizeControls
             size={size}
             unified={unified}
@@ -355,6 +312,7 @@ export function ResourcePage({
             <FolderOpen size={16} />
             扫描本地
           </button>
+          <CandidateSimilarityButton category={route} label={labels[route]} />
         </div>
       </div>
       <ResourceSelectionBar
@@ -432,6 +390,10 @@ export function ResourcePage({
       {detailGroup && (
         <ResourceDetail
           resources={detailGroup.resources}
+          layout={layout}
+          order={listOrder}
+          onLayoutChange={changeLayout}
+          onOrderChange={setListOrder}
           filter={filter}
           section={section}
           search={search}

@@ -1,5 +1,11 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
+//! 修改日期：2026-12-08。安装与还原只准备当前操作所需载荷，安装成功后再交由后台缓存。
 use crate::*;
+pub(crate) mod cache_jobs;
+
+#[cfg(test)]
+#[path = "../../test/rust/apx/cache_jobs_tests.rs"]
+mod cache_jobs_tests;
 
 /* ============ 插件库（APX 补丁） ============ */
 
@@ -295,13 +301,11 @@ pub(crate) fn locallow_game_dir(platform: &str) -> Option<PathBuf> {
     if plugin_is_android(platform) {
         return None;
     }
-    if let Some(path) =
-        crate::apx_directories::configured_directory(&load_library().settings, platform, "locallow")
-    {
-        return Some(path);
-    }
-    let (_, _, locallow, _) = plugin_platform_info(platform)?;
-    Some(locallow_root()?.join("feimo").join(locallow))
+    crate::apx_directories::platform_locallow_directory(
+        &load_library().settings,
+        platform,
+        locallow_root(),
+    )
 }
 
 /// APX 游戏根目录属于当前平台，不复用其他渠道的安装路径。
@@ -936,34 +940,39 @@ pub(crate) fn prepare_plugin_cache(
     app: &tauri::AppHandle,
     cancel: &AtomicBool,
 ) -> Result<PluginManifest, String> {
-    let mut manifest = load_plugin_manifest(platform, true)?;
+    prepare_plugin_cache_scope(platform, app, cancel, cache_jobs::Scope::Complete)
+}
+
+fn prepare_plugin_cache_scope(
+    platform: &str,
+    app: &tauri::AppHandle,
+    cancel: &AtomicBool,
+    scope: cache_jobs::Scope,
+) -> Result<PluginManifest, String> {
+    crate::tasks::checkpoint(app)?;
+    let manifest = load_plugin_manifest(platform, true)?;
+    prepare_plugin_manifest_cache(platform, manifest, app, cancel, scope)
+}
+
+/// 缓存写入与清单获取分开，只有当前操作所需的载荷会成为前置条件。
+fn prepare_plugin_manifest_cache(
+    platform: &str,
+    mut manifest: PluginManifest,
+    app: &tauri::AppHandle,
+    cancel: &AtomicBool,
+    scope: cache_jobs::Scope,
+) -> Result<PluginManifest, String> {
     let version = manifest.version.trim();
     if version.is_empty() {
         return Err(format!("{} 清单缺少版本号", platform));
     }
-    let total = manifest
-        .files
-        .iter()
-        .filter(|e| !is_optional_plugin_metadata(e))
-        .count()
-        + manifest
-            .restore_files
-            .iter()
-            .filter(|e| !is_optional_plugin_metadata(e))
-            .count();
-    let required_entries = manifest
-        .files
-        .iter()
-        .filter(|e| !is_optional_plugin_metadata(e))
-        .map(|e| ("files", e))
-        .chain(
-            manifest
-                .restore_files
-                .iter()
-                .filter(|e| !is_optional_plugin_metadata(e))
-                .map(|e| ("restore", e)),
-        );
-    for (index, (kind, entry)) in required_entries.enumerate() {
+    let required_entries = cache_jobs::entries(&manifest, scope);
+    let total = required_entries.len();
+    for (index, (kind, entry)) in required_entries.into_iter().enumerate() {
+        crate::tasks::checkpoint(app)?;
+        if cancel.load(Ordering::Acquire) {
+            return Err("用户取消操作".into());
+        }
         emit_plugin_progress(
             app,
             "cache",
@@ -1058,28 +1067,6 @@ pub(crate) fn latest_complete_cached_manifest(
     }
     candidates.sort_by(|a, b| a.0.version.cmp(&b.0.version));
     candidates.pop()
-}
-
-pub(crate) fn prepare_all_plugin_caches(
-    current: &str,
-    app: &tauri::AppHandle,
-    cancel: &AtomicBool,
-) -> Result<PluginManifest, String> {
-    let mut current_manifest = None;
-    for (platform, _, _, _) in PLUGIN_PLATFORMS {
-        match prepare_plugin_cache(platform, app, cancel) {
-            Ok(manifest) if platform == current => current_manifest = Some(manifest),
-            Ok(_) => {}
-            Err(error) if platform == current => return Err(error),
-            Err(error) => write_log(
-                "warn",
-                "apx.cache",
-                &format!("{} 缓存未完成：{}", platform, error),
-                None,
-            ),
-        }
-    }
-    current_manifest.ok_or_else(|| format!("{} 缓存准备失败", current))
 }
 
 pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
@@ -1418,7 +1405,7 @@ pub(crate) fn plugin_install_blocking(
         return Err("Android 当前仅支持导出".into());
     }
     ensure_plugin_directories(platform)?;
-    let manifest = prepare_all_plugin_caches(platform, app, cancel)?;
+    let manifest = prepare_plugin_cache_scope(platform, app, cancel, cache_jobs::Scope::Install)?;
     let files: Vec<PluginFileEntry> = manifest
         .files
         .iter()
@@ -1446,7 +1433,7 @@ pub(crate) fn plugin_restore_blocking(
     if plugin_is_android(platform) {
         return Err("Android 当前仅支持导出".into());
     }
-    let manifest = prepare_plugin_cache(platform, app, cancel)?;
+    let manifest = prepare_plugin_cache_scope(platform, app, cancel, cache_jobs::Scope::Restore)?;
     if manifest.restore_files.is_empty() {
         return Err("该客户端清单没有提供还原文件".into());
     }

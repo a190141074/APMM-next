@@ -1,4 +1,5 @@
 //! APX 按平台保存目录；探测只返回候选，确认后仅修改所选平台的单个路径。
+//! 修改日期：2026-12-08。核验渠道身份、合并目录别名并统一 LocalLow 默认落点。
 use crate::{
     configured_plugin_dir, load_library, normalize_windows_path, plugin_platform_info,
     save_library, AppState, Settings,
@@ -6,6 +7,40 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
+mod matching;
+
+pub(crate) const DIRECTORY_POLICY_KEEP: &str = "keep";
+pub(crate) const DIRECTORY_POLICY_ONCE: &str = "once";
+
+fn directory_policy_key(platform: &str, which: &str) -> String {
+    format!("{platform}:{which}")
+}
+
+pub(crate) fn directory_policy<'a>(
+    settings: &'a Settings,
+    platform: &str,
+    which: &str,
+) -> Option<&'a str> {
+    settings
+        .plugin_directory_policies
+        .get(&directory_policy_key(platform, which))
+        .map(String::as_str)
+}
+
+pub(crate) fn should_auto_repair(policy: Option<&str>) -> bool {
+    !matches!(policy, Some(DIRECTORY_POLICY_KEEP))
+}
+
+fn validate_policy(policy: &str) -> Result<(), String> {
+    if matches!(
+        policy,
+        DIRECTORY_POLICY_KEEP | DIRECTORY_POLICY_ONCE | "repair"
+    ) {
+        Ok(())
+    } else {
+        Err("未知的目录保留策略".into())
+    }
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -51,7 +86,20 @@ pub(crate) fn set_directory(
     which: &str,
     path: String,
 ) -> Result<(), String> {
+    set_directory_with_policy(settings, platform, which, path, None)
+}
+
+pub(crate) fn set_directory_with_policy(
+    settings: &mut Settings,
+    platform: &str,
+    which: &str,
+    path: String,
+    policy: Option<&str>,
+) -> Result<(), String> {
     validate_request(platform, which)?;
+    if let Some(policy) = policy {
+        validate_policy(policy)?;
+    }
     let value = Some(normalize_windows_path(&path).to_string_lossy().into_owned());
     let paths = settings
         .plugin_directories
@@ -62,6 +110,16 @@ pub(crate) fn set_directory(
         "data" => paths.data = value,
         "root" => paths.root = value,
         _ => unreachable!(),
+    }
+    if let Some(policy) = policy {
+        let key = directory_policy_key(platform, which);
+        if policy == "repair" {
+            settings.plugin_directory_policies.remove(&key);
+        } else {
+            settings
+                .plugin_directory_policies
+                .insert(key, policy.to_string());
+        }
     }
     Ok(())
 }
@@ -106,6 +164,32 @@ pub(crate) fn platform_game_root(settings: &Settings, platform: &str) -> Option<
         })
 }
 
+/// 展示、安装与还原共用 LocalLow 身份；手动覆盖优先，默认值从当前安装的 app.info 推导。
+pub(crate) fn platform_locallow_directory(
+    settings: &Settings,
+    platform: &str,
+    base: Option<PathBuf>,
+) -> Option<PathBuf> {
+    if platform == "CN_ANDROID" {
+        return None;
+    }
+    if let Some(configured) = configured_directory(settings, platform, "locallow") {
+        return Some(configured);
+    }
+    let base = base?;
+    let (_, _, product, data_name) = plugin_platform_info(platform)?;
+    let roots = platform_game_root(settings, platform)
+        .map(|root| vec![root])
+        .unwrap_or_else(|| detected_game_roots(settings, platform));
+    let candidates = matching::locallow_candidates(&roots, data_name, product, &base);
+    let first = candidates.first()?;
+    let identity = matching::path_identity(first);
+    candidates
+        .iter()
+        .all(|path| matching::path_identity(path) == identity)
+        .then(|| first.clone())
+}
+
 /// 同名 Data 目录不能区分 TapTap、哔哩哔哩和 WeGame，只接受它们各自配置的根目录。
 fn detected_game_roots(settings: &Settings, platform: &str) -> Vec<PathBuf> {
     let Some((_, _, _, data_name)) = plugin_platform_info(platform) else {
@@ -144,8 +228,7 @@ fn detected_game_roots(settings: &Settings, platform: &str) -> Vec<PathBuf> {
             }
         }
     }
-    roots.sort();
-    roots
+    matching::unique_existing(roots)
 }
 
 /// 返回当前平台的存在目录，多个安装保留为候选，不选择首项，也不创建游戏目录。
@@ -159,14 +242,30 @@ pub(crate) fn directory_candidates(
     let (_, _, locallow_name, data_name) = plugin_platform_info(platform).unwrap();
     let mut candidates = Vec::new();
     if let Some(path) = configured_directory(settings, platform, which) {
-        candidates.push(path);
+        let matches = match which {
+            "root" => path.join(data_name).is_dir(),
+            "data" => path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.eq_ignore_ascii_case(data_name)),
+            _ => true,
+        };
+        if matches {
+            candidates.push(path);
+        }
     }
+    let roots = detected_game_roots(settings, platform);
     if which == "locallow" {
         if let Some(base) = locallow_base {
-            candidates.push(base.join("feimo").join(locallow_name));
+            candidates.extend(matching::locallow_candidates(
+                &roots,
+                data_name,
+                locallow_name,
+                &base,
+            ));
         }
     } else {
-        for root in detected_game_roots(settings, platform) {
+        for root in roots {
             candidates.push(if which == "data" {
                 root.join(data_name)
             } else {
@@ -174,28 +273,141 @@ pub(crate) fn directory_candidates(
             });
         }
     }
-    candidates.retain(|p| p.is_dir());
-    candidates.sort();
-    candidates.dedup();
-    Ok(candidates
+    Ok(matching::unique_existing(candidates)
         .into_iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect())
+}
+
+/// 返回当前平台通过结构核验的候选，不直接收录仅存在但身份不匹配的已保存路径。
+pub(crate) fn repair_directory_candidates(
+    settings: &Settings,
+    platform: &str,
+    which: &str,
+    locallow_base: Option<PathBuf>,
+) -> Result<Vec<String>, String> {
+    validate_request(platform, which)?;
+    let (_, _, locallow_name, data_name) = plugin_platform_info(platform).unwrap();
+    let mut candidates = Vec::new();
+    let roots = detected_game_roots(settings, platform);
+    if which == "locallow" {
+        if let Some(base) = locallow_base {
+            candidates.extend(matching::locallow_candidates(
+                &roots,
+                data_name,
+                locallow_name,
+                &base,
+            ));
+        }
+    } else {
+        for root in roots {
+            candidates.push(if which == "data" {
+                root.join(data_name)
+            } else {
+                root
+            });
+        }
+    }
+    Ok(matching::unique_existing(candidates)
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect())
+}
+
+/// 软件版本变化时自动修正唯一可确认的旧目录；多安装或无候选时保留原值。
+pub(crate) fn auto_repair_directories(settings: &mut Settings, version: &str) -> bool {
+    auto_repair_directories_with(settings, version, |settings, platform, which| {
+        repair_directory_candidates(settings, platform, which, crate::locallow_root())
+    })
+}
+
+fn auto_repair_directories_with(
+    settings: &mut Settings,
+    version: &str,
+    mut candidates_for: impl FnMut(&Settings, &str, &str) -> Result<Vec<String>, String>,
+) -> bool {
+    if settings.plugin_directory_version.as_deref() == Some(version) {
+        return false;
+    }
+    if settings.plugin_directories.is_empty() {
+        return false;
+    }
+    let platforms: Vec<String> = settings.plugin_directories.keys().cloned().collect();
+    let mut changed = false;
+    for platform in platforms {
+        for which in ["locallow", "data", "root"] {
+            let policy = directory_policy(settings, &platform, which);
+            if !should_auto_repair(policy) {
+                continue;
+            }
+            let current = configured_directory(settings, &platform, which);
+            // 当前安装也是有效候选，不能删掉它后把另一个安装误判为唯一结果。
+            let alternatives = candidates_for(settings, &platform, which).unwrap_or_default();
+            if alternatives.len() == 1 {
+                let same = current.as_ref().is_some_and(|path| {
+                    matching::path_identity(path)
+                        == matching::path_identity(&normalize_windows_path(&alternatives[0]))
+                });
+                if !same
+                    && set_directory_with_policy(
+                        settings,
+                        &platform,
+                        which,
+                        alternatives[0].clone(),
+                        Some("repair"),
+                    )
+                    .is_ok()
+                {
+                    changed = true;
+                }
+            }
+            if directory_policy(settings, &platform, which) == Some(DIRECTORY_POLICY_ONCE) {
+                settings
+                    .plugin_directory_policies
+                    .remove(&directory_policy_key(&platform, which));
+                changed = true;
+            }
+        }
+    }
+    if settings.plugin_directory_version.as_deref() != Some(version) {
+        settings.plugin_directory_version = Some(version.to_string());
+        changed = true;
+    }
+    changed
+}
+
+/// 在启动恢复完成后，按新软件版本检查一次 APX 目录并保存唯一匹配的修正。
+pub(crate) fn repair_directories_after_software_update() -> Result<(), String> {
+    let mut lib = load_library();
+    if auto_repair_directories(&mut lib.settings, env!("CARGO_PKG_VERSION")) {
+        save_library(&lib)?;
+    }
+    Ok(())
 }
 
 #[tauri::command(rename_all = "camelCase")]
 pub(crate) async fn plugin_match_directory(
     platform: String,
     which: String,
+    repair: Option<bool>,
 ) -> Result<Vec<String>, String> {
     // 扫描在阻塞线程执行；读取候选不写入配置、不改变工作区游戏路径。
     tauri::async_runtime::spawn_blocking(move || {
-        directory_candidates(
-            &load_library().settings,
-            &platform,
-            &which,
-            crate::locallow_root(),
-        )
+        if repair.unwrap_or(false) {
+            repair_directory_candidates(
+                &load_library().settings,
+                &platform,
+                &which,
+                crate::locallow_root(),
+            )
+        } else {
+            directory_candidates(
+                &load_library().settings,
+                &platform,
+                &which,
+                crate::locallow_root(),
+            )
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -206,6 +418,7 @@ pub(crate) fn plugin_set_directory(
     platform: String,
     which: String,
     path: String,
+    policy: Option<String>,
     state: tauri::State<AppState>,
 ) -> Result<PluginDirectories, String> {
     validate_request(&platform, &which)?;
@@ -215,7 +428,13 @@ pub(crate) fn plugin_set_directory(
     }
     let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
     let mut lib = load_library();
-    set_directory(&mut lib.settings, &platform, &which, path)?;
+    set_directory_with_policy(
+        &mut lib.settings,
+        &platform,
+        &which,
+        path,
+        policy.as_deref(),
+    )?;
     save_library(&lib)?;
     Ok(lib
         .settings

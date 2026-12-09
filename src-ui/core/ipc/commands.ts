@@ -30,6 +30,7 @@ export const IPC = {
   "browser_drop_finish": "browser_drop_finish",
   "candidate_classify": "candidate_classify",
   "candidate_info_set": "candidate_info_set",
+  "candidate_similarity_results": "candidate_similarity_results",
   "candidate_trash_list": "candidate_trash_list",
   "candidate_trash_restore": "candidate_trash_restore",
   "candidate_trash_retry_cleanup": "candidate_trash_retry_cleanup",

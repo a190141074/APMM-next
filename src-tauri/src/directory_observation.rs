@@ -1,4 +1,5 @@
 //! 扫描观察与库提交分离；错误保留为观察结果，不能把无法读取误判成删除。
+//! 修改日期：2026-12-09。热观察只复核通知范围，完整观察仍保留全部验证。
 use crate::file_verification::{Stamp, VerificationCache, VerificationStats, VerifiedFile};
 use crate::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,6 +9,37 @@ use std::time::Instant;
 pub(crate) struct RootObservation {
     pub files: BTreeMap<PathBuf, Result<VerifiedFile, String>>,
     directories: BTreeMap<PathBuf, SystemTime>,
+    game_slots: BTreeMap<String, BTreeSet<PathBuf>>,
+}
+
+impl RootObservation {
+    /// 索引只覆盖根目录的实际槽位，混合扩展名与禁用后缀仍各保留独立文件。
+    pub(crate) fn slot_files(&self, canonical: &str) -> impl Iterator<Item = &PathBuf> {
+        self.game_slots.get(canonical).into_iter().flatten()
+    }
+
+    fn index_file(&mut self, root: &Path, path: &Path, insert: bool) {
+        if path.parent() != Some(root) {
+            return;
+        }
+        let Some((name, _)) = crate::directory_files::image_name(path) else {
+            return;
+        };
+        let Some(parsed) = parse_filename(&name) else {
+            return;
+        };
+        if insert {
+            self.game_slots
+                .entry(parsed.canonical)
+                .or_default()
+                .insert(path.to_path_buf());
+        } else if let Some(paths) = self.game_slots.get_mut(&parsed.canonical) {
+            paths.remove(path);
+            if paths.is_empty() {
+                self.game_slots.remove(&parsed.canonical);
+            }
+        }
+    }
 }
 
 #[derive(Default, Clone, Serialize)]
@@ -19,6 +51,7 @@ pub(crate) struct ObservationMetrics {
     pub enumerate_ns: u128,
     pub verify_ns: u128,
     pub collect_ns: u128,
+    pub compared: usize,
 }
 
 #[derive(Default, Clone)]
@@ -26,6 +59,9 @@ pub(crate) struct Observation {
     pub roots: BTreeMap<PathBuf, RootObservation>,
     pub stats: VerificationStats,
     pub metrics: ObservationMetrics,
+    pub full: bool,
+    pub changed: BTreeSet<PathBuf>,
+    pub(crate) validation_scopes: BTreeSet<PathBuf>,
 }
 
 impl Observation {
@@ -55,9 +91,13 @@ impl Observation {
         };
         result.stats = VerificationStats::default();
         result.metrics = ObservationMetrics::default();
+        result.full = force || prior.is_none();
+        result.changed.clear();
+        result.validation_scopes.clear();
         result.roots.retain(|p, _| roots.contains(p));
         let dirty_set: BTreeSet<_> = dirty.iter().cloned().collect();
         let mut pending = Vec::new();
+        let mut touched = BTreeSet::new();
         result.metrics.prepare_ns = started.elapsed().as_nanos();
         for root in roots {
             checkpoint()?;
@@ -72,6 +112,7 @@ impl Observation {
             result.metrics.enumerate_ns += enumerating.elapsed().as_nanos();
             let preparing = Instant::now();
             let all = force || prior.is_none() || !result.roots.contains_key(root);
+            result.full |= all;
             let scopes = if all {
                 vec![root.clone()]
             } else {
@@ -85,12 +126,18 @@ impl Observation {
                 )
             };
             let entry = result.roots.entry(root.clone()).or_default();
+            result.validation_scopes.extend(scopes.iter().cloned());
             result.metrics.scopes += scopes.len();
-            if !scopes.is_empty() {
-                // 每个根只筛选一次旧观察，避免一批通知反复遍历整张文件表。
-                let scope_set: BTreeSet<_> = scopes.iter().cloned().collect();
-                entry.files.retain(|p, _| !covered(p, &scope_set));
-                entry.directories.retain(|p, _| !covered(p, &scope_set));
+            for scope in &scopes {
+                // 有序范围只取通知子树，单文件通知不遍历整个观察表。
+                for path in scope_keys(&entry.files, scope) {
+                    entry.files.remove(&path);
+                    entry.index_file(root, &path, false);
+                    touched.insert((root.clone(), path));
+                }
+                for path in scope_keys(&entry.directories, scope) {
+                    entry.directories.remove(&path);
+                }
             }
             result.metrics.prepare_ns += preparing.elapsed().as_nanos();
             let enumerating = Instant::now();
@@ -156,44 +203,122 @@ impl Observation {
             // 内容变化通知必须重读，即使外部工具恢复了时间戳；启动可复用元数据。
             let must_read = force || covered(&path, &dirty_set);
             let value = cache.verify(&path, true, must_read, &mut result.stats);
-            result
-                .roots
-                .get_mut(&root)
-                .unwrap()
-                .files
-                .insert(path, value);
+            touched.insert((root.clone(), path.clone()));
+            let entry = result.roots.get_mut(&root).unwrap();
+            entry.index_file(&root, &path, true);
+            entry.files.insert(path, value);
             if i % 32 == 0 || i + 1 == total {
                 progress(i + 1, total);
             }
         }
         result.metrics.verify_ns = verifying.elapsed().as_nanos();
+        result.metrics.compared = touched.len();
+        for (root, path) in touched {
+            let old = prior
+                .and_then(|prior| prior.roots.get(&root))
+                .and_then(|old| old.files.get(&path));
+            let current = result
+                .roots
+                .get(&root)
+                .and_then(|files| files.files.get(&path));
+            if old != current {
+                result.changed.insert(path);
+            }
+        }
         result.metrics.collect_ns = started.elapsed().as_nanos();
         Ok(result)
     }
 
     pub fn stable(&self) -> bool {
+        // 手工摘取根的既有调用没有通知范围，仍须遵守完整复核契约。
+        let complete = self.full || self.validation_scopes.is_empty();
         self.roots.iter().all(|(root, files)| {
             fs::symlink_metadata(root)
                 .is_ok_and(|meta| meta.is_dir() && !meta.file_type().is_symlink())
-                && files.directories.iter().all(|(path, time)| {
-                    fs::symlink_metadata(path)
-                        .ok()
-                        .filter(|m| m.is_dir() && !m.file_type().is_symlink())
-                        .and_then(|m| m.modified().ok())
-                        .as_ref()
-                        == Some(time)
-                })
-                && files.files.iter().all(|(path, result)| match result {
-                    Ok(v) => Stamp::read(path).ok().as_ref() == Some(&v.stamp),
-                    Err(_) => path.exists(),
-                })
+                && if complete {
+                    files
+                        .directories
+                        .iter()
+                        .all(|(path, time)| directory_stable(path, time))
+                        && files
+                            .files
+                            .iter()
+                            .all(|(path, value)| file_stable(path, value))
+                } else {
+                    self.validation_scopes
+                        .iter()
+                        .filter(|scope| scope.starts_with(root))
+                        .all(|scope| {
+                            files
+                                .directories
+                                .range(scope.clone()..)
+                                .take_while(|(path, _)| path.starts_with(scope))
+                                .all(|(path, time)| directory_stable(path, time))
+                                && scope
+                                    .ancestors()
+                                    .skip(1)
+                                    .take_while(|path| path.starts_with(root))
+                                    .all(|path| {
+                                        files
+                                            .directories
+                                            .get(path)
+                                            .is_some_and(|time| directory_stable(path, time))
+                                    })
+                                && files
+                                    .files
+                                    .range(scope.clone()..)
+                                    .take_while(|(path, _)| path.starts_with(scope))
+                                    .all(|(path, value)| file_stable(path, value))
+                        })
+                }
+                && self
+                    .changed
+                    .iter()
+                    .filter(|p| p.starts_with(root) && !files.files.contains_key(*p))
+                    .all(|p| !p.exists())
         })
     }
 
     pub fn trim_cache(&self, cache: &mut VerificationCache) {
+        if !self.full {
+            for path in &self.changed {
+                if !self
+                    .roots
+                    .values()
+                    .any(|root| root.files.contains_key(path))
+                {
+                    cache.entries.remove(path);
+                }
+            }
+            return;
+        }
         cache
             .entries
             .retain(|p, _| self.roots.values().any(|root| root.files.contains_key(p)));
+    }
+}
+
+fn scope_keys<V>(values: &BTreeMap<PathBuf, V>, scope: &Path) -> Vec<PathBuf> {
+    values
+        .range(scope.to_path_buf()..)
+        .take_while(|(path, _)| path.starts_with(scope))
+        .map(|(path, _)| path.clone())
+        .collect()
+}
+
+fn directory_stable(path: &Path, expected: &SystemTime) -> bool {
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|meta| meta.is_dir() && !meta.file_type().is_symlink())
+        .and_then(|meta| meta.modified().ok())
+        .as_ref()
+        == Some(expected)
+}
+
+fn file_stable(path: &Path, value: &Result<VerifiedFile, String>) -> bool {
+    match value {
+        Ok(value) => Stamp::read(path).ok().as_ref() == Some(&value.stamp),
+        Err(_) => path.exists(),
     }
 }
 

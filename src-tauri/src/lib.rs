@@ -1,4 +1,5 @@
 //! 修改日期：2026-11-28。接入统一 ZIP 双头校验，并保留恢复与导入会话注册。
+//! Modified by OpenAI - 2026-12-09。注册手动相似查重的分页查询。
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -29,6 +30,7 @@ mod app;
 mod appearance;
 mod appearance_commands;
 mod candidate_management;
+mod candidate_similarity;
 mod candidate_trash;
 mod catalog;
 mod classification;
@@ -253,6 +255,7 @@ pub fn run() {
         settings_set,
         outimg_reveal,
         directory_monitor::directory_sync_status,
+        candidate_similarity::candidate_similarity_results,
         candidate_management::candidate_info_set,
         candidate_management::candidate_classify,
         presets::preset_create,

@@ -39,6 +39,10 @@ for kind, report_file, manifest_file in inputs:
         manifest = json.loads(archive.read(manifest_path))
         if kind == "main":
             assert manifest["version"] == build["version"]
+            # 许可正文与源码逐字节一致，避免迁移时只改界面标签而仍打包旧许可。
+            license_text = (ROOT / "LICENSE.txt").read_bytes()
+            assert license_text.lstrip().startswith(b"GNU AFFERO GENERAL PUBLIC LICENSE")
+            assert archive.read(prefix + "licenses/LICENSE.txt") == license_text
         expected = {prefix + record["path"] for record in manifest["files"]} | {manifest_path}
         if kind == "plugin":
             expected.add(prefix + "plugin.sig")

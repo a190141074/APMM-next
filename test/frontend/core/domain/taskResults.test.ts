@@ -27,6 +27,28 @@ const task = (
 });
 
 describe("任务结果契约", () => {
+  it("查重扫描的跳过计数与收尾警告不混入失败", () => {
+    const scan = describeTaskResult(task("candidate-similarity-scan", { scanId: "scan", scanned: 6, cached: 4, skipped: 2 }));
+    expect(scan.facts).toContainEqual(["未能检查", "2"]);
+    expect(scan.tone).toBe("warning");
+    const clean = describeTaskResult(task("candidate-similarity-clean", { removedIds: ["a"], errors: [], warnings: [{ id: "a", reason: "已提交，收尾待恢复" }], notProcessed: [], status: "partial" }));
+    expect(clean.facts).toContainEqual(["失败", "0"]);
+    expect(clean.facts).toContainEqual(["收尾警告", "1"]);
+    expect(clean.tone).toBe("warning");
+    expect(clean.items[0].category).toBe("收尾待核对");
+    expect(clean.items[0].reason).toBe("已提交，收尾待恢复");
+  });
+  it("相似查重扫描和部分回收结果具有准确计数", () => {
+    const scan = describeTaskResult(task("candidate-similarity-scan", {scanId:"scan",scanned:6,cached:4,skipped:["坏图"]}));
+    expect(scan.known).toBe(true);
+    expect(scan.facts).toContainEqual(["检查候选", "6"]);
+    const clean = describeTaskResult(task("candidate-similarity-clean", {removedIds:["a"],errors:[{id:"b",reason:"被预设引用"}],notProcessed:["c"],status:"partial"}));
+    expect(clean.known).toBe(true);
+    expect(clean.facts).toContainEqual(["已移入回收站", "1"]);
+    expect(clean.facts).toContainEqual(["未处理", "1"]);
+    expect(clean.tone).toBe("warning");
+    expect(clean.items[0].reason).toBe("被预设引用");
+  });
   it("终态 completed 仍统计部分失败，保留同名文件的独立身份", () => {
     const snapshot = task("images-import", [
       { file: "同名.png", ok: true, canonical: "slot-a", hash: "a" },

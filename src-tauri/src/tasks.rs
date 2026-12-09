@@ -1,5 +1,7 @@
 //! 长任务统一所有权；快照修订号、排队、重试和取消不依赖页面生命周期。
 //! 修改日期：2026-11-27。资产部分完成保留逐项结果，并只重试原选择中的失败图片。
+//! 修改日期：2026-12-08。后台缓存复用任务身份并在文件边界让位，去重与优先级沿用同一任务锁。
+//! Modified by OpenAI - 2026-12-09。相似扫描使用独立只读通道，逐项回收保留取消与部分结果。
 use crate::dto::TaskSnapshot;
 use serde_json::Value;
 use std::{
@@ -20,12 +22,14 @@ struct Entry {
 pub struct TaskManager {
     entries: Mutex<BTreeMap<String, Entry>>,
     pub lane: Arc<tokio::sync::Semaphore>,
+    pub scan_lane: Arc<tokio::sync::Semaphore>,
 }
 impl Default for TaskManager {
     fn default() -> Self {
         Self {
             entries: Mutex::new(BTreeMap::new()),
             lane: Arc::new(tokio::sync::Semaphore::new(1)),
+            scan_lane: Arc::new(tokio::sync::Semaphore::new(1)),
         }
     }
 }
@@ -33,10 +37,9 @@ impl TaskManager {
     /// 取消请求与进入提交共用同一把锁，已经被接受的取消不能被随后提交覆盖。
     fn enter_commit(&self) -> Result<Option<TaskSnapshot>, String> {
         let mut entries = self.entries.lock().unwrap();
-        let Some(entry) = entries
-            .values_mut()
-            .find(|entry| entry.snapshot.status == "running")
-        else {
+        let Some(entry) = entries.values_mut().find(|entry| {
+            entry.snapshot.status == "running" && entry.snapshot.kind != "candidate-similarity-scan"
+        }) else {
             return Ok(None);
         };
         if entry.cancel.load(Ordering::Acquire) {
@@ -89,7 +92,23 @@ impl TaskManager {
             crate::write_log("error", "tasks.persist", &error, None);
         }
     }
-    pub fn begin(&self, title: &str, kind: &str, args: Value) -> (String, Arc<AtomicBool>) {
+    /// 自动预取复用同渠道尚未结束的缓存任务，避免连续安装生成重复下载。
+    pub fn begin(&self, title: &str, kind: &str, args: Value) -> (String, Arc<AtomicBool>, bool) {
+        let mut entries = self.entries.lock().unwrap();
+        if kind == "apx-prefetch" {
+            if let Some((id, entry)) = entries.iter().find(|(_, entry)| {
+                matches!(entry.snapshot.kind.as_str(), "apx-cache" | "apx-prefetch")
+                    && matches!(entry.snapshot.status.as_str(), "queued" | "running")
+                    && !entry.cancel.load(Ordering::Acquire)
+                    && entry
+                        .args
+                        .as_ref()
+                        .and_then(|value| value["platform"].as_str())
+                        == args["platform"].as_str()
+            }) {
+                return (id.clone(), entry.cancel.clone(), false);
+            }
+        }
         let id = format!("{:020}-{}", crate::unix_now(), uuid::Uuid::new_v4());
         let cancel = Arc::new(AtomicBool::new(false));
         let task = TaskSnapshot {
@@ -108,7 +127,7 @@ impl TaskManager {
             can_retry: false,
             result: None,
         };
-        self.entries.lock().unwrap().insert(
+        entries.insert(
             id.clone(),
             Entry {
                 snapshot: task,
@@ -117,8 +136,37 @@ impl TaskManager {
                 pause: false,
             },
         );
+        drop(entries);
         self.persist();
-        (id, cancel)
+        (id, cancel, true)
+    }
+    /// 自动缓存让位所有已排队的用户操作；当前正在运行的任务仍沿原通道串行完成。
+    pub(crate) fn background_must_wait(&self, id: &str) -> bool {
+        let entries = self.entries.lock().unwrap();
+        if !entries
+            .get(id)
+            .map(|entry| entry.snapshot.kind == "apx-prefetch")
+            .unwrap_or(false)
+        {
+            return false;
+        }
+        entries.values().any(|entry| {
+            entry.snapshot.status == "queued"
+                && entry.snapshot.kind != "apx-prefetch"
+                && entry.snapshot.kind != "candidate-similarity-scan"
+                && !entry.cancel.load(Ordering::Acquire)
+        })
+    }
+    /// 目录后台观察在文件边界检查前台写任务，独立只读查重和自动缓存不触发让位。
+    pub(crate) fn foreground_waiting(&self) -> bool {
+        self.entries.lock().unwrap().values().any(|entry| {
+            matches!(entry.snapshot.status.as_str(), "queued" | "running")
+                && !matches!(
+                    entry.snapshot.kind.as_str(),
+                    "candidate-similarity-scan" | "apx-prefetch"
+                )
+                && !entry.cancel.load(Ordering::Acquire)
+        })
     }
     pub fn start(&self, app: &tauri::AppHandle, id: &str) {
         let snapshot = {
@@ -134,10 +182,29 @@ impl TaskManager {
         self.persist();
         let _ = app.emit("task-progress", snapshot);
     }
+    /// 后台缓存只在文件边界让出通道；保留任务身份、取消标记和进度。
+    pub(crate) fn defer(&self, app: &tauri::AppHandle, id: &str) {
+        let snapshot = {
+            let mut entries = self.entries.lock().unwrap();
+            let entry = entries.get_mut(id).unwrap();
+            entry.snapshot.status = "queued".into();
+            entry.snapshot.message = "后台缓存等待空闲通道，用户操作优先".into();
+            entry.snapshot.revision += 1;
+            entry.snapshot.clone()
+        };
+        self.persist();
+        let _ = app.emit("task-progress", snapshot);
+    }
     /// 终态通知与轮询都携带同一修订号，用于核对展示端是否收到之前发布的行增量。
     pub(crate) fn record_workspace_revision(&self, id: &str, revision: u32) {
         if let Some(entry) = self.entries.lock().unwrap().get_mut(id) {
             entry.snapshot.workspace_revision = Some(revision);
+        }
+    }
+    /// 后续提交没有可用行增量时撤销旧凭据，终态必须回补完整快照。
+    pub(crate) fn invalidate_workspace_revision(&self, id: &str) {
+        if let Some(entry) = self.entries.lock().unwrap().get_mut(id) {
+            entry.snapshot.workspace_revision = None;
         }
     }
     pub fn update(
@@ -170,7 +237,9 @@ impl TaskManager {
             .lock()
             .unwrap()
             .iter()
-            .find(|(_, e)| e.snapshot.status == "running")
+            .find(|(_, e)| {
+                e.snapshot.status == "running" && e.snapshot.kind != "candidate-similarity-scan"
+            })
             .map(|(id, e)| (id.clone(), e.cancel.clone()))
     }
     pub fn download_progress(&self, app: &tauri::AppHandle, done: u64, total: u64, speed: f64) {
@@ -209,6 +278,7 @@ impl TaskManager {
             }
             s.can_cancel = false;
             s.can_retry = entry.args.is_some()
+                && s.kind != "candidate-similarity-clean"
                 && matches!(s.status.as_str(), "failed" | "cancelled" | "paused");
             s.revision += 1;
             s.clone()
@@ -227,8 +297,18 @@ impl TaskManager {
 
 /// 资产任务可以提交有效子集；部分失败保留诊断，但不能显示为全部完成。
 fn complete_success(snapshot: &mut TaskSnapshot, value: Value) {
-    if matches!(snapshot.kind.as_str(), "aux-run" | "aux-export")
-        && value["status"].as_str() == Some("partial")
+    if matches!(
+        snapshot.kind.as_str(),
+        "candidate-similarity-scan" | "candidate-similarity-clean"
+    ) && value["status"].as_str() == Some("cancelled")
+    {
+        snapshot.status = "cancelled".into();
+        snapshot.phase = "cancelled".into();
+        snapshot.message = "任务已取消，已完成项和诊断保留；清理请重新审查。".into();
+    } else if matches!(
+        snapshot.kind.as_str(),
+        "aux-run" | "aux-export" | "candidate-similarity-clean"
+    ) && value["status"].as_str() == Some("partial")
     {
         snapshot.status = "failed".into();
         snapshot.phase = "partial".into();
@@ -332,7 +412,7 @@ pub fn commit_phase(app: &tauri::AppHandle) -> Result<(), String> {
     }
     Ok(())
 }
-/// 逐项会话已保存提交事实后才重新开放取消，正在发布的单项始终不能被打断。
+/// 逐项会话或回收已保存提交事实后才重新开放取消，正在发布的单项始终不能被打断。
 pub(crate) fn item_boundary(app: &tauri::AppHandle) {
     let Some(manager) = app.try_state::<TaskManager>() else {
         return;
@@ -341,7 +421,13 @@ pub(crate) fn item_boundary(app: &tauri::AppHandle) {
         let mut entries = manager.entries.lock().unwrap();
         entries
             .values_mut()
-            .find(|e| e.snapshot.status == "running" && e.snapshot.kind == "import-session")
+            .find(|e| {
+                e.snapshot.status == "running"
+                    && matches!(
+                        e.snapshot.kind.as_str(),
+                        "import-session" | "candidate-similarity-clean"
+                    )
+            })
             .map(|entry| {
                 entry.snapshot.can_cancel = true;
                 entry.snapshot.phase = "between-items".into();
@@ -380,7 +466,7 @@ pub fn task_cancel(id: String, app: tauri::AppHandle) -> Result<(), String> {
         let legacy = app.state::<crate::AppState>();
         match e.snapshot.kind.as_str() {
             "preview" => legacy.preview_cancel.store(true, Ordering::Release),
-            "apx-install" | "apx-restore" | "apx-cache" | "apx-export" => {
+            "apx-install" | "apx-restore" | "apx-cache" | "apx-prefetch" | "apx-export" => {
                 legacy.plugin_cancel.store(true, Ordering::Release)
             }
             "update-download" => legacy.update_cancel.store(true, Ordering::Release),
@@ -397,7 +483,7 @@ pub fn task_pause(id: String, app: tauri::AppHandle) -> Result<(), String> {
         let e = entries.get_mut(&id).ok_or("任务不存在")?;
         if !matches!(
             e.snapshot.kind.as_str(),
-            "preview" | "apx-cache" | "update-download" | "aux-install"
+            "preview" | "apx-cache" | "apx-prefetch" | "update-download" | "aux-install"
         ) {
             return Err("此任务不支持暂停".into());
         }
@@ -470,6 +556,9 @@ pub fn bridge(app: &tauri::AppHandle) {
 #[cfg(test)]
 #[path = "../../test/rust/tasks/asset_result_tests.rs"]
 mod asset_result_tests;
+#[cfg(test)]
+#[path = "../../test/rust/tasks/background_tests.rs"]
+mod background_tests;
 #[cfg(test)]
 #[path = "../../test/rust/tasks/commit_tests.rs"]
 mod commit_tests;

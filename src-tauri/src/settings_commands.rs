@@ -76,6 +76,17 @@ fn settings_set_inner(patch: serde_json::Value) -> Result<Settings, String> {
                 lib.settings.plugin_platform = Some(v.to_string());
             }
         }
+        if let Some(v) = o
+            .get("pluginDirectoryDefaultPolicy")
+            .and_then(|v| v.as_str())
+        {
+            if matches!(v, "ask" | "keep" | "repair") {
+                lib.settings.plugin_directory_default_policy = v.to_string();
+                if v == "repair" {
+                    lib.settings.plugin_directory_policies.clear();
+                }
+            }
+        }
         // 兼容旧客户端的字段，但写入范围限定为该次请求明确或当前选中的平台。
         let platform = lib
             .settings

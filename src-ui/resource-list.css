@@ -195,6 +195,10 @@
 .compact-part .part-identity {
   padding-left: 25px;
 }
+/* 修改日期：2026-12-08。详情紧凑行没有选择框，部位标题保持左侧对齐。 */
+.detail-page .compact-part .part-identity {
+  padding-left: 3px;
+}
 .list-select {
   position: absolute;
   top: 9px;

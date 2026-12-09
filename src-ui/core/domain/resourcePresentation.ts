@@ -1,5 +1,5 @@
 // 六档预览共用尺寸定义；列表与详情的候选卡必须使用相同的实际边长。
-// 修改日期：2026-11-28。缺省尺寸使用标准档，紧凑布局与角色排列独立保存。
+// 修改日期：2026-12-08。布局和排列统一保存，旧板块偏好仅用于首次迁移。
 import type { CSSProperties } from "react";
 export const resourceSizes = {
   tiny: {
@@ -88,25 +88,48 @@ export function readResourceSize(
 }
 export type ResourceLayout = "grid" | "list";
 export type ResourceListOrder = "skin" | "part";
-/** 角色紧凑排列独立保存，不改变资源身份或其他分类的实体、部位层级。 */
+export const resourceLayoutKey = "apmm.resource-layout-global";
+export const resourceOrderKey = "apmm.resource-list-order-global";
+/** 列表和详情共用排列顺序；旧板块值只在全局偏好建立前参与迁移。 */
 export function readResourceListOrder(
   storage: Pick<Storage, "getItem">,
   route: string,
 ): ResourceListOrder {
-  return storage.getItem(`apmm.resource-list-order.${route}`) === "part"
+  const global = storage.getItem(resourceOrderKey);
+  return (global === "skin" || global === "part"
+    ? global
+    : storage.getItem(`apmm.resource-list-order.${route}`)) === "part"
     ? "part"
     : "skin";
 }
-/** 迁移旧角色紧凑布局，保留分类和装扮板块独立保存的有效选择。 */
+/** 已建立的全局布局优先于分类旧值；角色旧 compact 值可迁移为 list。 */
 export function readResourceLayout(
   storage: Pick<Storage, "getItem">,
   route: string,
   category = route,
 ): ResourceLayout {
+  const global = storage.getItem(resourceLayoutKey);
+  if (global === "grid" || global === "list") return global;
   const saved = storage.getItem(`apmm.resource-layout.${route}`);
   if (saved === "grid" || saved === "list") return saved;
   if (category === "heroes" && saved === "compact") return "list";
   return category === "cards" ? "list" : "grid";
+}
+
+/** 首次沿用当前板块的有效选择；无历史选择时所有分类统一使用分组浏览。 */
+export function initializeResourceViewPreferences(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  route: string,
+  category = route,
+) {
+  const layout = storage.getItem(resourceLayoutKey);
+  if (layout !== "grid" && layout !== "list") {
+    const legacy = storage.getItem(`apmm.resource-layout.${route}`);
+    storage.setItem(resourceLayoutKey, legacy ? readResourceLayout(storage, route, category) : "grid");
+  }
+  const order = storage.getItem(resourceOrderKey);
+  if (order !== "skin" && order !== "part")
+    storage.setItem(resourceOrderKey, readResourceListOrder(storage, "heroes"));
 }
 export function resourceSizeStyle(size: ResourceSize): CSSProperties {
   const metrics = resourceSizes[size];

@@ -10,4 +10,6 @@
 
 ## 独立插件与文档归档
 
+AI 资产维护统一从同级 `../APMM-asset-tools/` 进入，先读其 [资产库规则](../APMM-asset-tools/docs/LIBRARY.md)。先查 library/ 并核对来源，缺失或过期部分在 B 盘生成；校验后自动入库可复用成果，再结束任务。archive/ 只读登记、旧证据不改写，入库不授权删除 B 盘原件。资产库只服务开发维护，用户安装的应用和插件仍自包含。
+
 宿主目录为 `APMM-next-desktop`，完整文档入口为 `docs/README.md`，开发指南为 `docs/CONTRIBUTING.md`，许可正文为 `docs/legal/`。同级 `../APMM-plugin-asset-tool/` 和 `../APMM-plugin-ui-preview/` 各自维护插件源码、测试、依赖和专属构建工具；宿主只维护协议、安装、IPC 与集成验收。插件构建从对应项目根执行 `node tools/build.mjs`，资产分类同步在资产插件根执行 `python tools/sync-definitions.py`，参数以该项目 README 为准。机器报告和临时产物保存在源码外的 B 盘，人工报告使用本项目 Git 忽略的编号 `reports/`。纯文档、skill 与目录整理不升版。

@@ -1,5 +1,7 @@
 // 结果只解释已核对的返回契约；任务终态、入库与应用分别结算。
 // 修改于 2026-11-28：显示资产整理索引和清理暂存阶段。
+// 修改日期：2026-12-08。后台 APX 缓存复用插件结果契约。
+// Modified by OpenAI - 2026-12-09。查重跳过计数和已提交后的收尾警告分别展示。
 import type { TaskSnapshot } from "../ipc/generated/TaskSnapshot";
 
 export type ResultTone = "neutral" | "success" | "warning" | "danger";
@@ -261,6 +263,41 @@ export function describeTaskResult(task: TaskSnapshot): TaskResult {
     if (typeof v === "string" && v.trim()) model.facts.push([label, v]);
     else if (count(v)) model.facts.push([label, String(v)]);
   };
+  if (task.kind === "candidate-similarity-scan" && result && count(result.scanned) && count(result.cached)) {
+    model.known = true;
+    model.heading = "相似查重结果";
+    fact("检查候选", result.scanned);
+    fact("复用指纹", result.cached);
+    const skipped = count(result.skipped) ? result.skipped : Array.isArray(result.skipped) ? result.skipped.length : 0;
+    if (skipped) {
+      fact("未能检查", skipped);
+      model.tone = "warning";
+      if (Array.isArray(result.skipped)) model.notes.push(...result.skipped.filter((v): v is string => typeof v === "string"));
+      else model.notes.push("具体跳过原因可在相似查重窗口中查看。");
+    }
+    model.notes.push("查重只生成对比结果，没有清理或应用文件。");
+    return model;
+  }
+  if (task.kind === "candidate-similarity-clean" && result && strings(result.removedIds) && strings(result.notProcessed) && Array.isArray(result.errors)) {
+    model.known = true;
+    model.heading = "相似候选回收结果";
+    fact("已移入回收站", result.removedIds.length);
+    fact("失败", result.errors.length);
+    fact("未处理", result.notProcessed.length);
+    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    if (warnings.length) fact("收尾警告", warnings.length);
+    model.tone = result.errors.length || result.notProcessed.length || warnings.length ? "warning" : "success";
+    model.items = result.errors.map((value, index) => {
+      const error = record(value);
+      return { key: String(index), name: text(error?.id), category: "回收未完成", phase: "回收", reason: text(error?.reason) || "未提供原因", attention: true, identity: [["候选 ID", text(error?.id)]] };
+    });
+    model.items.push(...warnings.map((value, index): ResultItem => {
+      const warning = record(value);
+      return { key: "warning-" + index, name: text(warning?.id), category: "收尾待核对", phase: "回收", reason: text(warning?.reason) || "候选已移入回收站，收尾仍需核对", attention: true, identity: [["候选 ID", text(warning?.id)]] };
+    }));
+    model.notes.push("已回收候选可以从设置中的候选回收记录恢复；未处理项需要重新核对后选择。");
+    return model;
+  }
   if (
     ["package-commit", "workshop-install"].includes(task.kind) &&
     count(value)
@@ -359,7 +396,9 @@ export function describeTaskResult(task: TaskSnapshot): TaskResult {
     }
     if (model.items.length) model.tone = "warning";
   } else if (
-    ["apx-install", "apx-restore", "apx-cache"].includes(task.kind) &&
+    ["apx-install", "apx-restore", "apx-cache", "apx-prefetch"].includes(
+      task.kind,
+    ) &&
     result &&
     text(result.platform) &&
     count(result.installedFiles)

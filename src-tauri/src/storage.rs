@@ -325,6 +325,15 @@ pub(crate) struct Settings {
     /// APX 的目录按渠道独立保存；旧全局字段仅用于读取迁移。
     #[serde(default)]
     pub(crate) plugin_directories: HashMap<String, crate::apx_directories::PluginDirectories>,
+    /// 手动指定目录后的默认处理：询问、保留手动目录或下次版本自动修正。
+    #[serde(default = "default_plugin_directory_policy")]
+    pub(crate) plugin_directory_default_policy: String,
+    /// 每个平台、目录类型的手动保留策略；`once` 在下一次软件版本变化后失效。
+    #[serde(default)]
+    pub(crate) plugin_directory_policies: HashMap<String, String>,
+    /// 上次完成 APX 目录自动修正时的软件版本。
+    #[serde(default)]
+    pub(crate) plugin_directory_version: Option<String>,
     /// 启动时 / 定时自动检查软件更新（默认开启）。
     #[serde(default = "default_true")]
     pub(crate) update_auto_check: bool,
@@ -384,6 +393,10 @@ impl Default for Settings {
 
 pub(crate) fn default_true() -> bool {
     true
+}
+
+pub(crate) fn default_plugin_directory_policy() -> String {
+    "ask".into()
 }
 
 #[cfg(test)]

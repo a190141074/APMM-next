@@ -1,9 +1,13 @@
 //! 应用级增量监听与后台同步状态。监听生命周期不随页面卸载，退出时取消并释放句柄。
+//! 修改日期：2026-12-09。库文件无变化时只读文件标识，可信提交保留原观察。
 use crate::directory_observation::Observation;
 use crate::directory_watch::WatchGroup;
 use crate::*;
 use tauri::Manager;
 use ts_rs::TS;
+#[path = "directory_monitor/committed.rs"]
+pub(crate) mod committed;
+const YIELD_TO_FOREGROUND: &str = "目录后台让位前台任务";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -70,13 +74,22 @@ fn display_roots(lib: &Library) -> Vec<PathBuf> {
 }
 fn observation_token(value: &Observation) -> String {
     let contents = value
-        .roots
+        .changed
         .iter()
-        .flat_map(|(root, values)| {
-            values
-                .files
+        .map(|path| {
+            let observed = value
+                .roots
                 .iter()
-                .map(move |(p, v)| (root, p, v.as_ref().map(|f| &f.hash).map_err(String::as_str)))
+                .find_map(|(_, root)| root.files.get(path));
+            (
+                path,
+                observed.map(|value| {
+                    value
+                        .as_ref()
+                        .map(|file| &file.hash)
+                        .map_err(String::as_str)
+                }),
+            )
         })
         .collect::<Vec<_>>();
     format!(
@@ -100,13 +113,24 @@ pub(crate) fn start(app: &tauri::AppHandle) {
         let mut force = false;
         let mut last_attempt = String::new();
         let mut known_library = String::new();
+        let mut known_library_stamp = None;
         let mut check_originals = true;
         while !stop.load(Ordering::Acquire) {
             let state = app.state::<AppState>();
             if Instant::now() >= next_config {
                 next_config = Instant::now() + Duration::from_secs(1);
                 // 设置变化只在取得短锁时读取，不和正在提交的事务争抢窗口线程。
-                let lib = state.mutation.try_lock().ok().map(|_guard| load_library());
+                let stamp = crate::file_verification::Stamp::read(&library_path()).ok();
+                let lib = if config.is_empty() || stamp != known_library_stamp {
+                    state.mutation.try_lock().ok().map(|_guard| {
+                        let lib = load_library();
+                        known_library_stamp =
+                            crate::file_verification::Stamp::read(&library_path()).ok();
+                        lib
+                    })
+                } else {
+                    None
+                };
                 if let Some(lib) = lib {
                     let library_version = crate::file_verification::library_token(&lib);
                     let roots = crate::directory_scan::roots(&lib);
@@ -146,7 +170,9 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                                 .map(|p| p.to_string_lossy().into_owned())
                                 .collect();
                         });
-                    } else if library_version != known_library {
+                    } else if library_version != known_library
+                        && !committed::continues(&known_library, &library_version)
+                    {
                         // 手动完整校验或其他事务可能更新校验缓存，旧观察不能反向覆盖新结果。
                         previous = None;
                         cache = crate::directory_scan::cache(&scan_roots);
@@ -154,9 +180,13 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             pending = Some(Instant::now());
                         }
                     }
+                    let external_library = library_version != known_library
+                        && !committed::continues(&known_library, &library_version);
                     known_library = library_version;
-                    if let Err(e) = crate::workspace_cache::get(&app, &state.mutation, false) {
-                        write_log("warn", "workspace.refresh", &e, None);
+                    if external_library {
+                        if let Err(e) = crate::workspace_cache::get(&app, &state.mutation, false) {
+                            write_log("warn", "workspace.refresh", &e, None);
+                        }
                     }
                 }
             }
@@ -202,11 +232,19 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                     Ok(())
                 }
             };
-            match crate::original_cache::warm(checkpoint) {
+            let observe_checkpoint = || {
+                checkpoint()?;
+                if app.state::<tasks::TaskManager>().foreground_waiting() {
+                    Err(YIELD_TO_FOREGROUND.into())
+                } else {
+                    Ok(())
+                }
+            };
+            match crate::original_cache::warm(observe_checkpoint) {
                 Ok(true) => {
                     let _ = crate::workspace_cache::get(&app, &state.mutation, true);
                 }
-                Err(e) if !stop.load(Ordering::Acquire) => {
+                Err(e) if !stop.load(Ordering::Acquire) && e != YIELD_TO_FOREGROUND => {
                     write_log("warn", "originals.verify", &e, None)
                 }
                 _ => {}
@@ -225,6 +263,7 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                     let started = Instant::now();
                     progress(&app, if force { "full" } else { "incremental" }, 0, 0);
                     let outcome = (|| -> Result<(), String> {
+                        observe_checkpoint()?;
                         let baseline = crate::directory_scan::read_library(&app)?;
                         let prior = if cfg!(not(windows)) {
                             None
@@ -237,7 +276,7 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             prior,
                             &dirty,
                             force,
-                            checkpoint,
+                            observe_checkpoint,
                             |done, total| {
                                 progress(
                                     &app,
@@ -259,26 +298,29 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             }
                         };
                         stable_generation()?;
+                        let observed_token = observation_token(&observation);
                         let attempt = format!(
                             "{}:{}",
                             crate::file_verification::library_token(&baseline),
-                            observation_token(&observation)
+                            observed_token
                         );
                         let mut commit_timings = None;
+                        let mut library_changed = false;
+                        let mut delta_published = false;
                         let error = if attempt != last_attempt || force {
-                            let (result, timings) = crate::directory_scan::commit(
+                            let (result, timings, committed) = crate::directory_scan::commit(
                                 &app,
                                 &baseline,
                                 &observation,
                                 stable_generation,
                                 checkpoint,
                             )?;
+                            delta_published = timings.delta_published;
                             commit_timings = Some(timings);
-                            known_library = crate::file_verification::library_token(
-                                &crate::directory_scan::read_library(&app)?,
-                            );
-                            last_attempt =
-                                format!("{}:{}", known_library, observation_token(&observation));
+                            library_changed = result.changed;
+                            known_library = committed.token;
+                            known_library_stamp = committed.stamp;
+                            last_attempt = format!("{}:{}", known_library, observed_token);
                             if result.errors.is_empty() {
                                 None
                             } else {
@@ -292,8 +334,12 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                                 .and_then(|s| s.last_error.clone())
                         };
                         observation.trim_cache(&mut cache);
-                        if let Err(e) = cache.save(&crate::directory_scan::cache_path()) {
-                            write_log("warn", "directory.cache", &e, None);
+                        // 热通知只更新可重建的内存校验缓存，避免单图应用重写整份缓存。
+                        // 重启时旧时间戳会使受影响文件重新校验，不降低内容验证强度。
+                        if observation.full {
+                            if let Err(e) = cache.save(&crate::directory_scan::cache_path()) {
+                                write_log("warn", "directory.cache", &e, None);
+                            }
                         }
                         let detail = serde_json::json!({
                             "elapsedMs": started.elapsed().as_millis(),
@@ -301,6 +347,7 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             "stats": observation.stats,
                             "scan": observation.metrics,
                             "commit": commit_timings,
+                            "cachePersisted": observation.full,
                         });
                         write_log(
                             "info",
@@ -313,10 +360,19 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                         dirty.clear();
                         force = false;
                         finished(&app, error);
-                        crate::workspace_cache::get(&app, &state.mutation, false)?;
+                        if library_changed && !delta_published {
+                            crate::workspace_cache::get(&app, &state.mutation, false)?;
+                        }
                         Ok(())
                     })();
                     if let Err(error) = outcome {
+                        if error == YIELD_TO_FOREGROUND {
+                            // 尚未进入提交的观察可以重做，保留旧观察与脏范围让前台先取得通道。
+                            finished(&app, None);
+                            pending = Some(Instant::now());
+                            std::thread::sleep(Duration::from_millis(100));
+                            continue;
+                        }
                         finished(&app, Some(error.clone()));
                         if error != crate::directory_scan::RETRY {
                             write_log("warn", "directory.incremental", &error, None);

@@ -20,7 +20,7 @@ node tools/resource-index/cli.mjs sign `
 
 `--professional <JSON>` 可追加调用方明确提供的 `{sources,relations,spriteRegions,layouts}` 专业资料。重复对象身份、未知引用、图集边界或来源修订/摘要冲突会被拒绝；现有 `partial/needs-review` 状态原样保留，工具不猜测界面节点或槽位。证据单独记录该专业输入的 SHA-256。
 
-旧资源完整身份、显示资料及原图摘要保持，旧 manifest 的预览映射保持。新增槽位只按已注册的角色或地块部位格式和明确数字实体确认；`--heroes` 控制新增实体，没有指定时使用种子英雄编号。新素材的完整地址保留，不按数字尾缀猜测身份。未知 UI、图集和泛化道具继续登记为来源，不建立猜测槽位。
+旧资源完整身份、显示资料及预览映射保持；有本轮已核验 PNG 的既有槽位更新来源摘要。默认构建合并全部已声明部位，包括角色、怪物、卡面、筹码、装扮与道具；`--heroes` 仅用于限定角色或地块的局部验收。Hero 前缀本身不证明角色归属：使用已有实体资料或同批明确 Monster 纹理确认怪物。未知 UI 与图集继续登记为来源，不建立猜测槽位。
 
 资料目录只产生 `catalog.json/index.json`，签名后增加十六进制 `index.sig`。ZIP 平铺且仅包含这三个文件，不含任何 PNG。新槽位声明 `preview:false`，缺图不会制造下载预览映射。`sources` 保留来源摘要、尺寸、独立快照及可确认的资源引用；`relations` 连接已确认槽位。来源及可复用证据去掉机器路径，保持 `partial` 和 `currentGameEvidence="unverified"`；上游曾声明通过的状态仅作历史声明保留。
 

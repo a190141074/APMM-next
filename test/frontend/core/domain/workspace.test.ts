@@ -1,5 +1,9 @@
+// Modified by OpenAI - 2026-12-10
 import { describe, expect, it } from "vitest";
-import { acceptWorkspaceSnapshot, mergeWorkspaceDelta } from "../../../../src-ui/core/domain/workspace";
+import {
+  acceptWorkspaceSnapshot,
+  mergeWorkspaceDelta,
+} from "../../../../src-ui/core/domain/workspace";
 import type { WorkspaceSnapshot } from "../../../../src-ui/core/ipc/generated/WorkspaceSnapshot";
 import type { ResourceRecord } from "../../../../src-ui/core/ipc/generated/ResourceRecord";
 import type { WorkspaceDelta } from "../../../../src-ui/core/ipc/generated/WorkspaceDelta";
@@ -17,6 +21,23 @@ const event = (patch: Partial<WorkspaceDelta> = {}): WorkspaceDelta => ({
   ...patch,
 });
 describe("工作区增量事件", () => {
+  it("迟到的完整工作区不能把公共目录回退到旧修订", () => {
+    const current = {
+      ...snapshot(),
+      catalog: {
+        revision: "catalog-b",
+        sequence: 2,
+        sections: [],
+        matchingRules: { aliases: {}, overrides: {}, rejected: [] },
+      },
+    };
+    const late = {
+      ...current,
+      revision: 4,
+      catalog: { ...current.catalog, revision: "catalog-a", sequence: 1 },
+    };
+    expect(acceptWorkspaceSnapshot(current, late)).toBe(current);
+  });
   it("只替换变化行并保留未变化行身份", () => {
     const before = snapshot();
     const merged = mergeWorkspaceDelta(before, event());

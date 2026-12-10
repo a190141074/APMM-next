@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 审查草稿可保存并关闭；后台执行与窗口生命周期分离，已完成条目不会再次提交。
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -266,7 +267,13 @@ export function SessionImportDialog({
     </p>
   );
   return (
-    <Modal open wide closeDisabled={!processing && locked} title="导入审查会话" onClose={() => void close()}>
+    <Modal
+      open
+      wide
+      closeDisabled={!processing && locked}
+      title="导入审查会话"
+      onClose={() => void close()}
+    >
       {!session ? (
         <ImportSessionStep
           note={previewNote}
@@ -519,7 +526,11 @@ export function SessionImportDialog({
               setRows((old) =>
                 old.map((row) =>
                   row.id === id && row.phase !== "completed"
-                    ? classifyImageRow(row, targetRow)
+                    ? classifyImageRow(
+                        row,
+                        targetRow,
+                        workspace.data?.catalog?.revision,
+                      )
                     : row,
                 ),
               )

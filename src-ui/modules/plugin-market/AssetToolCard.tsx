@@ -1,13 +1,13 @@
 // 资产工具卡片补充详情并集中展示版本。修改日期：2026-11-28。
+// Modified by OpenAI - 2026-12-10。插件未发布时仅保留本地管理，不提供在线下载。
 import { useState } from "react";
-import { Download, Puzzle, Trash2 } from "lucide-react";
+import { Puzzle, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { IPC } from "../../core/ipc/commands";
 import { appService } from "../../core/services/app";
 import { queuePluginInstall } from "../../core/services/pluginMarket";
 import { bytes, errorText } from "../../core/domain/resources";
 import { activeTask } from "../../core/domain/tasks";
-import { pluginHasUpdate } from "../../core/domain/pluginMarket";
 import type { TaskSnapshot } from "../../core/ipc/generated/TaskSnapshot";
 import { useActions, useBackend } from "../../hooks/useApp";
 import { Modal } from "../../shared/Ui";
@@ -26,19 +26,12 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const query = useBackend<ToolStatus>(IPC.auxiliary_status);
   const client = useQueryClient();
   const { act, busy, notice, setNotice } = useActions();
-  const [release, setRelease] = useState<{
-    availableVersion?: string;
-    bytes?: number;
-  } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const running = tasks.find(
     (task) => task.kind.startsWith("aux-") && activeTask(task),
   );
   const disabled = busy || !!running;
   const data = query.data;
-  const availableVersion = release?.availableVersion || data?.availableVersion;
-  const updateAvailable =
-    data?.installed && pluginHasUpdate(data.version, availableVersion);
   const installLocal = async () => {
     try {
       const files = await appService.chooseFiles("plugins");
@@ -54,6 +47,7 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
   };
   return (
     <PluginMarketCard
+      unpublished
       title="APMM 资产工具"
       category="资源处理"
       icon={<Puzzle size={24} />}
@@ -63,18 +57,15 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
           : query.isPending
             ? "检查中"
             : data?.installed
-              ? updateAvailable
-                ? "有更新"
-                : "已安装"
+              ? "已安装"
               : "未安装"
       }
-      tone={updateAvailable ? "warning" : data?.installed ? "success" : ""}
+      tone={data?.installed ? "success" : ""}
       description="从本地游戏提取原图、建立对应表并诊断缺失资源，保留原尺寸、透明度与完整名称。"
       details={
         "安装后可从侧栏打开图片资产工作台，按角色、分类和方向选择范围，查询、预览并提取图片。\n提取需要可读取的本地游戏资源。插件可单独安装和更新，卸载时保留已提取的原图与索引。"
       }
       version={data?.version}
-      availableVersion={availableVersion}
       meta={
         <>
           <span>{data?.bytes ? bytes(data.bytes) : "大小由清单提供"}</span>
@@ -88,19 +79,6 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
             onClick={() => void installLocal()}
           >
             本地 ZIP
-          </button>
-          <button
-            className="button subtle"
-            disabled={disabled}
-            onClick={() =>
-              void act(async () => {
-                setRelease(
-                  await appService.command(IPC.auxiliary_check_update),
-                );
-              }, "更新检查完成")
-            }
-          >
-            检查更新
           </button>
           {data?.installed && (
             <button
@@ -117,26 +95,17 @@ export function AssetToolCard({ tasks }: { tasks: TaskSnapshot[] }) {
           )}
           <button
             className="button primary"
-            disabled={disabled}
-            onClick={() =>
-              void act(
-                () => queuePluginInstall("asset-tool"),
-                "安装任务已加入后台队列",
-              )
-            }
+            disabled
+            title="插件仍在开发中，暂未发布下载。"
           >
-            <Download size={15} />
-            {data?.installed ? "下载并更新" : "下载安装"}
+            敬请期待
           </button>
         </>
       }
     >
-      {release && (
-        <p className="plugin-market-notice">
-          可用版本 {release.availableVersion || "未知"} ·{" "}
-          {release.bytes ? bytes(release.bytes) : "大小未提供"}
-        </p>
-      )}
+      <p className="plugin-market-notice" role="note">
+        插件仍在开发中，暂未发布下载。
+      </p>
       {(notice || query.error || running) && (
         <p className="plugin-market-notice" role="status">
           {notice ||

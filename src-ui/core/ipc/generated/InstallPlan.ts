@@ -2,4 +2,11 @@
 import type { InstallEntry } from "./InstallEntry";
 import type { Work } from "./Work";
 
-export type InstallPlan = { work: Work, workFingerprint: string, localFingerprint: string, canApply: boolean, entries: Array<InstallEntry>, };
+export type InstallPlan = {
+  catalogRevision?: string;
+  work: Work;
+  workFingerprint: string;
+  localFingerprint: string;
+  canApply: boolean;
+  entries: Array<InstallEntry>;
+};

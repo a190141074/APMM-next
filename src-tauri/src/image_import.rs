@@ -21,6 +21,12 @@ pub(crate) fn parsed_target(
     target: Option<&Value>,
 ) -> Result<Parsed, String> {
     if let Some(target) = target {
+        if target["catalogRevision"]
+            .as_str()
+            .is_some_and(|revision| revision != crate::resource_index::current().revision)
+        {
+            return Err("目标资源的索引修订已变化，请重新识别".into());
+        }
         if target["temporary"].as_bool() == Some(true) {
             return Ok(Parsed {
                 hero_id: format!("temporary:{hash}"),

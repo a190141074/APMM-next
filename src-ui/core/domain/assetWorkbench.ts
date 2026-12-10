@@ -1,4 +1,5 @@
-// 图片工作台的范围、选择和预览规则；修改于 2026-11-27。
+// Modified by OpenAI - 2026-12-10
+// 图片工作台的范围、选择和预览规则共用工作区公共目录；修改于 2026-12-10。
 import sectionDefinitions from "../../../config/sections.json";
 import { labels } from "./resources";
 
@@ -6,6 +7,11 @@ import type { AssetQuery as AssetQueryWire } from "../ipc/generated/AssetQuery";
 import type { AssetScope as AssetScopeWire } from "../ipc/generated/AssetScope";
 import type { AssetWorkbenchCheck as AssetCheckWire } from "../ipc/generated/AssetWorkbenchCheck";
 import type { AssetQueryResult } from "../ipc/generated/AssetQueryResult";
+import type { CatalogView } from "../ipc/generated/CatalogView";
+export type AssetSection = Pick<
+  CatalogView["sections"][number],
+  "key" | "label" | "category"
+>;
 
 // 筛选器允许省略尚未启用的条件；字段名称与值类型直接继承宿主生成协议。
 export type AssetQuery = {
@@ -30,12 +36,22 @@ export type AssetNavigationRequest = {
 };
 
 export const ASSET_PAGE_SIZE = 72;
-export const assetCategories = [
-  ...new Set(sectionDefinitions.map((part) => part.category)),
-].map((key) => ({ key, label: labels[key as keyof typeof labels] || key }));
+/** 仅旧协议夹具省略目录时回退种子，正式页面传入同一工作区快照。 */
+export function assetCategoryOptions(
+  sections: readonly AssetSection[] = sectionDefinitions,
+) {
+  return [...new Set(sections.map((part) => part.category))].map((key) => ({
+    key,
+    label: labels[key as keyof typeof labels] || key,
+  }));
+}
+export const assetCategories = assetCategoryOptions();
 export const ASSET_TOOL_DEFAULT_SCOPE_KEY = "apmm.asset-tool.extract-scope";
 
-export function assetDefaultCategory(value: string | null): string {
+export function assetDefaultCategory(
+  value: string | null,
+  sections?: readonly AssetSection[],
+): string {
   const aliases: Record<string, string> = {
     hero: "heroes",
     monster: "monsters",
@@ -44,7 +60,9 @@ export function assetDefaultCategory(value: string | null): string {
     all: "",
   };
   const category = value ? (aliases[value] ?? value) : "";
-  return assetCategories.some((item) => item.key === category) ? category : "";
+  return assetCategoryOptions(sections).some((item) => item.key === category)
+    ? category
+    : "";
 }
 export const assetStatusOptions = [
   { value: "", label: "全部状态" },
@@ -132,12 +150,12 @@ export function assetHasDirection(query: AssetQuery): boolean {
   );
 }
 
-const registeredAssetSections = new Set(
-  sectionDefinitions.map((part) => part.key),
-);
-
 /** 非注册部位来自实际发现索引，也可能由未指定分类的部位筛选进入。 */
-export function assetRequiresDiscovery(queries: AssetQuery[]): boolean {
+export function assetRequiresDiscovery(
+  queries: AssetQuery[],
+  sections: readonly AssetSection[] = sectionDefinitions,
+): boolean {
+  const registeredAssetSections = new Set(sections.map((part) => part.key));
   return queries.some(
     (query) =>
       query.category === "ui" ||
@@ -149,7 +167,9 @@ export function assetRequiresDiscovery(queries: AssetQuery[]): boolean {
 /** 部位列表本身取并集；拆开注册与发现部位时保留其余条件的交集。 */
 export function splitAssetDiscoveryQueries(
   queries: AssetQuery[],
+  sections: readonly AssetSection[] = sectionDefinitions,
 ): AssetQuery[] {
+  const registeredAssetSections = new Set(sections.map((part) => part.key));
   return queries.flatMap((query) => {
     if (
       query.category === "ui" ||

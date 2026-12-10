@@ -52,6 +52,10 @@
 
 ## 后端
 
+resource_index/ 维护公共目录快照、签名包校验、原子指针和只读关联查询；用户 Library 保持原职责。ResourceIndexSettings.tsx、useResourceIndex.ts 提供独立检查和提醒。完整契约见 [独立资源索引](RESOURCE-INDEX.md)。
+
+既有 auxiliary.rs 与 asset_workbench/mod.rs 继续负责插件进程编排和工作台入口，只接入只读快照及结果修订校验；索引安装与查询由独立模块维护。packages.rs、preview_engine.rs、PackageDialog.tsx、SessionImportDialog.tsx 和 SettingsPage.tsx 本轮只接入分析修订、可选预览或独立设置组件，保持原有事务和页面职责。
+
 `startup_recovery.rs` 与 `startup_recovery/` 负责启动格式闸门、进程恢复状态、只读来源预检和专用命令；`app.rs` 统一连接恢复顺序、IPC 与图片协议的闸门。`StartupRecoveryGate.tsx` 位于正常 Provider 之前。`storage_usage.rs` 和 `storage_usage_scan.rs` 只读统计固定所有权类别，设置页展示 `StorageUsagePanel.tsx` 与 `TrashPanel.tsx`。
 
 `import_sessions/` 保存逐项身份、分析/接受版本和结果；`packages/session_sources.rs` 核对原包与分卷身份、摘要和即时密码，`package_session.rs` 保管无凭据的会话载荷。前端 `SessionImportDialog.tsx` 编排流程，`ImportSessionPasswordPrompt.tsx` 单独处理逐包即时认证。`candidate_trash/` 持有恢复与收尾凭据，启动先于 Vault 扫描接入。
@@ -89,7 +93,7 @@
 
 `app/App.tsx` 是现有超过 500 行的应用编排入口，负责页面引用与导航回调。`app/PackageMenu.tsx` 管理包菜单的键盘和指针操作。插件管理与预览行为分别位于独立页面和领域模块。`vendor/wry` 中超过阈值的文件是保持上游结构的第三方源码，Windows 局部补丁及其测试独立记录于 `APMM-PATCH.md`。
 
-局部预设的逐级部位选择位于 `modules/PresetSlotAdder.tsx`。`modules/PresetsPage.tsx` 超过 500 行，集中维护同一预设的草稿、已保存预览和提交状态，持久化和详情查询分别由管理服务与 hook 负责。`modules/PackageDialog.tsx` 的导出步骤共享勾选项和任务结果，导入审查由 `modules/SessionImportDialog.tsx` 单独维护。`test/acceptance/verify-drop-native.mjs` 超过 500 行，按用户操作顺序在同一隔离发行进程复验拖放、重复候选、文件选择和空白处导入，避免分段重建资源库改变测量条件。
+局部预设的逐级部位选择位于 `modules/PresetSlotAdder.tsx`。`modules/PresetsPage.tsx` 维护同一预设的草稿、已保存预览和提交状态，`modules/PresetConfirmationDialog.tsx` 展示固定分析修订的确认结果；持久化和详情查询分别由管理服务与 hook 负责。`modules/PackageDialog.tsx` 的导出步骤共享勾选项和任务结果，导入审查由 `modules/SessionImportDialog.tsx` 单独维护。`test/acceptance/verify-drop-native.mjs` 超过 500 行，按用户操作顺序在同一隔离发行进程复验拖放、重复候选、文件选择和空白处导入，避免分段重建资源库改变测量条件。
 
 导入审查的各阶段通过 `modules/ImportSessionStep.tsx` 排列正文、提示与常驻操作区。应用弹窗焦点及关闭行为由 `shared/Ui.tsx` 管理，独立大图和双图的窗口布局在 `interface.css`，图片缩放与平移在 `shared/PanZoomImage.tsx`。
 

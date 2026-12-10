@@ -1,4 +1,5 @@
 //! 管理功能的持久契约；可分享来源与本机备注分别保存，预设内容不随扫描重定向。
+//! Modified by OpenAI - 2026-12-10。预设预检记录所用的公共资料修订。
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -182,6 +183,9 @@ pub struct PresetChange {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
 pub struct PresetPreview {
+    #[serde(default)]
+    #[ts(optional)]
+    pub catalog_revision: Option<String>,
     pub preset: GlobalPreset,
     pub changes: Vec<PresetChange>,
     pub issues: Vec<String>,

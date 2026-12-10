@@ -4,4 +4,4 @@ import type { ImportSessionItem } from "./ImportSessionItem";
 /**
  * 恢复提示只随即时响应返回，不把认证状态或密码加入持久会话。
  */
-export type ImportSessionResume = { packageSources: Array<string>, passwordRequired: boolean, schema: number, id: string, queueId: string | null, revision: number, acceptedRevision: number | null, state: string, createdAt: number, gameRoot: string, gameIdentity: string, items: Array<ImportSessionItem>, apply: boolean, dropMode: boolean, };
+export type ImportSessionResume = { packageSources: Array<string>, passwordRequired: boolean, schema: number, catalogRevision: string | null, id: string, queueId: string | null, revision: number, acceptedRevision: number | null, state: string, createdAt: number, gameRoot: string, gameIdentity: string, items: Array<ImportSessionItem>, apply: boolean, dropMode: boolean, };

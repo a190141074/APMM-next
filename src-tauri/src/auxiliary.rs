@@ -1,6 +1,7 @@
 //! 按需安装与执行资产插件；已签名版本独立存放，运行时持有版本锁。
 //! 修改记录：2026-11-26，增加工作台只读能力探测与快照选择请求。
 //! 修改记录：2026-11-28，范围命令的部分失败保留结构化结果，供精确身份重试。
+//! Modified by OpenAI - 2026-12-10。受控子进程固定公共资料，旧插件明确保留兼容边界。
 use crate::aux_manifest as manifest;
 use crate::*;
 use serde_json::{json, Value};
@@ -195,7 +196,7 @@ pub async fn run(
         .current()
         .ok_or("任务不存在")?
         .1;
-    tauri::async_runtime::spawn_blocking(move || run_blocking(&handle, &task, args, &flag))
+    crate::resource_index::spawn_blocking(move || run_blocking(&handle, &task, args, &flag))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -205,6 +206,7 @@ fn run_blocking(
     args: Value,
     cancel: &AtomicBool,
 ) -> Result<Value, String> {
+    let _catalog_pin = crate::resource_index::pin_current();
     let _guard = version_lock().lock().map_err(|_| "插件版本锁不可用")?;
     let path = current()?;
     let m = manifest::load(&path)?;
@@ -224,17 +226,18 @@ fn run_blocking(
         return Err("不支持的资产命令".into());
     }
     let scoped = matches!(command, "prepare-selection" | "extract-scope");
-    if scoped {
-        let mut capabilities = Command::new(path.join(&m.entrypoint));
-        capabilities
-            .current_dir(&path)
-            .args(["capabilities", "--json"]);
-        if !crate::asset_workbench::probe::supports_scoped(&crate::asset_workbench::probe::capture(
-            capabilities,
-        )?) {
-            return Err("当前资产插件不支持免全量扫描的范围提取，请先更新插件。".into());
-        }
+    let mut capabilities = Command::new(path.join(&m.entrypoint));
+    capabilities
+        .current_dir(&path)
+        .env_remove("APMM_CATALOG_SNAPSHOT")
+        .args(["capabilities", "--json"]);
+    let capabilities = crate::asset_workbench::probe::capture(capabilities).unwrap_or(Value::Null);
+    if scoped && !crate::asset_workbench::probe::supports_scoped(&capabilities) {
+        return Err("当前资产插件不支持免全量扫描的范围提取，请先更新插件。".into());
     }
+    let catalog = crate::asset_workbench::probe::supports_catalog_snapshot(&capabilities)
+        .then(crate::asset_workbench::probe::CatalogRequest::current)
+        .transpose()?;
     let selection = if scoped {
         Some(crate::asset_workbench::probe::SelectionRequest::scoped(
             &args,
@@ -258,8 +261,12 @@ fn run_blocking(
         fs::File::create(diagnostics.join("asset-tool-last.log")).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(path.join(&m.entrypoint));
     cmd.current_dir(&path)
+        .env_remove("APMM_CATALOG_SNAPSHOT")
         .env("APMM_WORK_DIR", crate::staging::work_root())
         .arg(command);
+    if let Some(catalog) = &catalog {
+        catalog.bind(&mut cmd);
+    }
     if let Some(selection) = &selection {
         cmd.arg("--request").arg(&selection.path);
     }
@@ -355,7 +362,16 @@ fn run_blocking(
     if let Some(error) = protocol_error {
         return Err(error);
     }
-    let report = report.ok_or("插件未返回结果，请查看诊断日志")?;
+    let mut report = report.ok_or("插件未返回结果，请查看诊断日志")?;
+    if let Some(catalog) = &catalog {
+        catalog.validate_result(&report)?;
+    } else {
+        let mut warnings = report["warnings"].as_array().cloned().unwrap_or_default();
+        warnings.push(json!(
+            "当前插件使用随包分类，公共目录尚未生效；既有提取流程仍可使用。"
+        ));
+        report["warnings"] = json!(warnings);
+    }
     fs::write(
         diagnostics.join("asset-tool-last-result.json"),
         serde_json::to_vec_pretty(&report).unwrap(),
@@ -406,6 +422,7 @@ pub(crate) fn run_report(
 pub(crate) fn workbench_check(
     fingerprint: &str,
 ) -> Result<crate::asset_workbench::AssetWorkbenchCheck, String> {
+    let _catalog_pin = crate::resource_index::pin_current();
     use crate::asset_workbench::{probe, AssetWorkbenchCheck};
     static SUPPORTED: OnceLock<Mutex<HashMap<PathBuf, (bool, bool)>>> = OnceLock::new();
     let cache = SUPPORTED.get_or_init(|| Mutex::new(HashMap::new()));
@@ -440,10 +457,14 @@ pub(crate) fn workbench_check(
     let mut capabilities = Command::new(path.join(&manifest.entrypoint));
     capabilities
         .current_dir(&path)
+        .env_remove("APMM_CATALOG_SNAPSHOT")
         .args(["capabilities", "--json"]);
     let capabilities = probe::capture(capabilities).unwrap_or(Value::Null);
     let supported = probe::supports_workbench(&capabilities);
     let scoped = probe::supports_scoped(&capabilities);
+    let catalog = probe::supports_catalog_snapshot(&capabilities)
+        .then(probe::CatalogRequest::current)
+        .transpose()?;
     cache
         .lock()
         .map_err(|_| "资产工具能力缓存不可用")?
@@ -473,12 +494,17 @@ pub(crate) fn workbench_check(
     let mut command = Command::new(path.join(&manifest.entrypoint));
     command
         .current_dir(&path)
+        .env_remove("APMM_CATALOG_SNAPSHOT")
+        .env("APMM_WORK_DIR", crate::staging::work_root())
         .arg("check")
         .arg("--game-dir")
         .arg(game)
         .arg("--output")
         .arg(crate::asset_workbench::root())
         .arg("--json");
+    if let Some(catalog) = &catalog {
+        catalog.bind(&mut command);
+    }
     let platform = lib
         .settings
         .plugin_platform
@@ -496,6 +522,9 @@ pub(crate) fn workbench_check(
         }
     }
     let report = probe::capture(command)?;
+    if let Some(catalog) = &catalog {
+        catalog.validate_result(&report)?;
+    }
     let current = report["catalog_fingerprint"].as_str().unwrap_or_default();
     let needs_scan = report["workbenchNeedsScan"]
         .as_bool()
@@ -504,7 +533,9 @@ pub(crate) fn workbench_check(
         supported: true,
         needs_scan,
         message: Some(
-            if needs_scan {
+            if catalog.is_none() {
+                "当前插件使用随包分类，公共目录尚未生效；既有提取流程仍可使用。"
+            } else if needs_scan {
                 "游戏资源有变化，请手动扫描更新清单"
             } else {
                 "图片清单与当前游戏一致"

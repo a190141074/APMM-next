@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 仅无法识别且没有明确落点的 PNG 进入归属步骤，已知图片已经独立提交。
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -138,7 +139,13 @@ function LegacyDropImportDialog({
               onTarget={(id, row) =>
                 setRows((previous) =>
                   previous.map((r) =>
-                    r.id === id ? classifyImageRow(r, row) : r,
+                    r.id === id
+                      ? classifyImageRow(
+                          r,
+                          row,
+                          workspace.data?.catalog?.revision,
+                        )
+                      : r,
                   ),
                 )
               }

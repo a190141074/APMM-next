@@ -2,4 +2,10 @@
 import type { GlobalPreset } from "./GlobalPreset";
 import type { PresetChange } from "./PresetChange";
 
-export type PresetPreview = { preset: GlobalPreset, changes: Array<PresetChange>, issues: Array<string>, canApply: boolean, };
+export type PresetPreview = {
+  catalogRevision?: string;
+  preset: GlobalPreset;
+  changes: Array<PresetChange>;
+  issues: Array<string>;
+  canApply: boolean;
+};

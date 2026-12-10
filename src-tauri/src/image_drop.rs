@@ -1,4 +1,5 @@
 //! 拖入只读名称匹配与首个候选应用；调用方在整个导入和应用期间持有库写入锁。
+//! Modified by OpenAI - 2026-12-10。识别请求固定前端已确认的公共资料修订。
 use crate::management_types::ResourceSlot;
 use crate::*;
 use serde_json::Value;
@@ -14,8 +15,12 @@ pub struct ImageDropMatch {
 
 /// 放开到空白区域时解析文件名，不打开、解码或复制图片。
 #[tauri::command]
-pub fn images_match_drop(paths: Vec<String>) -> Vec<ImageDropMatch> {
-    paths
+pub fn images_match_drop(
+    paths: Vec<String>,
+    catalog_revision: Option<String>,
+) -> Result<Vec<ImageDropMatch>, String> {
+    let _pin = crate::resource_index::require_current(catalog_revision.as_deref())?;
+    Ok(paths
         .into_iter()
         .map(|path| {
             let name = Path::new(&path)
@@ -30,7 +35,7 @@ pub fn images_match_drop(paths: Vec<String>) -> Vec<ImageDropMatch> {
                 .map(|p| ResourceSlot::from_parsed(&p));
             ImageDropMatch { path, target }
         })
-        .collect()
+        .collect())
 }
 
 /// 先校验显式归属，仅在没有目标的拖入中识别原文件名。修改于 2026-12-01。

@@ -1,4 +1,5 @@
 // UI 预览卡片补充详情并集中展示版本。修改日期：2026-11-28。
+// Modified by OpenAI - 2026-12-10。插件未发布时仅保留本地管理，不提供在线检查。
 import { useState } from "react";
 import { Download, PanelsTopLeft, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,37 +8,23 @@ import { IPC } from "../../core/ipc/commands";
 import { queuePluginInstall } from "../../core/services/pluginMarket";
 import { bytes, errorText } from "../../core/domain/resources";
 import { activeTask } from "../../core/domain/tasks";
-import { pluginHasUpdate } from "../../core/domain/pluginMarket";
 import type { UiPreviewStatus } from "../../core/domain/uiPreview";
 import type { TaskSnapshot } from "../../core/ipc/generated/TaskSnapshot";
 import { useActions, useBackend } from "../../hooks/useApp";
 import { Modal } from "../../shared/Ui";
 import { PluginMarketCard } from "./PluginMarketCard";
 
-type PreviewUpdate = {
-  availableVersion?: string;
-  bytes?: number;
-  compatible?: boolean;
-  message?: string;
-};
-
 /** UI 预览包在市场管理签名安装与版本。 */
 export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
   const query = useBackend<UiPreviewStatus>(IPC.ui_preview_status);
   const client = useQueryClient();
   const { act, busy, notice, setNotice } = useActions();
-  const [release, setRelease] = useState<PreviewUpdate | null>(null);
   const [confirm, setConfirm] = useState(false);
   const running = tasks.find(
     (task) => task.kind === "ui-preview-install" && activeTask(task),
   );
   const disabled = busy || !!running;
   const data = query.data;
-  const updateAvailable =
-    data?.installed &&
-    data.valid &&
-    release?.compatible !== false &&
-    pluginHasUpdate(data.version, release?.availableVersion);
   const install = async () => {
     try {
       const files = await appService.chooseFiles("plugins");
@@ -53,6 +40,7 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
   };
   return (
     <PluginMarketCard
+      unpublished
       title="游戏 UI 预览"
       category="布局与 Mod 预览"
       icon={<PanelsTopLeft size={24} />}
@@ -63,25 +51,16 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
             ? "检查中"
             : data?.installed
               ? data.valid
-                ? updateAvailable
-                  ? "有更新"
-                  : "已验证"
+                ? "已验证"
                 : "需要修复"
               : "未安装"
       }
-      tone={
-        updateAvailable
-          ? "warning"
-          : data?.installed && data.valid
-            ? "success"
-            : ""
-      }
+      tone={data?.installed && data.valid ? "success" : ""}
       description="按需安装官方场景与轻量查看器，在侧栏独立页面浏览游戏布局并预览 Mod 效果。"
       details={
         "安装通过验证的插件后，可从侧栏打开游戏 UI 预览，浏览官方场景并查看 Mod 图片在布局中的效果。\n插件携带独立查看器与场景资源，安装后可离线浏览。预览不会将 Mod 应用到游戏；卸载会移除插件及场景文件，保留资源库。"
       }
       version={data?.version ?? undefined}
-      availableVersion={release?.availableVersion}
       meta={
         <>
           <span>
@@ -94,20 +73,6 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
       }
       actions={
         <>
-          <button
-            className="button subtle"
-            disabled={disabled}
-            onClick={() =>
-              void act(async () => {
-                const value = await appService.command<PreviewUpdate>(
-                  IPC.ui_preview_check_update,
-                );
-                setRelease(value);
-              }, "UI 预览更新检查完成")
-            }
-          >
-            检查更新
-          </button>
           {data?.installed && (
             <button
               className="button danger"
@@ -122,24 +87,26 @@ export function UiPreviewPluginCard({ tasks }: { tasks: TaskSnapshot[] }) {
             </button>
           )}
           <button
-            className="button primary"
+            className="button"
             disabled={disabled}
             onClick={() => void install()}
           >
             <Download size={15} />
             {data?.installed ? "选择更新包" : "安装本地 ZIP"}
           </button>
+          <button
+            className="button primary"
+            disabled
+            title="插件仍在开发中，暂未发布下载。"
+          >
+            敬请期待
+          </button>
         </>
       }
     >
-      {release && (
-        <p className="plugin-market-notice">
-          可用版本 {release.availableVersion || "未知"} ·{" "}
-          {release.bytes ? bytes(release.bytes) : "大小未提供"} ·{" "}
-          {release.compatible === false ? "不兼容" : "与当前管理器兼容"}
-          {release.message ? " · " + release.message : ""}
-        </p>
-      )}
+      <p className="plugin-market-notice" role="note">
+        插件仍在开发中，暂未发布下载。
+      </p>
       {data?.installed && !data.valid && data.message && (
         <p className="plugin-market-notice" role="status">
           {data.message}

@@ -1,4 +1,5 @@
 // Modified by OpenAI - 2026-12-01
+// Modified by OpenAI - 2026-12-10。
 import { useState } from "react";
 import type { InstallPlan } from "../../core/ipc/generated/InstallPlan";
 import { Modal } from "../../shared/Ui";
@@ -105,6 +106,7 @@ export function InstallDialog({
                 id: plan.work.id,
                 workFingerprint: plan.workFingerprint,
                 localFingerprint: plan.localFingerprint,
+                catalogRevision: plan.catalogRevision,
                 applyFiles,
               });
               onClose();

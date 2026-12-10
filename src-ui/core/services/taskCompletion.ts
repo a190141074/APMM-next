@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 任务事件、轮询补报与前台等待可能同时收到同一终态，共用按修订号去重的查询刷新。
 // 修改日期：2026-12-08。后台缓存终态只刷新插件状态，不影响已完成的安装任务。
 import type { QueryClient } from "@tanstack/react-query";
@@ -35,6 +36,8 @@ function affectedQueries(kind: string): string[] {
       return [IPC.ui_preview_status];
     case "update-download":
       return [IPC.update_download_status];
+    case "resource-index-update":
+      return ["workspace", IPC.resource_index_status, "asset-workbench"];
     case "apx-install":
       return ["workspace", IPC.plugin_status];
     case "apx-restore":
@@ -68,14 +71,21 @@ export function syncTaskCompletion(
       task.workspaceRevision
   )
     return Promise.resolve();
-  const workspaceCurrent = typeof task.workspaceRevision === "number" &&
-    (client.getQueryData<WorkspaceSnapshot>(["workspace"])?.revision ?? -1) >= task.workspaceRevision;
+  const workspaceCurrent =
+    typeof task.workspaceRevision === "number" &&
+    (client.getQueryData<WorkspaceSnapshot>(["workspace"])?.revision ?? -1) >=
+      task.workspaceRevision;
   const done = Promise.all(
-    affectedQueries(task.kind).filter((key) =>
-      key !== "workspace" || task.kind !== "candidate-similarity-clean" || !workspaceCurrent,
-    ).map((key) =>
-      client.invalidateQueries({ queryKey: [key] }, { throwOnError: true }),
-    ),
+    affectedQueries(task.kind)
+      .filter(
+        (key) =>
+          key !== "workspace" ||
+          task.kind !== "candidate-similarity-clean" ||
+          !workspaceCurrent,
+      )
+      .map((key) =>
+        client.invalidateQueries({ queryKey: [key] }, { throwOnError: true }),
+      ),
   )
     .then(() => undefined)
     .catch((error) => {

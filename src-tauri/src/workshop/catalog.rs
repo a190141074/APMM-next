@@ -263,7 +263,7 @@ pub(super) fn validate_manifest(manifest: &Manifest) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn workshop_list() -> Result<Listing, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+    crate::resource_index::spawn_blocking(|| {
         let Some(base) = base_url() else {
             return Ok(Listing {
                 available: false,
@@ -348,7 +348,7 @@ pub(crate) async fn workshop_image(id: String, name: String) -> Result<String, S
         .acquire_owned()
         .await
         .map_err(|_| "图片读取已停止")?;
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let base = base_url().ok_or("工坊来源尚未配置")?;
         let work = catalog(&base)?
             .into_iter()

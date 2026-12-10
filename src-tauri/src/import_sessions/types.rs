@@ -30,6 +30,8 @@ pub(crate) struct Item {
 )]
 pub(crate) struct Session {
     pub schema: u32,
+    #[serde(default)]
+    pub catalog_revision: Option<String>,
     pub id: String,
     pub queue_id: Option<String>,
     #[ts(type = "number")]
@@ -78,6 +80,11 @@ impl Session {
         apply: bool,
         accept: bool,
     ) -> Result<(), String> {
+        let _catalog = self
+            .catalog_revision
+            .as_deref()
+            .map(crate::resource_index::pin_revision)
+            .transpose()?;
         if revision != self.revision || !matches!(self.state.as_str(), "review" | "interrupted") {
             return Err("审查已过期或正在提交，请重新打开当前会话".into());
         }

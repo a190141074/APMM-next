@@ -86,6 +86,12 @@ journal 与 trash 两项另需显式设置 `APMM_RUST_TEST_BINARY`，指向由�
 
 完整开发与验收流程见 [开发指南](../docs/CONTRIBUTING.md)。
 
+## 独立公共资料验收
+
+Rust 入口为 `resource_index::`，前端入口为资源索引、公共目录、拖入与插件桥定向用例；工具使用 `node --test test/tools/resource-index/*.test.mjs`。签名、版本切换、恢复、任务修订和用户状态保持由自动化测试分别覆盖。格式与边界见 [独立资源索引](../docs/RESOURCE-INDEX.md)。
+
+`real_cache_updates_imports_packages_presets_and_layouts_without_changing_the_program` 默认忽略，运行前显式设置 `APMM_INDEX_REAL_PAIR`（临时公钥及 A/B/专业 B ZIP）、`APMM_INDEX_REAL_CACHE`（只读 PNG 缓存）和工作盘 `APMM_WORK_DIR`，并以 `--include-ignored --test-threads=1` 过滤 `resource_index::`。测试生成新的隔离资源库、加密包与预设预检，核对当前测试程序和原图摘要，不部署真实游戏。这些证据不替代原生 WebView 与最终便携程序验收。
+
 ## 图片资产工作台定向验收
 
 工作台原生验收另需 APMM_RUNTIME_TEMP，指向非 B 盘的临时目录。验收副本会故意继承 B 盘 APMM_WORK_DIR，同时将 TEMP/TMP 指向该目录，确认正式构建忽略开发路径并让插件暂存落在宿主解析的系统临时工作根；测试副本、样本和报告仍位于 B 盘。

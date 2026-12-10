@@ -1,5 +1,5 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
-//! 修改日期：2026-12-03。按一致的分包版本校验并选择最新预览清单。
+//! Modified by OpenAI - 2026-12-10。预览清单读取当前公共资料，保留独立分包协议。
 use crate::*;
 
 /* ============ 可下载预览缓存 ============ */
@@ -282,26 +282,28 @@ pub(crate) fn expected_preview_files() -> Vec<String> {
     struct Entry {
         canonical: String,
         #[serde(default)]
-        preview: Option<String>,
+        preview: Option<serde_json::Value>,
         #[serde(default, rename = "previewFile")]
         preview_file: Option<String>,
         #[serde(default, rename = "previewExt")]
         preview_ext: Option<String>,
     }
-    let mut files: Vec<String> = serde_json::from_str::<Vec<Entry>>(HERO_MANIFEST)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|entry| entry.preview.is_none())
-        .map(|entry| {
-            entry.preview_file.unwrap_or_else(|| {
-                format!(
-                    "{}.{}",
-                    entry.canonical,
-                    entry.preview_ext.unwrap_or_else(|| "webp".into())
-                )
-            })
+    let mut files: Vec<String> = serde_json::from_value::<Vec<Entry>>(serde_json::Value::Array(
+        crate::resource_index::current().data.manifest.clone(),
+    ))
+    .unwrap_or_default()
+    .into_iter()
+    .filter(|entry| entry.preview.is_none())
+    .map(|entry| {
+        entry.preview_file.unwrap_or_else(|| {
+            format!(
+                "{}.{}",
+                entry.canonical,
+                entry.preview_ext.unwrap_or_else(|| "webp".into())
+            )
         })
-        .collect();
+    })
+    .collect();
     files.sort();
     files.dedup();
     files
@@ -313,32 +315,35 @@ pub(crate) fn expected_preview_files_for_bundle(key: &str) -> Vec<String> {
         section: String,
         canonical: String,
         #[serde(default)]
-        preview: Option<String>,
+        preview: Option<serde_json::Value>,
         #[serde(default, rename = "previewFile")]
         preview_file: Option<String>,
         #[serde(default, rename = "previewExt")]
         preview_ext: Option<String>,
     }
-    let mut files: Vec<String> = serde_json::from_str::<Vec<Entry>>(HERO_MANIFEST)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|entry| {
-            entry.preview.is_none()
-                && preview_groups()
-                    .get(key)
-                    .map(|sections| sections.contains(&entry.section))
-                    .unwrap_or_else(|| category_of(&entry.section) == key)
+    let _catalog_pin = crate::resource_index::pin_current();
+    let mut files: Vec<String> = serde_json::from_value::<Vec<Entry>>(serde_json::Value::Array(
+        crate::resource_index::current().data.manifest.clone(),
+    ))
+    .unwrap_or_default()
+    .into_iter()
+    .filter(|entry| {
+        entry.preview.is_none()
+            && preview_groups()
+                .get(key)
+                .map(|sections| sections.contains(&entry.section))
+                .unwrap_or_else(|| category_of(&entry.section) == key)
+    })
+    .map(|entry| {
+        entry.preview_file.unwrap_or_else(|| {
+            format!(
+                "{}.{}",
+                entry.canonical,
+                entry.preview_ext.unwrap_or_else(|| "webp".into())
+            )
         })
-        .map(|entry| {
-            entry.preview_file.unwrap_or_else(|| {
-                format!(
-                    "{}.{}",
-                    entry.canonical,
-                    entry.preview_ext.unwrap_or_else(|| "webp".into())
-                )
-            })
-        })
-        .collect();
+    })
+    .collect();
     files.sort();
     files.dedup();
     files

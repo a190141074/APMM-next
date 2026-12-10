@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 import { IPC, EVENTS } from "../ipc/commands";
 import * as transport from "../ipc/transport";
 import { mockCall, demo } from "../ipc/mock";
@@ -126,8 +127,11 @@ export const appService = {
       fileIntakeBusy = false;
     };
   },
-  matchDrop: (paths: string[]) =>
-    call<ImageDropMatch[]>(IPC.images_match_drop, { paths }),
+  matchDrop: (paths: string[], catalogRevision?: string) =>
+    call<ImageDropMatch[]>(IPC.images_match_drop, {
+      paths,
+      ...(catalogRevision ? { catalogRevision } : {}),
+    }),
   importDrop: async (
     paths: string[],
     targets: Record<string, DropTarget>,
@@ -136,6 +140,7 @@ export const appService = {
     options: {
       dropMode?: boolean;
       taskTitle?: string;
+      catalogRevision?: string;
       onComplete?: (task: TaskSnapshot) => void;
     } = {},
   ) => {
@@ -152,6 +157,9 @@ export const appService = {
         targets,
         dropMode,
         expectedHashes,
+        ...(options.catalogRevision
+          ? { catalogRevision: options.catalogRevision }
+          : {}),
       },
     );
     const task = await waitTask(id, signal);

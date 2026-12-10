@@ -69,7 +69,8 @@
     "heroId": "104",
     "section": "account_background",
     "canonical": "UT_AccountBackground_104_03",
-    "previewFile": "UT_AccountBackground_104_03.webp"
+    "previewFile": "UT_AccountBackground_104_03.webp",
+    "sha256": "39590dc7402043acb11afc483637aec162fe7e504d5a07f6222fb98405141347"
   },
   {
     "heroId": "105",
@@ -405,13 +406,15 @@
     "heroId": "123",
     "section": "account_background",
     "canonical": "UT_AccountBackground_123_03",
-    "previewFile": "UT_AccountBackground_123_03.webp"
+    "previewFile": "UT_AccountBackground_123_03.webp",
+    "sha256": "32954c3f72a851ce3a901baa966f7c47057bd1f530e3486c917cfc32b7e3a527"
   },
   {
     "heroId": "123",
     "section": "account_background",
     "canonical": "UT_AccountBackground_123_03_sfw",
-    "previewFile": "UT_AccountBackground_123_03_sfw.webp"
+    "previewFile": "UT_AccountBackground_123_03_sfw.webp",
+    "sha256": "deab006d20c5298d16e1adfc0899599da567acb045e3f10867d0b075abbdb2f5"
   },
   {
     "heroId": "124",
@@ -429,7 +432,8 @@
     "heroId": "124",
     "section": "account_background",
     "canonical": "UT_AccountBackground_124_03",
-    "previewFile": "UT_AccountBackground_124_03.webp"
+    "previewFile": "UT_AccountBackground_124_03.webp",
+    "sha256": "6f9cdb06b24dc47dcf9d00f07e74aa4e821e2280c70fbdf5f4c211983df14bae"
   },
   {
     "heroId": "125",
@@ -1125,13 +1129,15 @@
     "heroId": "21030",
     "section": "hand_card",
     "canonical": "UT_HandCard_21030",
-    "previewFile": "UT_HandCard_21030.webp"
+    "previewFile": "UT_HandCard_21030.webp",
+    "sha256": "9c8f62a5efe589d7ad7f7fbd3c470fe4e7b96c12ab84dc9f0c33d74a8e7b04bd"
   },
   {
     "heroId": "21031",
     "section": "hand_card",
     "canonical": "UT_HandCard_21031",
-    "previewFile": "UT_HandCard_21031.webp"
+    "previewFile": "UT_HandCard_21031.webp",
+    "sha256": "adb79386dafeb019acba3a95fbd597d1ec0b7a64492fec304814532d04d05a5c"
   },
   {
     "heroId": "101",
@@ -1347,13 +1353,15 @@
     "heroId": "104",
     "section": "busts",
     "canonical": "UT_Hero_Bust_104_03_0",
-    "previewFile": "UT_Hero_Bust_104_03_0.webp"
+    "previewFile": "UT_Hero_Bust_104_03_0.webp",
+    "sha256": "2820920bfd2c7edc362c4b0e5eae70abd69f9fc17c4b3b41cbb847b769ea6ff7"
   },
   {
     "heroId": "104",
     "section": "busts",
     "canonical": "UT_Hero_Bust_104_03_1",
-    "previewFile": "UT_Hero_Bust_104_03_1.webp"
+    "previewFile": "UT_Hero_Bust_104_03_1.webp",
+    "sha256": "3a05c64c11881e474de96f70977f1b2567d05f953fbbada8c69d87a1d36f88c2"
   },
   {
     "heroId": "104",
@@ -1881,7 +1889,8 @@
     "heroId": "113",
     "section": "busts",
     "canonical": "UT_Hero_Bust_113_04_1_sfw",
-    "previewFile": "UT_Hero_Bust_113_04_1_sfw.webp"
+    "previewFile": "UT_Hero_Bust_113_04_1_sfw.webp",
+    "sha256": "93d978144ef818cb02e162dca4f7ac36cfac1eb22567add682835a106d904c14"
   },
   {
     "heroId": "113",
@@ -2199,7 +2208,8 @@
     "heroId": "117",
     "section": "busts",
     "canonical": "UT_Hero_Bust_117_04_0_sfw",
-    "previewFile": "UT_Hero_Bust_117_04_0_sfw.webp"
+    "previewFile": "UT_Hero_Bust_117_04_0_sfw.webp",
+    "sha256": "829d9eb0f151e2b1dae633d127577e67c05ae54f72a518be7459a66250d2d16a"
   },
   {
     "heroId": "117",
@@ -2211,7 +2221,8 @@
     "heroId": "117",
     "section": "busts",
     "canonical": "UT_Hero_Bust_117_04_1_sfw",
-    "previewFile": "UT_Hero_Bust_117_04_1_sfw.webp"
+    "previewFile": "UT_Hero_Bust_117_04_1_sfw.webp",
+    "sha256": "4a1273c413c02ba6169a8fb2dcd1ecd0c261baa1683beca4bd96493fc49ba83c"
   },
   {
     "heroId": "117",
@@ -2619,19 +2630,22 @@
     "heroId": "123",
     "section": "busts",
     "canonical": "UT_Hero_Bust_123_03_0",
-    "previewFile": "UT_Hero_Bust_123_03_0.webp"
+    "previewFile": "UT_Hero_Bust_123_03_0.webp",
+    "sha256": "f2b57fa738247f3f5bbe16d3a8e721cbb3313829a122c1fb6e68fdf9df21a06a"
   },
   {
     "heroId": "123",
     "section": "busts",
     "canonical": "UT_Hero_Bust_123_03_0_sfw",
-    "previewFile": "UT_Hero_Bust_123_03_0_sfw.webp"
+    "previewFile": "UT_Hero_Bust_123_03_0_sfw.webp",
+    "sha256": "b3426c7b71a61aef93dfcaa471833810c61e89b73e7b59218f5477ee3d8e5066"
   },
   {
     "heroId": "123",
     "section": "busts",
     "canonical": "UT_Hero_Bust_123_03_1",
-    "previewFile": "UT_Hero_Bust_123_03_1.webp"
+    "previewFile": "UT_Hero_Bust_123_03_1.webp",
+    "sha256": "8d85e0985a805e0c01301e0d2ae548c9e283fd25d95c8bd4918a44337ffebfd1"
   },
   {
     "heroId": "123",
@@ -2697,13 +2711,15 @@
     "heroId": "124",
     "section": "busts",
     "canonical": "UT_Hero_Bust_124_03_0",
-    "previewFile": "UT_Hero_Bust_124_03_0.webp"
+    "previewFile": "UT_Hero_Bust_124_03_0.webp",
+    "sha256": "4616a904af803e2d2fd99416a3ee51fff0bbe5e2020e135be6764da0254580aa"
   },
   {
     "heroId": "124",
     "section": "busts",
     "canonical": "UT_Hero_Bust_124_03_1",
-    "previewFile": "UT_Hero_Bust_124_03_1.webp"
+    "previewFile": "UT_Hero_Bust_124_03_1.webp",
+    "sha256": "75f776a5a60efa1e3b79433dc7a7b8dc3fc6081cc0c6af24bde802dd4468cdcc"
   },
   {
     "heroId": "124",
@@ -2925,49 +2941,57 @@
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_0",
-    "previewFile": "UT_Hero_Bust_130_0.webp"
+    "previewFile": "UT_Hero_Bust_130_0.webp",
+    "sha256": "11b28b34c77dc2bc9211637e02854a73bab751eedfa73076de305c6e764430ad"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_0_sfw",
-    "previewFile": "UT_Hero_Bust_130_0_sfw.webp"
+    "previewFile": "UT_Hero_Bust_130_0_sfw.webp",
+    "sha256": "44f9a803e8a160ad35c4429d5f8db94b8c5bec7a6faefd68469133bc8ab4edd1"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_1",
-    "previewFile": "UT_Hero_Bust_130_1.webp"
+    "previewFile": "UT_Hero_Bust_130_1.webp",
+    "sha256": "c92f63b56b9a2f148f9d71def978f5d9f293ebfc9a38ff5b95f828580277d064"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_1_sfw",
-    "previewFile": "UT_Hero_Bust_130_1_sfw.webp"
+    "previewFile": "UT_Hero_Bust_130_1_sfw.webp",
+    "sha256": "025124e0a63dd9d04be2c1ac2c674801e0e1b95b575f26c03a78e3aa6b910606"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_Max_0",
-    "previewFile": "UT_Hero_Bust_130_Max_0.webp"
+    "previewFile": "UT_Hero_Bust_130_Max_0.webp",
+    "sha256": "fd2cb7ca546598ae37e5cb01ae98e9101a66a3038f01e20b8877979a92f9cb38"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_Max_0_sfw",
-    "previewFile": "UT_Hero_Bust_130_Max_0_sfw.webp"
+    "previewFile": "UT_Hero_Bust_130_Max_0_sfw.webp",
+    "sha256": "ea1de4eb631dc587cdce9781dd3d8c93fdb1ec3ff854a23b2c1695de324fef8a"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_Max_1",
-    "previewFile": "UT_Hero_Bust_130_Max_1.webp"
+    "previewFile": "UT_Hero_Bust_130_Max_1.webp",
+    "sha256": "5abec9f3350ebc290742a0e18626c57b4a30a0dcd7b737063176986d411999ae"
   },
   {
     "heroId": "130",
     "section": "busts",
     "canonical": "UT_Hero_Bust_130_Max_1_sfw",
-    "previewFile": "UT_Hero_Bust_130_Max_1_sfw.webp"
+    "previewFile": "UT_Hero_Bust_130_Max_1_sfw.webp",
+    "sha256": "c2c4e5542e1409e499d7fc284137bd141bc83ea7e9f3eee82f7e5a40cd10b20b"
   },
   {
     "heroId": "301",
@@ -3045,25 +3069,29 @@
     "heroId": "305",
     "section": "busts",
     "canonical": "UT_Hero_Bust_305_0",
-    "previewFile": "UT_Hero_Bust_305_0.webp"
+    "previewFile": "UT_Hero_Bust_305_0.webp",
+    "sha256": "bf470a16485cf7d35b39f2436747ba9fa74af174648c1f2e4a522b1b7adccd52"
   },
   {
     "heroId": "305",
     "section": "busts",
     "canonical": "UT_Hero_Bust_305_1",
-    "previewFile": "UT_Hero_Bust_305_1.webp"
+    "previewFile": "UT_Hero_Bust_305_1.webp",
+    "sha256": "83a39857041ad060d0b2fd25f3583ffa9d69c084d69c72ce1864ff67120e1ce4"
   },
   {
     "heroId": "306",
     "section": "busts",
     "canonical": "UT_Hero_Bust_306_0",
-    "previewFile": "UT_Hero_Bust_306_0.webp"
+    "previewFile": "UT_Hero_Bust_306_0.webp",
+    "sha256": "158aa659235dd3372833dc68aad1a01d0189a9d3eb769b8e48af4bd44f99ae36"
   },
   {
     "heroId": "306",
     "section": "busts",
     "canonical": "UT_Hero_Bust_306_1",
-    "previewFile": "UT_Hero_Bust_306_1.webp"
+    "previewFile": "UT_Hero_Bust_306_1.webp",
+    "sha256": "6e4d62a1498236ebd586d5f96da9762cf49e0df4516e7a6087a1c8d47d927a40"
   },
   {
     "heroId": "101",
@@ -3219,7 +3247,8 @@
     "heroId": "104",
     "section": "card2",
     "canonical": "UT_Hero_Card2_104_03",
-    "previewFile": "UT_Hero_Card2_104_03.webp"
+    "previewFile": "UT_Hero_Card2_104_03.webp",
+    "sha256": "a9ea9dee3dda51c7ad96f2b986017644469c23aa444a38293b14b25cbe275ffd"
   },
   {
     "heroId": "104",
@@ -4041,13 +4070,15 @@
     "heroId": "123",
     "section": "card2",
     "canonical": "UT_Hero_Card2_123_03",
-    "previewFile": "UT_Hero_Card2_123_03.webp"
+    "previewFile": "UT_Hero_Card2_123_03.webp",
+    "sha256": "88d97c3abe47ad1c82d119c0b91845553a97d2993ea4825bba0257202a521c89"
   },
   {
     "heroId": "123",
     "section": "card2",
     "canonical": "UT_Hero_Card2_123_03_sfw",
-    "previewFile": "UT_Hero_Card2_123_03_sfw.webp"
+    "previewFile": "UT_Hero_Card2_123_03_sfw.webp",
+    "sha256": "b3fd6dcde253dc2d98eb85e553b4d0887babe9239809883eac6d1a0ddb14222f"
   },
   {
     "heroId": "123",
@@ -4089,7 +4120,8 @@
     "heroId": "124",
     "section": "card2",
     "canonical": "UT_Hero_Card2_124_03",
-    "previewFile": "UT_Hero_Card2_124_03.webp"
+    "previewFile": "UT_Hero_Card2_124_03.webp",
+    "sha256": "6eb163e8e540dcae357b61543324efdb8a26be98236e2107954f6bc73913e752"
   },
   {
     "heroId": "124",
@@ -4233,25 +4265,29 @@
     "heroId": "130",
     "section": "card2",
     "canonical": "UT_Hero_Card2_130",
-    "previewFile": "UT_Hero_Card2_130.webp"
+    "previewFile": "UT_Hero_Card2_130.webp",
+    "sha256": "56579d1bd2a7cbd17dc6b6c9974a79a6a908757fdc55b0d3538c2fdc655a5a67"
   },
   {
     "heroId": "130",
     "section": "card2",
     "canonical": "UT_Hero_Card2_130_Max",
-    "previewFile": "UT_Hero_Card2_130_Max.webp"
+    "previewFile": "UT_Hero_Card2_130_Max.webp",
+    "sha256": "d79263884cb0aac748944d1b5fcdee684ed623f9b1e64b25694ef2c871cb8417"
   },
   {
     "heroId": "130",
     "section": "card2",
     "canonical": "UT_Hero_Card2_130_Max_sfw",
-    "previewFile": "UT_Hero_Card2_130_Max_sfw.webp"
+    "previewFile": "UT_Hero_Card2_130_Max_sfw.webp",
+    "sha256": "0353e2a1d07c05160dbcc6502eff4f2ec7b650923cd90b6b881cb42e3cf56bdb"
   },
   {
     "heroId": "130",
     "section": "card2",
     "canonical": "UT_Hero_Card2_130_sfw",
-    "previewFile": "UT_Hero_Card2_130_sfw.webp"
+    "previewFile": "UT_Hero_Card2_130_sfw.webp",
+    "sha256": "5f4fd3c6eb61b325eb41f1124a3ecd1f6ad165056c673ff8508657bd118618f1"
   },
   {
     "heroId": "301",
@@ -4293,13 +4329,15 @@
     "heroId": "305",
     "section": "card2",
     "canonical": "UT_Hero_Card2_305",
-    "previewFile": "UT_Hero_Card2_305.webp"
+    "previewFile": "UT_Hero_Card2_305.webp",
+    "sha256": "b669bd2d1a36adc3fb4308329c8cc86712254db6ac10854a1b61a6c8865014aa"
   },
   {
     "heroId": "306",
     "section": "card2",
     "canonical": "UT_Hero_Card2_306",
-    "previewFile": "UT_Hero_Card2_306.webp"
+    "previewFile": "UT_Hero_Card2_306.webp",
+    "sha256": "0fe4d242cabed7077a8de70efc1268a40b6b6c3dc10bfe034e4ae86b5170f7ca"
   },
   {
     "heroId": "101",
@@ -4455,7 +4493,8 @@
     "heroId": "104",
     "section": "card",
     "canonical": "UT_Hero_Card_104_03",
-    "previewFile": "UT_Hero_Card_104_03.webp"
+    "previewFile": "UT_Hero_Card_104_03.webp",
+    "sha256": "f7ef3aaa3c514c64746d40c06e7f7986caad67f7b507ecb1b383682146b32fe6"
   },
   {
     "heroId": "104",
@@ -5271,13 +5310,15 @@
     "heroId": "123",
     "section": "card",
     "canonical": "UT_Hero_Card_123_03",
-    "previewFile": "UT_Hero_Card_123_03.webp"
+    "previewFile": "UT_Hero_Card_123_03.webp",
+    "sha256": "cc7f3a032fa70972989f53ce2c5fb3e2ded999ba854739a6ab3e93893ec5c670"
   },
   {
     "heroId": "123",
     "section": "card",
     "canonical": "UT_Hero_Card_123_03_sfw",
-    "previewFile": "UT_Hero_Card_123_03_sfw.webp"
+    "previewFile": "UT_Hero_Card_123_03_sfw.webp",
+    "sha256": "91096235523faba29dd48f965ff871971011eeac7e8320e3d6ce12d167fe6923"
   },
   {
     "heroId": "123",
@@ -5319,7 +5360,8 @@
     "heroId": "124",
     "section": "card",
     "canonical": "UT_Hero_Card_124_03",
-    "previewFile": "UT_Hero_Card_124_03.webp"
+    "previewFile": "UT_Hero_Card_124_03.webp",
+    "sha256": "502880e0e875a176942d7236fc8cfa36c69b9db53a8d1c640dbbc69834b992f6"
   },
   {
     "heroId": "124",
@@ -5463,25 +5505,29 @@
     "heroId": "130",
     "section": "card",
     "canonical": "UT_Hero_Card_130",
-    "previewFile": "UT_Hero_Card_130.webp"
+    "previewFile": "UT_Hero_Card_130.webp",
+    "sha256": "34e111268d8001652260bc7d0e09a0ebdcd675d0f9c948d4a1da059badd5c049"
   },
   {
     "heroId": "130",
     "section": "card",
     "canonical": "UT_Hero_Card_130_Max",
-    "previewFile": "UT_Hero_Card_130_Max.webp"
+    "previewFile": "UT_Hero_Card_130_Max.webp",
+    "sha256": "3bf03c3359610be82973660d7d61e2993da05cbb58c61b05d8328be710c74921"
   },
   {
     "heroId": "130",
     "section": "card",
     "canonical": "UT_Hero_Card_130_Max_sfw",
-    "previewFile": "UT_Hero_Card_130_Max_sfw.webp"
+    "previewFile": "UT_Hero_Card_130_Max_sfw.webp",
+    "sha256": "4db91a067fa6d85a366d3af47aa65fbb0e01b76c8576448a394dbd136fe2b05b"
   },
   {
     "heroId": "130",
     "section": "card",
     "canonical": "UT_Hero_Card_130_sfw",
-    "previewFile": "UT_Hero_Card_130_sfw.webp"
+    "previewFile": "UT_Hero_Card_130_sfw.webp",
+    "sha256": "da53a3b934a33e573221925d8c360acb816430dc03c6d7f36b3235f0bdc3c16b"
   },
   {
     "heroId": "301",
@@ -5523,13 +5569,15 @@
     "heroId": "305",
     "section": "card",
     "canonical": "UT_Hero_Card_305",
-    "previewFile": "UT_Hero_Card_305.webp"
+    "previewFile": "UT_Hero_Card_305.webp",
+    "sha256": "2eefc0d4bafb34ec147d72e8b14c8b9d5187b090e6e6253f04e24da4aa5f8037"
   },
   {
     "heroId": "306",
     "section": "card",
     "canonical": "UT_Hero_Card_306",
-    "previewFile": "UT_Hero_Card_306.webp"
+    "previewFile": "UT_Hero_Card_306.webp",
+    "sha256": "6e6ab99a92b0c15dec57cea04f2fb912db1f776ce6590de567179544603b13a5"
   },
   {
     "heroId": "113",
@@ -5673,7 +5721,8 @@
     "heroId": "104",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_104_03",
-    "previewFile": "UT_Hero_LevelUp_104_03.webp"
+    "previewFile": "UT_Hero_LevelUp_104_03.webp",
+    "sha256": "2816b582aca48f93e911cdcc1c5a79fc14ff6bbcf17e17c165d293b921afb61f"
   },
   {
     "heroId": "104",
@@ -6201,7 +6250,8 @@
     "heroId": "123",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_123_03",
-    "previewFile": "UT_Hero_LevelUp_123_03.webp"
+    "previewFile": "UT_Hero_LevelUp_123_03.webp",
+    "sha256": "986a19058e21a8e6308438c687a4fc335ee076cc7453ceadef30bd404a7c8efe"
   },
   {
     "heroId": "123",
@@ -6231,7 +6281,8 @@
     "heroId": "124",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_124_03",
-    "previewFile": "UT_Hero_LevelUp_124_03.webp"
+    "previewFile": "UT_Hero_LevelUp_124_03.webp",
+    "sha256": "688d3b9e4a0a71b5481150cf8cf9aa0e642aead261f078ae576f5bc5cfc2807a"
   },
   {
     "heroId": "124",
@@ -6333,13 +6384,15 @@
     "heroId": "130",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_130",
-    "previewFile": "UT_Hero_LevelUp_130.webp"
+    "previewFile": "UT_Hero_LevelUp_130.webp",
+    "sha256": "fce2c1815deb63026f500bbf65941348fda4c1598c36559489f2503c53b1a032"
   },
   {
     "heroId": "130",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_130_Max",
-    "previewFile": "UT_Hero_LevelUp_130_Max.webp"
+    "previewFile": "UT_Hero_LevelUp_130_Max.webp",
+    "sha256": "9e02a854042996956f4b1ebfd068a355e4d77f95ef221090620f47038b4b6e6e"
   },
   {
     "heroId": "301",
@@ -6381,13 +6434,15 @@
     "heroId": "305",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_305",
-    "previewFile": "UT_Hero_LevelUp_305.webp"
+    "previewFile": "UT_Hero_LevelUp_305.webp",
+    "sha256": "4a1f808456a388d6aa7f7c6028f45e1632f7365516642ba18f8de518c063640d"
   },
   {
     "heroId": "306",
     "section": "level_up",
     "canonical": "UT_Hero_LevelUp_306",
-    "previewFile": "UT_Hero_LevelUp_306.webp"
+    "previewFile": "UT_Hero_LevelUp_306.webp",
+    "sha256": "f94650c7e9d17bd882d77fbe79347572f6d55b5f3011c5109afd4fac389cd5ff"
   },
   {
     "heroId": "1001",
@@ -6777,7 +6832,8 @@
     "heroId": "104",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_104_03",
-    "previewFile": "UT_Hero_ProfilePhoto_104_03.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_104_03.webp",
+    "sha256": "f7f77a9482f78e9634c48ec4e7728c0924a38b963366e1508a9801fd057c1697"
   },
   {
     "heroId": "104",
@@ -6975,7 +7031,8 @@
     "heroId": "1075",
     "section": "monster_profile",
     "canonical": "UT_Hero_ProfilePhoto_1075",
-    "previewFile": "UT_Hero_ProfilePhoto_1075.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_1075.webp",
+    "sha256": "1df0a361f500a1030b1fc6bcb4778d978ffbc469b83c72250776528b2d3f46a9"
   },
   {
     "heroId": "107",
@@ -7449,7 +7506,8 @@
     "heroId": "123",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_123_03",
-    "previewFile": "UT_Hero_ProfilePhoto_123_03.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_123_03.webp",
+    "sha256": "9f0c5f3f29f21f5dbfd1c385014b8c67e83b4ca1c152c6df7543d4624c72b5b1"
   },
   {
     "heroId": "123",
@@ -7479,7 +7537,8 @@
     "heroId": "124",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_124_03",
-    "previewFile": "UT_Hero_ProfilePhoto_124_03.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_124_03.webp",
+    "sha256": "a6490326ae6de72970ebd70c83c99331df5eef4ea9ab5c9f3aa3cea4c759f7ad"
   },
   {
     "heroId": "124",
@@ -7581,13 +7640,15 @@
     "heroId": "130",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_130",
-    "previewFile": "UT_Hero_ProfilePhoto_130.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_130.webp",
+    "sha256": "7e5b98f40dd685c09c389c335f1aa38fbb5b9f53074fe4e34ddb55a92f0cbe47"
   },
   {
     "heroId": "130",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_130_Max",
-    "previewFile": "UT_Hero_ProfilePhoto_130_Max.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_130_Max.webp",
+    "sha256": "a01106d4d4e87b19a2e2dc8365c157ba2e629715169666e81406faa52a6eefd0"
   },
   {
     "heroId": "301",
@@ -7629,13 +7690,15 @@
     "heroId": "305",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_305",
-    "previewFile": "UT_Hero_ProfilePhoto_305.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_305.webp",
+    "sha256": "9dfbc7377b10f57ca89f081a19489b9fa2c4d02ef2dc7dfbf91a497b085531c7"
   },
   {
     "heroId": "306",
     "section": "profile_photos",
     "canonical": "UT_Hero_ProfilePhoto_306",
-    "previewFile": "UT_Hero_ProfilePhoto_306.webp"
+    "previewFile": "UT_Hero_ProfilePhoto_306.webp",
+    "sha256": "261e00a693bed035df5a78cdbe1c4af87e5acade13d113e1d5b00d18ad236b78"
   },
   {
     "heroId": "101",
@@ -7791,7 +7854,8 @@
     "heroId": "104",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_104_03",
-    "previewFile": "UT_Hero_RolePhoto_104_03.webp"
+    "previewFile": "UT_Hero_RolePhoto_104_03.webp",
+    "sha256": "33639863b74c7c2dbdb48e694c7f58f070a5e4a02f36a1b4e29bdfb2b60c95ba"
   },
   {
     "heroId": "104",
@@ -8589,13 +8653,15 @@
     "heroId": "123",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_123_03",
-    "previewFile": "UT_Hero_RolePhoto_123_03.webp"
+    "previewFile": "UT_Hero_RolePhoto_123_03.webp",
+    "sha256": "ac1b2bd9f5eae16bf4d40b0b6fa5cad6cbb6f758de5aeed1255648959a5ca99e"
   },
   {
     "heroId": "123",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_123_03_sfw",
-    "previewFile": "UT_Hero_RolePhoto_123_03_sfw.webp"
+    "previewFile": "UT_Hero_RolePhoto_123_03_sfw.webp",
+    "sha256": "39a6a7ddb70a2e6c399d00507d1b5801238b38e2501cad967778869bb563c09e"
   },
   {
     "heroId": "123",
@@ -8637,7 +8703,8 @@
     "heroId": "124",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_124_03",
-    "previewFile": "UT_Hero_RolePhoto_124_03.webp"
+    "previewFile": "UT_Hero_RolePhoto_124_03.webp",
+    "sha256": "28c3964aa0efeb8d0c88d519d1091d487539de0f137e8d10ddfc97d451ca8ad5"
   },
   {
     "heroId": "124",
@@ -8775,25 +8842,29 @@
     "heroId": "130",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_130",
-    "previewFile": "UT_Hero_RolePhoto_130.webp"
+    "previewFile": "UT_Hero_RolePhoto_130.webp",
+    "sha256": "6e30d0ecf2d57fb6d0156fcebbffa72df5e697aa41a0dd48f70247da60edf816"
   },
   {
     "heroId": "130",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_130_Max",
-    "previewFile": "UT_Hero_RolePhoto_130_Max.webp"
+    "previewFile": "UT_Hero_RolePhoto_130_Max.webp",
+    "sha256": "c2166cb065f2fceec943326a72774cc84eab1a6540e8dd10548ef57bb5566516"
   },
   {
     "heroId": "130",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_130_Max_sfw",
-    "previewFile": "UT_Hero_RolePhoto_130_Max_sfw.webp"
+    "previewFile": "UT_Hero_RolePhoto_130_Max_sfw.webp",
+    "sha256": "636bddc192d80f912850d989a7a64be52a83fd263e587aa38e1120cee15b0e2f"
   },
   {
     "heroId": "130",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_130_sfw",
-    "previewFile": "UT_Hero_RolePhoto_130_sfw.webp"
+    "previewFile": "UT_Hero_RolePhoto_130_sfw.webp",
+    "sha256": "d93df71bcb8d0e6e7f04eff4ba8a8e56b1c1f0b7187c79b0199aa954e654d0ee"
   },
   {
     "heroId": "301",
@@ -8835,13 +8906,15 @@
     "heroId": "305",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_305",
-    "previewFile": "UT_Hero_RolePhoto_305.webp"
+    "previewFile": "UT_Hero_RolePhoto_305.webp",
+    "sha256": "ba616a72f4c74fe3f0624c324463ad8c59bd1c5c9246e4c2bd165af7bc09fc3c"
   },
   {
     "heroId": "306",
     "section": "role_photos",
     "canonical": "UT_Hero_RolePhoto_306",
-    "previewFile": "UT_Hero_RolePhoto_306.webp"
+    "previewFile": "UT_Hero_RolePhoto_306.webp",
+    "sha256": "5a3ef1a05bd7b4f867143075e900256d996e0a54982529c4e5cc8ac73c184dc7"
   },
   {
     "heroId": "101",
@@ -8997,7 +9070,8 @@
     "heroId": "104",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_104_03",
-    "previewFile": "UT_Hero_ThinCard_104_03.webp"
+    "previewFile": "UT_Hero_ThinCard_104_03.webp",
+    "sha256": "24d85b8d6653f83849eb5544e07c86daef06db9b8137faf0f10ae735feb21c4a"
   },
   {
     "heroId": "104",
@@ -9795,13 +9869,15 @@
     "heroId": "123",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_123_03",
-    "previewFile": "UT_Hero_ThinCard_123_03.webp"
+    "previewFile": "UT_Hero_ThinCard_123_03.webp",
+    "sha256": "b89aa8616da691183edc3c1ad14a540c54f0a5c6f2c79ea36859d5f821cc7317"
   },
   {
     "heroId": "123",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_123_03_sfw",
-    "previewFile": "UT_Hero_ThinCard_123_03_sfw.webp"
+    "previewFile": "UT_Hero_ThinCard_123_03_sfw.webp",
+    "sha256": "eec85951d83e8594300cd3010b25efbc0a247e269b4f08f59266fe112b771576"
   },
   {
     "heroId": "123",
@@ -9837,7 +9913,8 @@
     "heroId": "124",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_124_03",
-    "previewFile": "UT_Hero_ThinCard_124_03.webp"
+    "previewFile": "UT_Hero_ThinCard_124_03.webp",
+    "sha256": "dde736685f21002afb8605ae7b63f68a04b8ce0f31e2508156544b4087c16607"
   },
   {
     "heroId": "124",
@@ -9975,25 +10052,29 @@
     "heroId": "130",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_130",
-    "previewFile": "UT_Hero_ThinCard_130.webp"
+    "previewFile": "UT_Hero_ThinCard_130.webp",
+    "sha256": "a6ebaa14fbcf0b1d3543b1295667446a8fb50e4b3ca7eb3e21760f0f1bdc0ad0"
   },
   {
     "heroId": "130",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_130_Max",
-    "previewFile": "UT_Hero_ThinCard_130_Max.webp"
+    "previewFile": "UT_Hero_ThinCard_130_Max.webp",
+    "sha256": "bea9a22613199f03e33046daa50e7fff662adcc0b275e2b26cb6d7a606d8abe5"
   },
   {
     "heroId": "130",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_130_Max_sfw",
-    "previewFile": "UT_Hero_ThinCard_130_Max_sfw.webp"
+    "previewFile": "UT_Hero_ThinCard_130_Max_sfw.webp",
+    "sha256": "54571b6e4d45691d3b7941209f27690cf50afc3e7cf4aecb2bed33ce297c9550"
   },
   {
     "heroId": "130",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_130_sfw",
-    "previewFile": "UT_Hero_ThinCard_130_sfw.webp"
+    "previewFile": "UT_Hero_ThinCard_130_sfw.webp",
+    "sha256": "f5676c3e959427128d1f383c2934d49bf16c1a1270a41cec0f8a0246714a7fd7"
   },
   {
     "heroId": "301",
@@ -10035,13 +10116,15 @@
     "heroId": "305",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_305",
-    "previewFile": "UT_Hero_ThinCard_305.webp"
+    "previewFile": "UT_Hero_ThinCard_305.webp",
+    "sha256": "68664fe2f07e9e1897579e8b94b49e2ffc4d30b76a07dcb1b2ef9dabe9871de8"
   },
   {
     "heroId": "306",
     "section": "thin_card",
     "canonical": "UT_Hero_ThinCard_306",
-    "previewFile": "UT_Hero_ThinCard_306.webp"
+    "previewFile": "UT_Hero_ThinCard_306.webp",
+    "sha256": "81c724eba9c09f25a9b97d246009fc66715305336858e989ad6edc904ae121ee"
   },
   {
     "heroId": "101",
@@ -10221,7 +10304,8 @@
     "heroId": "130",
     "section": "item_icons",
     "canonical": "UT_Item_Hero_130",
-    "previewFile": "UT_Item_Hero_130.webp"
+    "previewFile": "UT_Item_Hero_130.webp",
+    "sha256": "3a108d35159e84bb7db9170bc3c55e9104268cdcf78ece96e18603e487e5fd39"
   },
   {
     "heroId": "301",
@@ -10251,13 +10335,15 @@
     "heroId": "305",
     "section": "item_icons",
     "canonical": "UT_Item_Hero_305",
-    "previewFile": "UT_Item_Hero_305.webp"
+    "previewFile": "UT_Item_Hero_305.webp",
+    "sha256": "183add2f092e510bbe251fa3326e0aad729d2b2cf13148490d6a29ac817a2786"
   },
   {
     "heroId": "306",
     "section": "item_icons",
     "canonical": "UT_Item_Hero_306",
-    "previewFile": "UT_Item_Hero_306.webp"
+    "previewFile": "UT_Item_Hero_306.webp",
+    "sha256": "0a7b962e1e48c2073e45682edcc82e620c65f5112baed735d51cbf9c9963c0d7"
   },
   {
     "heroId": "101",
@@ -10347,7 +10433,8 @@
     "heroId": "104",
     "section": "standing_paintings",
     "canonical": "UT_Item_StandingPainting_104_03",
-    "previewFile": "UT_Item_StandingPainting_104_03.webp"
+    "previewFile": "UT_Item_StandingPainting_104_03.webp",
+    "sha256": "32f9552c903e35967ea5ed768567ddc58c5d5ec1ff5af2e32d8ed538b6cdeb96"
   },
   {
     "heroId": "104",
@@ -10767,7 +10854,8 @@
     "heroId": "123",
     "section": "standing_paintings",
     "canonical": "UT_Item_StandingPainting_123_03",
-    "previewFile": "UT_Item_StandingPainting_123_03.webp"
+    "previewFile": "UT_Item_StandingPainting_123_03.webp",
+    "sha256": "d79e2f3603e5758d7d5c1707de7468b0433c5d2e0ac8f8322cad2ac8987c77a9"
   },
   {
     "heroId": "123",
@@ -10791,7 +10879,8 @@
     "heroId": "124",
     "section": "standing_paintings",
     "canonical": "UT_Item_StandingPainting_124_03",
-    "previewFile": "UT_Item_StandingPainting_124_03.webp"
+    "previewFile": "UT_Item_StandingPainting_124_03.webp",
+    "sha256": "d6fa40e1e82dd90b0d5de535145509554eb24f3e3aefc5e48a9a532425bcb21d"
   },
   {
     "heroId": "124",
@@ -10863,7 +10952,8 @@
     "heroId": "130",
     "section": "standing_paintings",
     "canonical": "UT_Item_StandingPainting_130_Max",
-    "previewFile": "UT_Item_StandingPainting_130_Max.webp"
+    "previewFile": "UT_Item_StandingPainting_130_Max.webp",
+    "sha256": "c5b205241bf7a7d2bf5bf1e22e87b53215226daea5433f61aa1327a173ecfd34"
   },
   {
     "heroId": "301",
@@ -11073,7 +11163,8 @@
     "heroId": "130",
     "section": "land",
     "canonical": "UT_Land_130",
-    "previewFile": "UT_Land_130.webp"
+    "previewFile": "UT_Land_130.webp",
+    "sha256": "fb47214f2b34f4bc50ed39e1ef1508f1483ad3c260fb77422cb986fb950e352d"
   },
   {
     "heroId": "301",
@@ -11103,13 +11194,15 @@
     "heroId": "305",
     "section": "land",
     "canonical": "UT_Land_305",
-    "previewFile": "UT_Land_305.webp"
+    "previewFile": "UT_Land_305.webp",
+    "sha256": "1b12e2220318839e40c33ce0198c52164fd4f6357b08029e448881619d0466f1"
   },
   {
     "heroId": "306",
     "section": "land",
     "canonical": "UT_Land_306",
-    "previewFile": "UT_Land_306.webp"
+    "previewFile": "UT_Land_306.webp",
+    "sha256": "a6905707bd6381dab6a5b270f12eb63f9a455cc81ab4fed31998717f635c6b4c"
   },
   {
     "heroId": "31001",
@@ -11973,7 +12066,8 @@
     "heroId": "1075",
     "section": "monster_bust",
     "canonical": "UT_Monster_Bust_1075_0",
-    "previewFile": "UT_Monster_Bust_1075_0.webp"
+    "previewFile": "UT_Monster_Bust_1075_0.webp",
+    "sha256": "7fcc44f497be4d240e70744fc3280ade34ceac012a30138710dedf595c1e669b"
   },
   {
     "heroId": "1001",
@@ -12411,7 +12505,8 @@
     "heroId": "1075",
     "section": "monster_card",
     "canonical": "UT_Monster_Card_1075",
-    "previewFile": "UT_Monster_Card_1075.webp"
+    "previewFile": "UT_Monster_Card_1075.webp",
+    "sha256": "7475311edf9ffde76b7418f81bc7095432cbc84385b97fc1e9969acbaabc7d76"
   },
   {
     "heroId": "101",
@@ -12597,7 +12692,8 @@
     "heroId": "130",
     "section": "platform",
     "canonical": "UT_Platform_130",
-    "previewFile": "UT_Platform_130.webp"
+    "previewFile": "UT_Platform_130.webp",
+    "sha256": "5a23cfa51826a34b82a2e1b9146e3342537a4edaab617d6dda8636edb028cb7a"
   },
   {
     "heroId": "301",
@@ -12627,13 +12723,15 @@
     "heroId": "305",
     "section": "platform",
     "canonical": "UT_Platform_305",
-    "previewFile": "UT_Platform_305.webp"
+    "previewFile": "UT_Platform_305.webp",
+    "sha256": "a4cd8818bf089d64563d5579dde8a3c6a386c8aa22c65db22bef11d00ed8d6b8"
   },
   {
     "heroId": "306",
     "section": "platform",
     "canonical": "UT_Platform_306",
-    "previewFile": "UT_Platform_306.webp"
+    "previewFile": "UT_Platform_306.webp",
+    "sha256": "7294ec365c15d99ce53cf95074891795d1f49c28d5e23e999a880e93e55494ae"
   },
   {
     "heroId": "50010",
@@ -12939,7 +13037,8 @@
     "heroId": "50075",
     "section": "relic",
     "canonical": "UT_Relic_50075_1",
-    "previewFile": "UT_Relic_50075_1.webp"
+    "previewFile": "UT_Relic_50075_1.webp",
+    "sha256": "0a4764330a754e54fbe598e4beae0cfdcbb5351faab4a61f797a13815f5ce4b1"
   },
   {
     "heroId": "50076",
@@ -13047,19 +13146,22 @@
     "heroId": "50094",
     "section": "relic",
     "canonical": "UT_Relic_50094",
-    "previewFile": "UT_Relic_50094.webp"
+    "previewFile": "UT_Relic_50094.webp",
+    "sha256": "728b5bc7617ca9afa6df8a4eab190b6eab41c91701fea6f1f196f3d577028c36"
   },
   {
     "heroId": "50095",
     "section": "relic",
     "canonical": "UT_Relic_50095",
-    "previewFile": "UT_Relic_50095.webp"
+    "previewFile": "UT_Relic_50095.webp",
+    "sha256": "5f6aebc04b35f8674235709f255366465e468abdcd92738b22f4009dadfbdca4"
   },
   {
     "heroId": "50096",
     "section": "relic",
     "canonical": "UT_Relic_50096",
-    "previewFile": "UT_Relic_50096.webp"
+    "previewFile": "UT_Relic_50096.webp",
+    "sha256": "db79f3b566f272916b17f2c181e952f0f71b2ce28842f1f2729dac632d96f895"
   },
   {
     "heroId": "Attack",
@@ -13815,7 +13917,8 @@
     "heroId": "70130",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70130",
-    "previewFile": "UT_AccountHeadShot_70130.webp"
+    "previewFile": "UT_AccountHeadShot_70130.webp",
+    "sha256": "d27438c5c5d621703b73d9191dd420879da6938e2b7b8e7a33c562e31f027bbf"
   },
   {
     "heroId": "70201",
@@ -13857,25 +13960,29 @@
     "heroId": "70209",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70209",
-    "previewFile": "UT_AccountHeadShot_70209.webp"
+    "previewFile": "UT_AccountHeadShot_70209.webp",
+    "sha256": "07ea10a976b53f2d1811e0fbe3fc8dd696547eaa7f3fa2b630dfdaa484e1344a"
   },
   {
     "heroId": "70210",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70210",
-    "previewFile": "UT_AccountHeadShot_70210.webp"
+    "previewFile": "UT_AccountHeadShot_70210.webp",
+    "sha256": "fff4fbadfdb34b4302ec111db098d7bccb676edaac2987a02b8c1cc84b599e6d"
   },
   {
     "heroId": "70888",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70888",
-    "previewFile": "UT_AccountHeadShot_70888.webp"
+    "previewFile": "UT_AccountHeadShot_70888.webp",
+    "sha256": "a8adf5a0d0f3e4fdf3552f0a40470656b807abdc31c772019f31f8dca2f9b97a"
   },
   {
     "heroId": "70889",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70889",
-    "previewFile": "UT_AccountHeadShot_70889.webp"
+    "previewFile": "UT_AccountHeadShot_70889.webp",
+    "sha256": "aa3d5c0ed7ff1767ea9f3800e267a2b80a5f686dea4760c3f27574d66162c571"
   },
   {
     "heroId": "70892",
@@ -14103,7 +14210,8 @@
     "heroId": "130",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_70930",
-    "previewFile": "UT_AccountHeadShot_70930.webp"
+    "previewFile": "UT_AccountHeadShot_70930.webp",
+    "sha256": "4e7c338667fe3ae267453f5ce011c0d83c278897e21d0e0e4a7e872c97710288"
   },
   {
     "heroId": "301",
@@ -14133,13 +14241,15 @@
     "heroId": "709305",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_709305",
-    "previewFile": "UT_AccountHeadShot_709305.webp"
+    "previewFile": "UT_AccountHeadShot_709305.webp",
+    "sha256": "79ed95511e637c221f387432420fd7dd3827e97251906f8bdcd6e01b197a93f8"
   },
   {
     "heroId": "709306",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_709306",
-    "previewFile": "UT_AccountHeadShot_709306.webp"
+    "previewFile": "UT_AccountHeadShot_709306.webp",
+    "sha256": "8b32765b215c9c49489141d4f87edcc5e0b3f44694914ac712c1653be3f8335d"
   },
   {
     "heroId": "70991",
@@ -14565,7 +14675,8 @@
     "heroId": "1075",
     "section": "account_headshot",
     "canonical": "UT_AccountHeadShot_Monster_52",
-    "previewFile": "UT_AccountHeadShot_Monster_52.webp"
+    "previewFile": "UT_AccountHeadShot_Monster_52.webp",
+    "sha256": "ff666197fb3f24050259623c035641f79351ccd6337f62f0526438a30675d157"
   },
   {
     "heroId": "70017",
@@ -15327,7 +15438,8 @@
     "heroId": "70130",
     "section": "account_headshot_icon",
     "canonical": "UT_Item_PlayerPhoto_70130",
-    "previewFile": "UT_Item_PlayerPhoto_70130.webp"
+    "previewFile": "UT_Item_PlayerPhoto_70130.webp",
+    "sha256": "aa053b1bfc614c5a8754896870505b5771fa2a630e5d63b0b5380a1bcc8dcebd"
   },
   {
     "heroId": "70201",
@@ -15369,25 +15481,29 @@
     "heroId": "70209",
     "section": "account_headshot_icon",
     "canonical": "UT_Item_PlayerPhoto_70209",
-    "previewFile": "UT_Item_PlayerPhoto_70209.webp"
+    "previewFile": "UT_Item_PlayerPhoto_70209.webp",
+    "sha256": "591cb52faed7836c5b489683cd37e5348c38cb7922e3030d4ca2b647a17c213f"
   },
   {
     "heroId": "70210",
     "section": "account_headshot_icon",
     "canonical": "UT_Item_PlayerPhoto_70210",
-    "previewFile": "UT_Item_PlayerPhoto_70210.webp"
+    "previewFile": "UT_Item_PlayerPhoto_70210.webp",
+    "sha256": "1d18bb8477497d318121efb6c2cc7ee04f02ce4bd41ff9d9c38113d379bc4581"
   },
   {
     "heroId": "70888",
     "section": "account_headshot_icon",
     "canonical": "UT_Item_PlayerPhoto_70888",
-    "previewFile": "UT_Item_PlayerPhoto_70888.webp"
+    "previewFile": "UT_Item_PlayerPhoto_70888.webp",
+    "sha256": "0d2453828a7179bd4733330236ae9a585179fb3ad7740d41d80642c8fb82895e"
   },
   {
     "heroId": "70889",
     "section": "account_headshot_icon",
     "canonical": "UT_Item_PlayerPhoto_70889",
-    "previewFile": "UT_Item_PlayerPhoto_70889.webp"
+    "previewFile": "UT_Item_PlayerPhoto_70889.webp",
+    "sha256": "ff666197fb3f24050259623c035641f79351ccd6337f62f0526438a30675d157"
   },
   {
     "heroId": "70890",
@@ -16125,13 +16241,15 @@
     "heroId": "75082",
     "section": "card_back",
     "canonical": "UT_CardBack_75082",
-    "previewFile": "UT_CardBack_75082.webp"
+    "previewFile": "UT_CardBack_75082.webp",
+    "sha256": "64a6c190875fb7a9e1382d2ee8b6cb170d1fd35f585cf23a334211b436e9541c"
   },
   {
     "heroId": "75083",
     "section": "card_back",
     "canonical": "UT_CardBack_75083",
-    "previewFile": "UT_CardBack_75083.webp"
+    "previewFile": "UT_CardBack_75083.webp",
+    "sha256": "19285d73dc15616b2c8e99b5aff61ec4e732357e28b6fcfdae200360cac5646a"
   },
   {
     "heroId": "75001",
@@ -16623,13 +16741,15 @@
     "heroId": "75082",
     "section": "card_back_icon",
     "canonical": "UT_Item_CardBack_75082",
-    "previewFile": "UT_Item_CardBack_75082.webp"
+    "previewFile": "UT_Item_CardBack_75082.webp",
+    "sha256": "1794d34d91f0c7c04e96d2693a788e7687222ba3e1c71554b17b195cf9649186"
   },
   {
     "heroId": "75083",
     "section": "card_back_icon",
     "canonical": "UT_Item_CardBack_75083",
-    "previewFile": "UT_Item_CardBack_75083.webp"
+    "previewFile": "UT_Item_CardBack_75083.webp",
+    "sha256": "99b672556e5500af03613c3d77fd357ed03601d43b304c5c129346378f2e64a1"
   },
   {
     "heroId": "00001",
@@ -17001,7 +17121,8 @@
     "heroId": "72130",
     "section": "dice",
     "canonical": "UT_Item_Dice_72130",
-    "previewFile": "UT_Item_Dice_72130.webp"
+    "previewFile": "UT_Item_Dice_72130.webp",
+    "sha256": "a20832ab969cfa0faf27355aacc46f77c78f82e810f460515aeae27f931c06ac"
   },
   {
     "heroId": "71001",
@@ -17637,13 +17758,15 @@
     "heroId": "71130",
     "section": "fashion_background",
     "canonical": "UT_AccountBackground_71130",
-    "previewFile": "UT_AccountBackground_71130.webp"
+    "previewFile": "UT_AccountBackground_71130.webp",
+    "sha256": "c0c5674fa1b4ed3a3a516d0be8f10fddc2c7d12821cb271e95891005160513e9"
   },
   {
     "heroId": "71230",
     "section": "fashion_background",
     "canonical": "UT_AccountBackground_71130_Max",
-    "previewFile": "UT_AccountBackground_71130_Max.webp"
+    "previewFile": "UT_AccountBackground_71130_Max.webp",
+    "sha256": "546d92f113be89cab41935b7b91b6d3260fe50e2d963f2bf0e2c6ba6958b835b"
   },
   {
     "heroId": "71987",
@@ -17775,7 +17898,8 @@
     "heroId": "71404",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_104_03",
-    "previewFile": "UT_Item_AccountBackground_104_03.webp"
+    "previewFile": "UT_Item_AccountBackground_104_03.webp",
+    "sha256": "8cfa9238fcfb28a4699c638aa59cff1baad0a0a52202d17f5dd0cbf5a16e39a8"
   },
   {
     "heroId": "71405",
@@ -18129,13 +18253,15 @@
     "heroId": "71423",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_123_03",
-    "previewFile": "UT_Item_AccountBackground_123_03.webp"
+    "previewFile": "UT_Item_AccountBackground_123_03.webp",
+    "sha256": "3637ced60b8c709eeec49bad3838b989d77ad13e7d43ef4c175abf67e75d208f"
   },
   {
     "heroId": "71423",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_123_03_sfw",
-    "previewFile": "UT_Item_AccountBackground_123_03_sfw.webp"
+    "previewFile": "UT_Item_AccountBackground_123_03_sfw.webp",
+    "sha256": "24a873daa6be28ea35acf72d1fd9b79bbd2bc69822c157ac613ae9b270800092"
   },
   {
     "heroId": "71324",
@@ -18153,7 +18279,8 @@
     "heroId": "124_03",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_124_03",
-    "previewFile": "UT_Item_AccountBackground_124_03.webp"
+    "previewFile": "UT_Item_AccountBackground_124_03.webp",
+    "sha256": "3e8e083a7e9d6a93213212e1102d9b4c20acfb8e89b8ba3de3e3eb16caa7b3fc"
   },
   {
     "heroId": "125_01",
@@ -18855,13 +18982,15 @@
     "heroId": "71130",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_71130",
-    "previewFile": "UT_Item_AccountBackground_71130.webp"
+    "previewFile": "UT_Item_AccountBackground_71130.webp",
+    "sha256": "3edd061f1fecb71ec59fada55a0595a2ffc52027e476b1c0ec6d6c18a204b423"
   },
   {
     "heroId": "71230",
     "section": "fashion_background_icon",
     "canonical": "UT_Item_AccountBackground_71130_Max",
-    "previewFile": "UT_Item_AccountBackground_71130_Max.webp"
+    "previewFile": "UT_Item_AccountBackground_71130_Max.webp",
+    "sha256": "5032db1022decd9838463b099c0e3afac20aae22c326818cdf616a36cc5b3d7f"
   },
   {
     "heroId": "71987",
@@ -18969,13 +19098,15 @@
     "heroId": "13021003",
     "section": "hand_card_alt_art",
     "canonical": "UT_IAltArt_13021003",
-    "previewFile": "UT_IAltArt_13021003.webp"
+    "previewFile": "UT_IAltArt_13021003.webp",
+    "sha256": "98e9aeabb47a2a0fe5178bc6403d176ae8b389f90cd4fb5e78fb505e01ba7ae1"
   },
   {
     "heroId": "13021003",
     "section": "hand_card_alt_art",
     "canonical": "UT_IAltArt_13021003_sfw",
-    "previewFile": "UT_IAltArt_13021003_sfw.webp"
+    "previewFile": "UT_IAltArt_13021003_sfw.webp",
+    "sha256": "3854845dc0fea11e2210d19e6a49c5add5aaf8e44d50ed0358dacdba28668ae5"
   },
   {
     "heroId": "00001",
@@ -19041,13 +19172,15 @@
     "heroId": "13021003",
     "section": "hand_card_alt_art_icon",
     "canonical": "UT_Item_AltArt_13021003",
-    "previewFile": "UT_Item_AltArt_13021003.webp"
+    "previewFile": "UT_Item_AltArt_13021003.webp",
+    "sha256": "f817bc7888b71417b3d0e5c13eb1a6b10cb8e6efc6b26aeaa9490c32c35a73ee"
   },
   {
     "heroId": "13021003",
     "section": "hand_card_alt_art_icon",
     "canonical": "UT_Item_AltArt_13021003_sfw",
-    "previewFile": "UT_Item_AltArt_13021003_sfw.webp"
+    "previewFile": "UT_Item_AltArt_13021003_sfw.webp",
+    "sha256": "9337dc59e43dbe2a52300e3c8e6108cf866881f3474680e32357dd908af17823"
   },
   {
     "heroId": "73001",
@@ -19311,7 +19444,8 @@
     "heroId": "76130",
     "section": "main_background_icon",
     "canonical": "UT_Item_KV_76130",
-    "previewFile": "UT_Item_KV_76130.webp"
+    "previewFile": "UT_Item_KV_76130.webp",
+    "sha256": "dd4425caaf4da2885046719313e96851251e274d93ca93fcc493bee7e5e4ecf8"
   },
   {
     "heroId": "26",
@@ -19425,7 +19559,8 @@
     "heroId": "28",
     "section": "map_platform",
     "canonical": "UT_Platform_PlantBuildingShop",
-    "previewFile": "UT_Platform_PlantBuildingShop.webp"
+    "previewFile": "UT_Platform_PlantBuildingShop.webp",
+    "sha256": "330b8050afead390668d28869b69c7e0a79b525fe4b2042ce4506167f020b87b"
   },
   {
     "heroId": "24",
@@ -19941,7 +20076,8 @@
     "heroId": "1000071",
     "section": "other_item_icons",
     "canonical": "UT_Item_Activity_1000071",
-    "previewFile": "UT_Item_Activity_1000071.webp"
+    "previewFile": "UT_Item_Activity_1000071.webp",
+    "sha256": "f81ff0361918bef9e26b58519007f15cdc98e1a76afad2ecff8558d1b76c4c96"
   },
   {
     "heroId": "91083",
@@ -22239,25 +22375,29 @@
     "heroId": "120124012",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_124_12",
-    "previewFile": "UT_Item_Emoji_124_12.webp"
+    "previewFile": "UT_Item_Emoji_124_12.webp",
+    "sha256": "ded818448e844338dd0d12b400610d372aee4e14763c05955656780d50b4fdd2"
   },
   {
     "heroId": "120124013",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_124_13",
-    "previewFile": "UT_Item_Emoji_124_13.webp"
+    "previewFile": "UT_Item_Emoji_124_13.webp",
+    "sha256": "ad0ac9ac14210393f19c81c66c72ec21c101bc7d35ce3b01abd35e9d2522aa0d"
   },
   {
     "heroId": "120124014",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_124_14",
-    "previewFile": "UT_Item_Emoji_124_14.webp"
+    "previewFile": "UT_Item_Emoji_124_14.webp",
+    "sha256": "949db31dbcde22c380103b2332c48afc76a81a88d729d71961d5e2ebc8cc6770"
   },
   {
     "heroId": "120124015",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_124_15",
-    "previewFile": "UT_Item_Emoji_124_15.webp"
+    "previewFile": "UT_Item_Emoji_124_15.webp",
+    "sha256": "19f5f2a097eb7cd0b5f3e51b139c2a4da90b2a18d2e273d5e6f5ad900d04601c"
   },
   {
     "heroId": "120125001",
@@ -22593,49 +22733,57 @@
     "heroId": "120130001",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_01",
-    "previewFile": "UT_Item_Emoji_130_01.webp"
+    "previewFile": "UT_Item_Emoji_130_01.webp",
+    "sha256": "0775782aef94d44fc1ff65920da63ffd18de4dfebc8a6cd6064d51f4f1976d18"
   },
   {
     "heroId": "120130002",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_02",
-    "previewFile": "UT_Item_Emoji_130_02.webp"
+    "previewFile": "UT_Item_Emoji_130_02.webp",
+    "sha256": "15ac59dfda958e0db837a0c70f1d4c7daf295ef163b4a8e36be9dcc8cd981256"
   },
   {
     "heroId": "120130003",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_03",
-    "previewFile": "UT_Item_Emoji_130_03.webp"
+    "previewFile": "UT_Item_Emoji_130_03.webp",
+    "sha256": "d3073db06e1316c365f4d199149aea0ce2312a8d5a76cac2d0827bbcccc85920"
   },
   {
     "heroId": "120130004",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_04",
-    "previewFile": "UT_Item_Emoji_130_04.webp"
+    "previewFile": "UT_Item_Emoji_130_04.webp",
+    "sha256": "997da5efb698020de7119278ef40cc671b5137c2342640396cea4ee9ced740cd"
   },
   {
     "heroId": "120130005",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_05",
-    "previewFile": "UT_Item_Emoji_130_05.webp"
+    "previewFile": "UT_Item_Emoji_130_05.webp",
+    "sha256": "a9de840933b4abf0c2b5e15c8cd9500998e9dc48ce659b5537badadef810ad7e"
   },
   {
     "heroId": "120130006",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_06",
-    "previewFile": "UT_Item_Emoji_130_06.webp"
+    "previewFile": "UT_Item_Emoji_130_06.webp",
+    "sha256": "dd986703396a018fabba19268fd005177acde5ec5c151bb106a7e9bc40c3bb32"
   },
   {
     "heroId": "120130007",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_07",
-    "previewFile": "UT_Item_Emoji_130_07.webp"
+    "previewFile": "UT_Item_Emoji_130_07.webp",
+    "sha256": "ab8785d8cfe3db73b910532cf3ea973fb0ccec0621d38dde3e9f7780f9d2a46f"
   },
   {
     "heroId": "120130008",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_130_08",
-    "previewFile": "UT_Item_Emoji_130_08.webp"
+    "previewFile": "UT_Item_Emoji_130_08.webp",
+    "sha256": "5eb1d8e5e4f3beacf2f6cdea5420d69b01f2991e364348fd65adec7a6037b8df"
   },
   {
     "heroId": "120301001",
@@ -22833,97 +22981,113 @@
     "heroId": "120305001",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_01",
-    "previewFile": "UT_Item_Emoji_305_01.webp"
+    "previewFile": "UT_Item_Emoji_305_01.webp",
+    "sha256": "de773b3b2afae1e2fef81d9d3f6420da8ff79c45020ddc0bf0b8e9e7872f7e24"
   },
   {
     "heroId": "120305002",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_02",
-    "previewFile": "UT_Item_Emoji_305_02.webp"
+    "previewFile": "UT_Item_Emoji_305_02.webp",
+    "sha256": "249f6155a9b3967d9eafb8f48bc0e23bcf5b78e64c3afa0ccad8441a43c0721c"
   },
   {
     "heroId": "120305003",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_03",
-    "previewFile": "UT_Item_Emoji_305_03.webp"
+    "previewFile": "UT_Item_Emoji_305_03.webp",
+    "sha256": "bc273c5ddba4bb1db4e0eb68c46427f12c97fb3475c1e3d09611f5bd282fe1f4"
   },
   {
     "heroId": "120305004",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_04",
-    "previewFile": "UT_Item_Emoji_305_04.webp"
+    "previewFile": "UT_Item_Emoji_305_04.webp",
+    "sha256": "af3c5241d6320daa3297e1d2e09ed45dded384139c90bd50e2af630698e87b42"
   },
   {
     "heroId": "120305005",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_05",
-    "previewFile": "UT_Item_Emoji_305_05.webp"
+    "previewFile": "UT_Item_Emoji_305_05.webp",
+    "sha256": "b55edea5fb4a9e4f1291fffd40795f1a5afd198049a7e8dd1fcbdfe2f0a55b8a"
   },
   {
     "heroId": "120305006",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_06",
-    "previewFile": "UT_Item_Emoji_305_06.webp"
+    "previewFile": "UT_Item_Emoji_305_06.webp",
+    "sha256": "ec7a10d2ada3dd40c9e56d1afc0f0166ccabe22f052091200f92ede46d36875b"
   },
   {
     "heroId": "120305007",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_07",
-    "previewFile": "UT_Item_Emoji_305_07.webp"
+    "previewFile": "UT_Item_Emoji_305_07.webp",
+    "sha256": "4f09394d5ffc17e6dba84e96939a26d1fa7e606b52e280751cea618fc320aa56"
   },
   {
     "heroId": "120305008",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_305_08",
-    "previewFile": "UT_Item_Emoji_305_08.webp"
+    "previewFile": "UT_Item_Emoji_305_08.webp",
+    "sha256": "3f53616e4e5e6a49ca412d08ee0219afef1adbf69a4e3e07645160130824dba6"
   },
   {
     "heroId": "120306001",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_01",
-    "previewFile": "UT_Item_Emoji_306_01.webp"
+    "previewFile": "UT_Item_Emoji_306_01.webp",
+    "sha256": "a012db3902bdc5cc2363dbf6499ef67401657e4ad5f59276a44799e6b53d415e"
   },
   {
     "heroId": "120306002",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_02",
-    "previewFile": "UT_Item_Emoji_306_02.webp"
+    "previewFile": "UT_Item_Emoji_306_02.webp",
+    "sha256": "73761a4a2d54ed9c15a0ac5a01b97df3fc94952f1ca320e405072fbfd04764af"
   },
   {
     "heroId": "120306003",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_03",
-    "previewFile": "UT_Item_Emoji_306_03.webp"
+    "previewFile": "UT_Item_Emoji_306_03.webp",
+    "sha256": "fd5f01e79c4510fab27f0e013683843ec5f8ff206054dd64a6d5973962e1982d"
   },
   {
     "heroId": "120306004",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_04",
-    "previewFile": "UT_Item_Emoji_306_04.webp"
+    "previewFile": "UT_Item_Emoji_306_04.webp",
+    "sha256": "889a5d70f6d9eedc075216a65b67896fe74713c63599e54f13303a457d729df5"
   },
   {
     "heroId": "120306005",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_05",
-    "previewFile": "UT_Item_Emoji_306_05.webp"
+    "previewFile": "UT_Item_Emoji_306_05.webp",
+    "sha256": "cb00674b7af1ee27cb86bdf784480dcebaf45e4410ac7aabc7cf736ca66db7a3"
   },
   {
     "heroId": "120306006",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_06",
-    "previewFile": "UT_Item_Emoji_306_06.webp"
+    "previewFile": "UT_Item_Emoji_306_06.webp",
+    "sha256": "c1542de8a4700a71a2d9d2318eb8323dce6b204cb7467d57c19da8499ee9016f"
   },
   {
     "heroId": "120306007",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_07",
-    "previewFile": "UT_Item_Emoji_306_07.webp"
+    "previewFile": "UT_Item_Emoji_306_07.webp",
+    "sha256": "783890506c33bab157cc38d92aa3e88ebbab67054bf9d63a6d17a0db9d1fba98"
   },
   {
     "heroId": "120306008",
     "section": "other_item_icons",
     "canonical": "UT_Item_Emoji_306_08",
-    "previewFile": "UT_Item_Emoji_306_08.webp"
+    "previewFile": "UT_Item_Emoji_306_08.webp",
+    "sha256": "57b3263dfa7af7f603a8925a448ddec1c48f374055bda1a81b84e299ba122e16"
   },
   {
     "heroId": "90001",
@@ -23242,5 +23406,1545 @@
     "section": "other_item_icons",
     "canonical": "UT_Recharge_50363",
     "previewFile": "UT_Recharge_50363.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_125_02",
+    "heroId": "125",
+    "section": "account_background",
+    "sha256": "1172c5c2acfebf18a01dbc44fd092a80fb364450bc43f9dc2ea4bc0b3a0dc8e5",
+    "previewFile": "UT_AccountBackground_125_02.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_128_02",
+    "heroId": "128",
+    "section": "account_background",
+    "sha256": "9519b0b45dfa61b2d3c78678d47f333a3fa74cdd2e323e7f732021aae2191ee9",
+    "previewFile": "UT_AccountBackground_128_02.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_128_02_sfw",
+    "heroId": "128",
+    "section": "account_background",
+    "sha256": "b0c463f3b9fc8a661adbcb16bd65d6e3a697842620ac4f986aa1fe605a4a0ff8",
+    "previewFile": "UT_AccountBackground_128_02_sfw.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_129_01",
+    "heroId": "129",
+    "section": "account_background",
+    "sha256": "04fff42a3beb6d8d3c2411b97f8c1aaf24290d07965868db9e6172869bd87a80",
+    "previewFile": "UT_AccountBackground_129_01.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_71604",
+    "heroId": "71604",
+    "section": "fashion_background",
+    "sha256": "8c20a82873b2a04e40bf3d00e37604b28f65d09c5c354e6f286f0efd7946116d",
+    "previewFile": "UT_AccountBackground_71604.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_71605",
+    "heroId": "71605",
+    "section": "fashion_background",
+    "sha256": "df76e95b2e9d4157cf2e8bfec8b140cac583dd747e1883d2221044e9cadac9e6",
+    "previewFile": "UT_AccountBackground_71605.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_71606",
+    "heroId": "71606",
+    "section": "fashion_background",
+    "sha256": "851747c7821cb205d886a709bee943ab98e52b9b61e18380d8a506bb2a482441",
+    "previewFile": "UT_AccountBackground_71606.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_71985",
+    "heroId": "71985",
+    "section": "fashion_background",
+    "sha256": "05a333ff2a93bd3ac39c5cabd0f42fad5a23f0e4d851755eeaad595cfab964ae",
+    "previewFile": "UT_AccountBackground_71985.webp"
+  },
+  {
+    "canonical": "UT_AccountBackground_71985_sfw",
+    "heroId": "71985",
+    "section": "fashion_background",
+    "sha256": "6e1b06e9a11143249bd51c2bc2f1e8b52c372ee2b1c18f586183faa7f87a7fc5",
+    "previewFile": "UT_AccountBackground_71985_sfw.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70204",
+    "heroId": "70204",
+    "section": "account_headshot",
+    "sha256": "440adb6abdbcfa068ab3165548f698f5d8336b05333473dd1ef46ebf3bf08a94",
+    "previewFile": "UT_AccountHeadShot_70204.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70205",
+    "heroId": "70205",
+    "section": "account_headshot",
+    "sha256": "b3ebc17371469fa90bc9510a009f2bd3753bec0fe705bd0d1c57943a03aee2cb",
+    "previewFile": "UT_AccountHeadShot_70205.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70211",
+    "heroId": "70211",
+    "section": "account_headshot",
+    "sha256": "2c5caa4fe027fea6d961f4d5e77ce0ea394b983ce9ac2ceff430532334a48803",
+    "previewFile": "UT_AccountHeadShot_70211.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70212",
+    "heroId": "70212",
+    "section": "account_headshot",
+    "sha256": "f04eaf523a02d634887630e745e89e57e63fe7d08a6f460d1fe1996364ead55c",
+    "previewFile": "UT_AccountHeadShot_70212.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70213",
+    "heroId": "70213",
+    "section": "account_headshot",
+    "sha256": "ae2097ba737a6d6e3f9b5cc31d3b191880e23323939c710652702677b25dfde3",
+    "previewFile": "UT_AccountHeadShot_70213.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70886",
+    "heroId": "70886",
+    "section": "account_headshot",
+    "sha256": "4431e7f184a892060014579f3182606a8be79b408f8a2cb1ee43cc94fd37e3c1",
+    "previewFile": "UT_AccountHeadShot_70886.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_70887",
+    "heroId": "70887",
+    "section": "account_headshot",
+    "sha256": "919d1580605e5c1d858745a95a771c353a6ad42ef6b3520141fabf6661061a92",
+    "previewFile": "UT_AccountHeadShot_70887.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_709307",
+    "heroId": "709307",
+    "section": "account_headshot",
+    "sha256": "985459907bcd1d8f1ce8c19d70769b913280615eb68280c60c5021f496ae2d1a",
+    "previewFile": "UT_AccountHeadShot_709307.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_709308",
+    "heroId": "709308",
+    "section": "account_headshot",
+    "sha256": "5a0e309a1f292c3de4be5249812dce461d7459d2b380226f4866d34b4e17d23b",
+    "previewFile": "UT_AccountHeadShot_709308.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_Monster_53",
+    "heroId": "Monster_53",
+    "section": "account_headshot",
+    "sha256": "b0a310554a451e16217c4a4c903bef4150a4a68cc3adf805c5b0ddf3c62e6152",
+    "previewFile": "UT_AccountHeadShot_Monster_53.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_Monster_54",
+    "heroId": "Monster_54",
+    "section": "account_headshot",
+    "sha256": "52e6da2658a17c07288a1303be11de997f6416db38e8ccadafa2fbac1856045b",
+    "previewFile": "UT_AccountHeadShot_Monster_54.webp"
+  },
+  {
+    "canonical": "UT_AccountHeadShot_Monster_55",
+    "heroId": "Monster_55",
+    "section": "account_headshot",
+    "sha256": "a11eda07d0428bae82abf7480cc026fa0bb0666614eb3c1c9d53373f23067513",
+    "previewFile": "UT_AccountHeadShot_Monster_55.webp"
+  },
+  {
+    "canonical": "UT_Activity_202612091_Entrance",
+    "heroId": "202612091_Entrance",
+    "section": "activity",
+    "sha256": "62b52c86117b9db78098a1933334d057f85c0e8f14e50d65b9b08ff6b1c5793f",
+    "previewFile": "UT_Activity_202612091_Entrance.webp"
+  },
+  {
+    "canonical": "UT_Activity_202612310_Entrance",
+    "heroId": "202612310_Entrance",
+    "section": "activity",
+    "sha256": "0cec455b600060e193bf0ec41a714d49d5ca880bbe785a5ca818de66d3243bef",
+    "previewFile": "UT_Activity_202612310_Entrance.webp"
+  },
+  {
+    "canonical": "UT_Activity_6062501_BG",
+    "heroId": "6062501_BG",
+    "section": "activity",
+    "sha256": "658ffdb320c76a03bc610381ce66889fe48eebc48069e1ee332b5cce320737b5",
+    "previewFile": "UT_Activity_6062501_BG.webp"
+  },
+  {
+    "canonical": "UT_Activity_611123_Title_CN",
+    "heroId": "611123_Title_CN",
+    "section": "activity",
+    "sha256": "4d31630b21b95ff25627e38156f8f6e8222ca507d968443b5f64065ba27cf67a",
+    "previewFile": "UT_Activity_611123_Title_CN.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_BG",
+    "heroId": "612310_BG",
+    "section": "activity",
+    "sha256": "98208ee511f1c46499b0d92b72aab48a02df3880ce3385b86ad51ee8ad0e1c4b",
+    "previewFile": "UT_Activity_612310_BG.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_LH",
+    "heroId": "612310_LH",
+    "section": "activity",
+    "sha256": "67d0740685e40b520eda159513cf08358fe3b9050d218a74a27c5803e8001477",
+    "previewFile": "UT_Activity_612310_LH.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_LH_sfw",
+    "heroId": "612310_LH",
+    "section": "activity",
+    "sha256": "49a62afcdf615952e20ede3990d9aceecc11d75ce771041d4677c17334962cb8",
+    "previewFile": "UT_Activity_612310_LH_sfw.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_Title_CN",
+    "heroId": "612310_Title_CN",
+    "section": "activity",
+    "sha256": "8623aba3810f1c388d746598d12c4f82eff185fc2a082634146afa978be77a9d",
+    "previewFile": "UT_Activity_612310_Title_CN.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_Title_EN",
+    "heroId": "612310_Title_EN",
+    "section": "activity",
+    "sha256": "06c75337832118c45945cb11e8e33c50e3f3c7a5f9d39744e9fbbd26d4da0332",
+    "previewFile": "UT_Activity_612310_Title_EN.webp"
+  },
+  {
+    "canonical": "UT_Activity_612310_Title_JP",
+    "heroId": "612310_Title_JP",
+    "section": "activity",
+    "sha256": "b7605208aff076e228234307e8625828302c90ffb6c31a5acd505027ac0690bc",
+    "previewFile": "UT_Activity_612310_Title_JP.webp"
+  },
+  {
+    "canonical": "UT_Activity_RookieTask",
+    "heroId": "RookieTask",
+    "section": "activity",
+    "sha256": "af172222ca6fb7d00d40bb486ef25044e6600892a810f75f1ebb37cb291f3d5d",
+    "previewFile": "UT_Activity_RookieTask.webp"
+  },
+  {
+    "canonical": "UT_Banner_611120",
+    "heroId": "611120",
+    "section": "banner",
+    "sha256": "05cf89610e36174fca777700a2b59d84daffc3bfbb3bb5dcc15dbf99511832c6",
+    "previewFile": "UT_Banner_611120.webp"
+  },
+  {
+    "canonical": "UT_Banner_612080",
+    "heroId": "612080",
+    "section": "banner",
+    "sha256": "5a2dad6dad4bfdfc1fab50bd4d81cb9a424a652904ad1103af3e3554e06b4bb2",
+    "previewFile": "UT_Banner_612080.webp"
+  },
+  {
+    "canonical": "UT_Banner_612080_sfw",
+    "heroId": "612080",
+    "section": "banner",
+    "sha256": "fe917ace55d720f75b02c10dc95fdef1ff03db4a18fd62c71b0d5b4e2ca783e8",
+    "previewFile": "UT_Banner_612080_sfw.webp"
+  },
+  {
+    "canonical": "UT_CardBack_75084",
+    "heroId": "75084",
+    "section": "card_back",
+    "sha256": "8872ebd52f555bb253a0a6aa62c5cab65ddecb29bf638c58904fd9947a3ef01e",
+    "previewFile": "UT_CardBack_75084.webp"
+  },
+  {
+    "canonical": "UT_CardBack_75085",
+    "heroId": "75085",
+    "section": "card_back",
+    "sha256": "36270608c1a50527347745c3279adf870e1badea776a8aee71b70ce5c868d5f1",
+    "previewFile": "UT_CardBack_75085.webp"
+  },
+  {
+    "canonical": "UT_CardBack_75086",
+    "heroId": "75086",
+    "section": "card_back",
+    "sha256": "53076397b00fdae91d1cf2fe41723f9f388552ace4a1b0730be803b788729d37",
+    "previewFile": "UT_CardBack_75086.webp"
+  },
+  {
+    "canonical": "UT_CardBack_75087",
+    "heroId": "75087",
+    "section": "card_back",
+    "sha256": "b5f69296374e8638c0e8cc8df14bea4a4f7ab2fd1be94ab2995452f677c6064c",
+    "previewFile": "UT_CardBack_75087.webp"
+  },
+  {
+    "canonical": "UT_Event_30208",
+    "heroId": "30208",
+    "section": "event_card",
+    "sha256": "236f4eb0aab7b6a41cd3ba66b3cf263d0bcde0328bad1c814f28ed7d5fb43560",
+    "previewFile": "UT_Event_30208.webp"
+  },
+  {
+    "canonical": "UT_Event_30209",
+    "heroId": "30209",
+    "section": "event_card",
+    "sha256": "e10c90a08bef59a228c49053d9a9879524b3fbc8826af90949061d0fbafbd2a1",
+    "previewFile": "UT_Event_30209.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_10_sfw",
+    "heroId": "10",
+    "section": "gacha_theme",
+    "sha256": "03c80368135e837529ff6225347755e3b468a74b497bdc938f8a385f2b1ad23d",
+    "previewFile": "UT_GachaTheme_10_sfw.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20250124",
+    "heroId": "20_20250124",
+    "section": "gacha_theme",
+    "sha256": "bc3c86b4068108fd45da4d623b1f6aad6259d3d6499c7f570e3a199304c61f72",
+    "previewFile": "UT_GachaTheme_20_20250124.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20250124_sfw",
+    "heroId": "20_20250124",
+    "section": "gacha_theme",
+    "sha256": "ae265baa60f2772e048002c84ee70bc2fe329a5dfc5ab37782e91e35cf467f43",
+    "previewFile": "UT_GachaTheme_20_20250124_sfw.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20250704",
+    "heroId": "20_20250704",
+    "section": "gacha_theme",
+    "sha256": "2c9d2e7abd2f18602f841af33496e566303522d7846dee334e2658497189fdaf",
+    "previewFile": "UT_GachaTheme_20_20250704.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20251205",
+    "heroId": "20_20251205",
+    "section": "gacha_theme",
+    "sha256": "856eb78a1f6261b70efc1317ad57f1f914084b419b5634e78c710155183e2ecc",
+    "previewFile": "UT_GachaTheme_20_20251205.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20261112",
+    "heroId": "20_20261112",
+    "section": "gacha_theme",
+    "sha256": "1e74ae65527685ef98787b7a8b6f45009653ed393d8c11d3e96bf0bb501e3bbe",
+    "previewFile": "UT_GachaTheme_20_20261112.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_20_20261112_sfw",
+    "heroId": "20_20261112",
+    "section": "gacha_theme",
+    "sha256": "acc34447ba8197e7d9e63346a5162096169a4faeb3ecd12a24b4b382ce22d5d5",
+    "previewFile": "UT_GachaTheme_20_20261112_sfw.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_30_20241220",
+    "heroId": "30_20241220",
+    "section": "gacha_theme",
+    "sha256": "34bad6c0639bb982e1647a2e7c271901bcf8c927ab6807ce65da556f6e1cbcfd",
+    "previewFile": "UT_GachaTheme_30_20241220.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_60_20261112",
+    "heroId": "60_20261112",
+    "section": "gacha_theme",
+    "sha256": "665b965bce56a8ec83dd985f839b79dba144c91c1e96d57843a5921bd838e44f",
+    "previewFile": "UT_GachaTheme_60_20261112.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_60_20261208",
+    "heroId": "60_20261208",
+    "section": "gacha_theme",
+    "sha256": "94b6a16694a99e65c726fb31d81513be1edbae58a2426d64bd127bf7593ab7a5",
+    "previewFile": "UT_GachaTheme_60_20261208.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_70_20261117",
+    "heroId": "70_20261117",
+    "section": "gacha_theme",
+    "sha256": "f516d3089632fff58653866318381b78f3185afc413095dc831995c4c2fc3a9e",
+    "previewFile": "UT_GachaTheme_70_20261117.webp"
+  },
+  {
+    "canonical": "UT_GachaTheme_70_20261117_sfw",
+    "heroId": "70_20261117",
+    "section": "gacha_theme",
+    "sha256": "fcf17e8ae7ef98463f88adbb99da8ba50ebb3b8ce2ed62baad2d8b13fafa69f1",
+    "previewFile": "UT_GachaTheme_70_20261117_sfw.webp"
+  },
+  {
+    "canonical": "UT_HandCard_10014",
+    "heroId": "10014",
+    "section": "hand_card",
+    "sha256": "6e08cf87810cf3fb149c0f2470e254b6173da68a0ae927238c6b2bd2c4225c6d",
+    "previewFile": "UT_HandCard_10014.webp"
+  },
+  {
+    "canonical": "UT_HandCard_21032",
+    "heroId": "21032",
+    "section": "hand_card",
+    "sha256": "a869667859fb7f80579d8445b513128e9b46926de870bba85773eb86087332ea",
+    "previewFile": "UT_HandCard_21032.webp"
+  },
+  {
+    "canonical": "UT_HandCard_21033",
+    "heroId": "21033",
+    "section": "hand_card",
+    "sha256": "8537579821f119d337ec6f0db6199845c6d8ad2036955d955c90c72b1620d7c4",
+    "previewFile": "UT_HandCard_21033.webp"
+  },
+  {
+    "canonical": "UT_HandCard_21034",
+    "heroId": "21034",
+    "section": "hand_card",
+    "sha256": "08e503cd99cc1be08b296da8288077c658d0972d7e2beaf74eff2a15de898005",
+    "previewFile": "UT_HandCard_21034.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_125_02_0",
+    "heroId": "125",
+    "section": "busts",
+    "sha256": "b363595a1cade65d9357277350d08525f2c38a29e2b1b3d8e54da76fa85ad803",
+    "previewFile": "UT_Hero_Bust_125_02_0.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_125_02_1",
+    "heroId": "125",
+    "section": "busts",
+    "sha256": "322a05ea804d9cd027015fa59819046f682a197c82264bd507f72ebae517d847",
+    "previewFile": "UT_Hero_Bust_125_02_1.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_128_02_0",
+    "heroId": "128",
+    "section": "busts",
+    "sha256": "19b51e12e13ec384bd519725855bf4b2c46a3eeb077146cfa6937d5adc2ab7eb",
+    "previewFile": "UT_Hero_Bust_128_02_0.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_128_02_0_sfw",
+    "heroId": "128",
+    "section": "busts",
+    "sha256": "8d9ad7779bf258a490620e997c883a57d4aed8b1cfaf28d86e9cddc053e25841",
+    "previewFile": "UT_Hero_Bust_128_02_0_sfw.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_128_02_1",
+    "heroId": "128",
+    "section": "busts",
+    "sha256": "7e0c9daf1392a701fa7c71ac4cef2c8766c09598981afa7b7c6b405c88669d6f",
+    "previewFile": "UT_Hero_Bust_128_02_1.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_129_01_0",
+    "heroId": "129",
+    "section": "busts",
+    "sha256": "aca54bb3d08846bfb670dcbefb42cc45cd5cd78b675c9c329621776050301bc4",
+    "previewFile": "UT_Hero_Bust_129_01_0.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_129_01_1",
+    "heroId": "129",
+    "section": "busts",
+    "sha256": "be6a60b1409c8f555308f1a459511cede672b735015b06bfc1316092bc098a08",
+    "previewFile": "UT_Hero_Bust_129_01_1.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_307_0",
+    "heroId": "307",
+    "section": "busts",
+    "sha256": "665f1ef83a2776a2e8995fdd0f9790c3d92793719042cafbc742b1788267b2e7",
+    "previewFile": "UT_Hero_Bust_307_0.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_307_1",
+    "heroId": "307",
+    "section": "busts",
+    "sha256": "da6fbe1eca70072b8eb09ac5af4be8184e7856b1c46b557a46e713e15f4c726c",
+    "previewFile": "UT_Hero_Bust_307_1.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_308_0",
+    "heroId": "308",
+    "section": "busts",
+    "sha256": "1f727aa2beb325f1ead6632018a1cda87a30fef77cbb6550507d01e8e039d7db",
+    "previewFile": "UT_Hero_Bust_308_0.webp"
+  },
+  {
+    "canonical": "UT_Hero_Bust_308_1",
+    "heroId": "308",
+    "section": "busts",
+    "sha256": "78968d8a8a8d8f10e8bab8dd494e7c7c4bfa22a860c0167002a1f026014beb37",
+    "previewFile": "UT_Hero_Bust_308_1.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_125_02",
+    "heroId": "125",
+    "section": "card2",
+    "sha256": "0ced13be73429617336f76855d198d39e6260629000a394015187275c09b5850",
+    "previewFile": "UT_Hero_Card2_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_128_02",
+    "heroId": "128",
+    "section": "card2",
+    "sha256": "90dc4fdb7f1ed7276748b164c122f55e1b034453ac164a0a92b74bb2e3525535",
+    "previewFile": "UT_Hero_Card2_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_128_02_sfw",
+    "heroId": "128",
+    "section": "card2",
+    "sha256": "ec19a57bb569bf9415d99e428afbe5082455a495356e3a855f56a44af94f8b7a",
+    "previewFile": "UT_Hero_Card2_128_02_sfw.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_129_01",
+    "heroId": "129",
+    "section": "card2",
+    "sha256": "14b86a6c99c3684c55643cc7af798fb45ad1868161fb078db9268d12b41ec13c",
+    "previewFile": "UT_Hero_Card2_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_307",
+    "heroId": "307",
+    "section": "card2",
+    "sha256": "360682528454bc8a46806fbf879c325288e9974036038028ba5df137e4b57392",
+    "previewFile": "UT_Hero_Card2_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card2_308",
+    "heroId": "308",
+    "section": "card2",
+    "sha256": "11b7bfb35dbc7d34a8749c0f84a840e5dd9f104687a6922ef3a2a58aa8cb25b3",
+    "previewFile": "UT_Hero_Card2_308.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_125_02",
+    "heroId": "125",
+    "section": "card",
+    "sha256": "1ccae54c448d4f5e6fcdf80cde83f18147369195d03fa17314095757b0057eca",
+    "previewFile": "UT_Hero_Card_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_128_02",
+    "heroId": "128",
+    "section": "card",
+    "sha256": "de733b2bd5ba92f05a3fe628e5486aa5cfd084cdf7f0d85d55c9dece7caa2684",
+    "previewFile": "UT_Hero_Card_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_128_02_sfw",
+    "heroId": "128",
+    "section": "card",
+    "sha256": "67718ce08378c50bfca70fd6a1dfa381d77573f5554a75faa8a7d01d1d5d3281",
+    "previewFile": "UT_Hero_Card_128_02_sfw.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_129_01",
+    "heroId": "129",
+    "section": "card",
+    "sha256": "76db71abd5983b1319a5e3ad5d47185260eff3ea81d4c6e797a54dba2e208bbc",
+    "previewFile": "UT_Hero_Card_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_307",
+    "heroId": "307",
+    "section": "card",
+    "sha256": "1a6adf871005a7299e2d415568512e7e0617da321f7aab7dde48ed5bd8204503",
+    "previewFile": "UT_Hero_Card_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_Card_308",
+    "heroId": "308",
+    "section": "card",
+    "sha256": "4b9dad1a9ddc1e2b64b3f6d2105aabdfb20a2837213c5cb869fac63cfcfa33ed",
+    "previewFile": "UT_Hero_Card_308.webp"
+  },
+  {
+    "canonical": "UT_Hero_InGameCard_125_02",
+    "heroId": "125",
+    "section": "card_in_game",
+    "sha256": "9ca542914db5506815a0d36ee583c20c99716933f21ca5df29385851a52887bc",
+    "previewFile": "UT_Hero_InGameCard_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_LevelUp_125_02",
+    "heroId": "125",
+    "section": "level_up",
+    "sha256": "e1d13c5fe7e7e06e37d923cbbd7b6329c56d3bb5cb70792a16d2303b22acb13e",
+    "previewFile": "UT_Hero_LevelUp_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_LevelUp_128_02",
+    "heroId": "128",
+    "section": "level_up",
+    "sha256": "142389a3bdcb461d95055d15652fc3c603d97f615a18194487c09c815e7ec67b",
+    "previewFile": "UT_Hero_LevelUp_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_LevelUp_129_01",
+    "heroId": "129",
+    "section": "level_up",
+    "sha256": "0b52e8d8c5e3020914e22db86eb1b3c566aafef16cd9e6657ac7c48eefef1883",
+    "previewFile": "UT_Hero_LevelUp_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_LevelUp_307",
+    "heroId": "307",
+    "section": "level_up",
+    "sha256": "211398b6b52f365190447979c71a8de3e5ddbe602e875daa006b37537a5120b4",
+    "previewFile": "UT_Hero_LevelUp_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_LevelUp_308",
+    "heroId": "308",
+    "section": "level_up",
+    "sha256": "0ccfbe1ea5340e49ec70dc688cf4a67ceeaeb26e63a8f5546b7eee4315bbad3a",
+    "previewFile": "UT_Hero_LevelUp_308.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_1076",
+    "heroId": "1076",
+    "section": "monster_profile",
+    "sha256": "e61d033f067c165f9b20cf3cbf558c8f9192af311c3a06354a83b6a90d06d57e",
+    "previewFile": "UT_Hero_ProfilePhoto_1076.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_1077",
+    "heroId": "1077",
+    "section": "monster_profile",
+    "sha256": "8fc0a72d1bbd3c992d2895747e6f49c15caf0c6bf8c2137a8549217a6633979f",
+    "previewFile": "UT_Hero_ProfilePhoto_1077.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_1078",
+    "heroId": "1078",
+    "section": "monster_profile",
+    "sha256": "43758bacec0e18610bf5318465f4919e9f1f3b12309d72a5df1fd2f17fddeb2b",
+    "previewFile": "UT_Hero_ProfilePhoto_1078.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_125_02",
+    "heroId": "125",
+    "section": "profile_photos",
+    "sha256": "77f76d1752b1a6afa01520b6879ee044d676000d7316b7e730b40d565d1fd463",
+    "previewFile": "UT_Hero_ProfilePhoto_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_128_02",
+    "heroId": "128",
+    "section": "profile_photos",
+    "sha256": "fca9b846985771858b8438ef43c3f4fb3f1639e4644194984f95cdfc21869a3f",
+    "previewFile": "UT_Hero_ProfilePhoto_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_129_01",
+    "heroId": "129",
+    "section": "profile_photos",
+    "sha256": "25715effbafe9ca7d5cd2ed4edb962cfb5275da27fdab064918559d40ccedefd",
+    "previewFile": "UT_Hero_ProfilePhoto_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_307",
+    "heroId": "307",
+    "section": "profile_photos",
+    "sha256": "42afbf801ed5a29bcea4dae32e8935a6008963ae26b3e2a4dc01bdcd96a51ba0",
+    "previewFile": "UT_Hero_ProfilePhoto_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_ProfilePhoto_308",
+    "heroId": "308",
+    "section": "profile_photos",
+    "sha256": "fe6dc4d090909a0b49a2ea33aad5468d5937765396834b63bc1c1e14b1cee453",
+    "previewFile": "UT_Hero_ProfilePhoto_308.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_125_02",
+    "heroId": "125",
+    "section": "role_photos",
+    "sha256": "837e2f5545aaf40883e0041c7ce0def5ad6c76602edd2ecbeda6fbd1bc042433",
+    "previewFile": "UT_Hero_RolePhoto_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_128_02",
+    "heroId": "128",
+    "section": "role_photos",
+    "sha256": "737b6c7a8e3ee89212cd28f6c111a2c1f8d119dfb0f10d027d5945277283b9a2",
+    "previewFile": "UT_Hero_RolePhoto_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_128_02_sfw",
+    "heroId": "128",
+    "section": "role_photos",
+    "sha256": "dbe16f4173378ac2d61b7ae709d6e6978766569a8d0fb5486e78881fb5e93d6c",
+    "previewFile": "UT_Hero_RolePhoto_128_02_sfw.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_129_01",
+    "heroId": "129",
+    "section": "role_photos",
+    "sha256": "f290389be874e37c9eab8bbe33e144189f41a5293f86bab8fc88d3bc245c1a50",
+    "previewFile": "UT_Hero_RolePhoto_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_307",
+    "heroId": "307",
+    "section": "role_photos",
+    "sha256": "48a15b4bd70b6f43ac6c3d359436bd77f4d231c3cbc1a055b0a6826fc59af101",
+    "previewFile": "UT_Hero_RolePhoto_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_RolePhoto_308",
+    "heroId": "308",
+    "section": "role_photos",
+    "sha256": "56a0a317bbf4743514bbf12d6407160a3d677916f4340e532b83fed6663024e7",
+    "previewFile": "UT_Hero_RolePhoto_308.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_125_02",
+    "heroId": "125",
+    "section": "thin_card",
+    "sha256": "a82914d133020722c6adda89a392d6f22d15663140905b96437e8756fd9cd468",
+    "previewFile": "UT_Hero_ThinCard_125_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_128_02",
+    "heroId": "128",
+    "section": "thin_card",
+    "sha256": "213a024948e26150506acb4ca189f22488a2bd7573660171a07d4f1836fb7f4a",
+    "previewFile": "UT_Hero_ThinCard_128_02.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_128_02_sfw",
+    "heroId": "128",
+    "section": "thin_card",
+    "sha256": "99961b08eeb50e41206fed8ea9c4cab88dfd370ee6761271c795c2e1c982c349",
+    "previewFile": "UT_Hero_ThinCard_128_02_sfw.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_129_01",
+    "heroId": "129",
+    "section": "thin_card",
+    "sha256": "d30c0fcd15ec34dbddcc235af9b2bc95fcc7728e527b9b962260219ba26ec2ce",
+    "previewFile": "UT_Hero_ThinCard_129_01.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_307",
+    "heroId": "307",
+    "section": "thin_card",
+    "sha256": "ca6dd0c6114e74d3f29781921c93e76749d0ede7a7a065a03682b58dbccd4d2d",
+    "previewFile": "UT_Hero_ThinCard_307.webp"
+  },
+  {
+    "canonical": "UT_Hero_ThinCard_308",
+    "heroId": "308",
+    "section": "thin_card",
+    "sha256": "5c385dad7a208a4bf8f25273f67131b556b19a5b921f41b2b636128fd09fc4c7",
+    "previewFile": "UT_Hero_ThinCard_308.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_125_02",
+    "heroId": "125_02",
+    "section": "fashion_background_icon",
+    "sha256": "8fce443d625013d1f34c8c7fefaa252887d826c7857c3b68702b3ceea3d2ae97",
+    "previewFile": "UT_Item_AccountBackground_125_02.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_128_02",
+    "heroId": "128_02",
+    "section": "fashion_background_icon",
+    "sha256": "8236c72632674a726bd0dc437829f98362cd72521497e092deb6db189c5ecc30",
+    "previewFile": "UT_Item_AccountBackground_128_02.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_129_01",
+    "heroId": "129_01",
+    "section": "fashion_background_icon",
+    "sha256": "4de52c7b09af409d182ae73c56055cf2c3307e496be2677bc89ae62a8c94273d",
+    "previewFile": "UT_Item_AccountBackground_129_01.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71604",
+    "heroId": "71604",
+    "section": "fashion_background_icon",
+    "sha256": "346536f7641e60ba6311d1c4c16e2624b24c7e77ab4cf0d9e685472ab79b3d95",
+    "previewFile": "UT_Item_AccountBackground_71604.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71605",
+    "heroId": "71605",
+    "section": "fashion_background_icon",
+    "sha256": "58b580ed9c2974053781dcc28c5c549763eb9781ff894f742fe8ce4cd59a493f",
+    "previewFile": "UT_Item_AccountBackground_71605.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71606",
+    "heroId": "71606",
+    "section": "fashion_background_icon",
+    "sha256": "32cc5f34c3a788acf0e5146f5fd52f40433f2549d27fafe9cb5c8792a2399063",
+    "previewFile": "UT_Item_AccountBackground_71606.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71985",
+    "heroId": "71985",
+    "section": "fashion_background_icon",
+    "sha256": "ba20496e4b0fc62764ffbb129d27ada117b5bbc9f4b7d1675b43f5400700bdc9",
+    "previewFile": "UT_Item_AccountBackground_71985.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71985_sfw",
+    "heroId": "71985",
+    "section": "fashion_background_icon",
+    "sha256": "b893488b5b7f661d0457f7fcdaea2a747a236b0b46cc90359888346e0709417e",
+    "previewFile": "UT_Item_AccountBackground_71985_sfw.webp"
+  },
+  {
+    "canonical": "UT_Item_AccountBackground_71986",
+    "heroId": "71986",
+    "section": "fashion_background_icon",
+    "sha256": "ba20496e4b0fc62764ffbb129d27ada117b5bbc9f4b7d1675b43f5400700bdc9",
+    "previewFile": "UT_Item_AccountBackground_71986.webp"
+  },
+  {
+    "canonical": "UT_Item_Activity_1000072",
+    "heroId": "Activity_1000072",
+    "section": "other_item_icons",
+    "sha256": "9044feb580d283274b1f67ca023757be8d8d88f6d8f2ef4a6fcd390934b59dc2",
+    "previewFile": "UT_Item_Activity_1000072.webp"
+  },
+  {
+    "canonical": "UT_Item_Activity_1000074",
+    "heroId": "Activity_1000074",
+    "section": "other_item_icons",
+    "sha256": "a0a710f9bbd09644103ffbb29903202e9611557292332b39d40d255936d997d6",
+    "previewFile": "UT_Item_Activity_1000074.webp"
+  },
+  {
+    "canonical": "UT_Item_Activity_1000075",
+    "heroId": "Activity_1000075",
+    "section": "other_item_icons",
+    "sha256": "80348f0e00bab9ffb1d8aa57164413f18d27a37da5eb6104e424e8fc7e241b61",
+    "previewFile": "UT_Item_Activity_1000075.webp"
+  },
+  {
+    "canonical": "UT_Item_CardBack_75084",
+    "heroId": "75084",
+    "section": "card_back_icon",
+    "sha256": "e2b482119200c74120a6a8a66e7c9b1d8acaf7d319f11a52d3471e10146ab5c4",
+    "previewFile": "UT_Item_CardBack_75084.webp"
+  },
+  {
+    "canonical": "UT_Item_CardBack_75085",
+    "heroId": "75085",
+    "section": "card_back_icon",
+    "sha256": "010083431d1cc5959a2f33fd0c705e2154495c8a2c23e483286940c8448af9e4",
+    "previewFile": "UT_Item_CardBack_75085.webp"
+  },
+  {
+    "canonical": "UT_Item_CardBack_75086",
+    "heroId": "75086",
+    "section": "card_back_icon",
+    "sha256": "e7e2e5d5314311619efb0251b4846fe923da0be9f0a62f6acbb6a0dff0be2178",
+    "previewFile": "UT_Item_CardBack_75086.webp"
+  },
+  {
+    "canonical": "UT_Item_CardBack_75087",
+    "heroId": "75087",
+    "section": "card_back_icon",
+    "sha256": "b7fef50eabe9db548cdcb2114f6324173b04d6be9f7ce2a3387eac97861f2930",
+    "previewFile": "UT_Item_CardBack_75087.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_001",
+    "heroId": "CardCollect_001",
+    "section": "other_item_icons",
+    "sha256": "2e20f4263711290194fda947a3008f87afe5062f4149c731ae5d9d867bd820c6",
+    "previewFile": "UT_Item_CardCollect_001.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_002",
+    "heroId": "CardCollect_002",
+    "section": "other_item_icons",
+    "sha256": "e12fd7e7068ea7112d0502587455878c48205dee6ff220c65b9edc8773f714df",
+    "previewFile": "UT_Item_CardCollect_002.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_003",
+    "heroId": "CardCollect_003",
+    "section": "other_item_icons",
+    "sha256": "6d2d9702e373eba20953935526cfea9b0564993c940f8844631b17a2d76d742c",
+    "previewFile": "UT_Item_CardCollect_003.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_004",
+    "heroId": "CardCollect_004",
+    "section": "other_item_icons",
+    "sha256": "f3f3b6fb89143c303a491a8ea81d756032a2b1884692b26c58c04086058f44bf",
+    "previewFile": "UT_Item_CardCollect_004.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_005",
+    "heroId": "CardCollect_005",
+    "section": "other_item_icons",
+    "sha256": "e34fc9fb312ea03b6a5db13d2778c8aaba6d72ced33b1aa2f6a6ebc0d3d0fab7",
+    "previewFile": "UT_Item_CardCollect_005.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_006",
+    "heroId": "CardCollect_006",
+    "section": "other_item_icons",
+    "sha256": "ede75805e4fdc1b56cb0b641a866888df9bf47acf52a058a6295d494cf050004",
+    "previewFile": "UT_Item_CardCollect_006.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_007",
+    "heroId": "CardCollect_007",
+    "section": "other_item_icons",
+    "sha256": "bcf8c663f88da62521059aa507e9c746ad4a396ba6ff1dbfe1302d61a73127df",
+    "previewFile": "UT_Item_CardCollect_007.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_008",
+    "heroId": "CardCollect_008",
+    "section": "other_item_icons",
+    "sha256": "28da7b6754689c13d53bb05c52c3c2b0d1f76ba5a704b577c1c8208c54ff1eb8",
+    "previewFile": "UT_Item_CardCollect_008.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_009",
+    "heroId": "CardCollect_009",
+    "section": "other_item_icons",
+    "sha256": "2fce04f00295326b1b231fed859d323d3b447655d403630ac84457f3e68cf11c",
+    "previewFile": "UT_Item_CardCollect_009.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_010",
+    "heroId": "CardCollect_010",
+    "section": "other_item_icons",
+    "sha256": "7cc2dd6bb184c5236f72fbc7dfe0f2f526a95a3a40e3a95e805c98a386f14474",
+    "previewFile": "UT_Item_CardCollect_010.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_011",
+    "heroId": "CardCollect_011",
+    "section": "other_item_icons",
+    "sha256": "25c1d8b92cc1fdd9ea947f2f21db4a2e18948b0bbf86efbc56baf109611472fe",
+    "previewFile": "UT_Item_CardCollect_011.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_012",
+    "heroId": "CardCollect_012",
+    "section": "other_item_icons",
+    "sha256": "66efd0cb6af563e5d59408364f9e808078dfa08e82161b5f9bc138f22d78a759",
+    "previewFile": "UT_Item_CardCollect_012.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_013",
+    "heroId": "CardCollect_013",
+    "section": "other_item_icons",
+    "sha256": "fa6b515c1fd47234045313cb02c70c39876bae500a3c3e2f28981405be97cbdf",
+    "previewFile": "UT_Item_CardCollect_013.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_014",
+    "heroId": "CardCollect_014",
+    "section": "other_item_icons",
+    "sha256": "e2ad44e7f0dbd7f8a08f1a0790aba0b89764eeded67dabfbc21e11b568153e29",
+    "previewFile": "UT_Item_CardCollect_014.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_015",
+    "heroId": "CardCollect_015",
+    "section": "other_item_icons",
+    "sha256": "906a3b36a376caceed6166844de52b435f2f615e370c3cb099d83889e91a8698",
+    "previewFile": "UT_Item_CardCollect_015.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_016",
+    "heroId": "CardCollect_016",
+    "section": "other_item_icons",
+    "sha256": "4f7b4db8a678b95dc31477fe1d543c18c17c57028f9f160662d5e4e0f597914b",
+    "previewFile": "UT_Item_CardCollect_016.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_017",
+    "heroId": "CardCollect_017",
+    "section": "other_item_icons",
+    "sha256": "512c55cd554389676bf65401e2ae70abadcc508e1407bed18f5771dbc869edf6",
+    "previewFile": "UT_Item_CardCollect_017.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_018",
+    "heroId": "CardCollect_018",
+    "section": "other_item_icons",
+    "sha256": "f338e7873ad521d8e4f46d05c93fa2d9686092401f890056a486d54871842b34",
+    "previewFile": "UT_Item_CardCollect_018.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_019",
+    "heroId": "CardCollect_019",
+    "section": "other_item_icons",
+    "sha256": "2a2c2728a9c5c0ae9a4a1e3c5f99a5d9eb32a067ec8553b1063e3d555e8840f4",
+    "previewFile": "UT_Item_CardCollect_019.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_020",
+    "heroId": "CardCollect_020",
+    "section": "other_item_icons",
+    "sha256": "075391489746ef67806ce13b666189aadb05597fbfc49fa0d235ab9c5951cdcc",
+    "previewFile": "UT_Item_CardCollect_020.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_021",
+    "heroId": "CardCollect_021",
+    "section": "other_item_icons",
+    "sha256": "43f416a4023b9659a05c933e656643838cff2387223716370d487a3075ea78e0",
+    "previewFile": "UT_Item_CardCollect_021.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_022",
+    "heroId": "CardCollect_022",
+    "section": "other_item_icons",
+    "sha256": "5b5919dfe370202c89f253a132a82f05a88b520d38ef43975a02c99f1b9da6a2",
+    "previewFile": "UT_Item_CardCollect_022.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_023",
+    "heroId": "CardCollect_023",
+    "section": "other_item_icons",
+    "sha256": "51b59a33ebc4f2ed77fffa53179f2077231656233ee4f606429634a15cc044fc",
+    "previewFile": "UT_Item_CardCollect_023.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_024",
+    "heroId": "CardCollect_024",
+    "section": "other_item_icons",
+    "sha256": "52e863f16c2d80d698d9692782b1ba8216cf7ced830d9a3d722ee3b3fbde6a67",
+    "previewFile": "UT_Item_CardCollect_024.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_025",
+    "heroId": "CardCollect_025",
+    "section": "other_item_icons",
+    "sha256": "ddfebf1db5077aa00021f85662cfd61126aa46d78677787e786b72cf41ccdc6b",
+    "previewFile": "UT_Item_CardCollect_025.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_026",
+    "heroId": "CardCollect_026",
+    "section": "other_item_icons",
+    "sha256": "aa93527f291bddc2a0d1a790b2ae2b472601e5871e44bc22e69b9e7f5c9fb112",
+    "previewFile": "UT_Item_CardCollect_026.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_027",
+    "heroId": "CardCollect_027",
+    "section": "other_item_icons",
+    "sha256": "cf46e9a87692d04dd91646d33017a0284fc708ba5e223ab711eb0a51a35eab37",
+    "previewFile": "UT_Item_CardCollect_027.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_028",
+    "heroId": "CardCollect_028",
+    "section": "other_item_icons",
+    "sha256": "e2aa716532a660bee8da7e5c95237a57491b01ed3509c34dedfe9d530b062a11",
+    "previewFile": "UT_Item_CardCollect_028.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_029",
+    "heroId": "CardCollect_029",
+    "section": "other_item_icons",
+    "sha256": "a28f07e9722b59a8f8bd91e270269ab4276aa39b33b006d7d25876263d917b47",
+    "previewFile": "UT_Item_CardCollect_029.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_030",
+    "heroId": "CardCollect_030",
+    "section": "other_item_icons",
+    "sha256": "2f61e6e0a6bc6a95d231b6237815685169538c52a1b8e651163efd53d622dff6",
+    "previewFile": "UT_Item_CardCollect_030.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_031",
+    "heroId": "CardCollect_031",
+    "section": "other_item_icons",
+    "sha256": "e015d56c2d9f5633744fa4c1a6311d45954ea994d23072253d18c62e27605744",
+    "previewFile": "UT_Item_CardCollect_031.webp"
+  },
+  {
+    "canonical": "UT_Item_CardCollect_032",
+    "heroId": "CardCollect_032",
+    "section": "other_item_icons",
+    "sha256": "8cb7babf4b9330d0fac971ddea208e3c42510b5b28765c30385ea634210623dd",
+    "previewFile": "UT_Item_CardCollect_032.webp"
+  },
+  {
+    "canonical": "UT_Item_Chest_91142",
+    "heroId": "Chest_91142",
+    "section": "other_item_icons",
+    "sha256": "10ac991e5d0b2710d8ee618f80611a7d273e8a1a89a7ca088d1adf66455ac69b",
+    "previewFile": "UT_Item_Chest_91142.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_128_09",
+    "heroId": "Emoji_128_09",
+    "section": "other_item_icons",
+    "sha256": "f051c6b924679d2b3acc46b0615445d15cd2cd8c56b86feeb4f97ec564792cf3",
+    "previewFile": "UT_Item_Emoji_128_09.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_128_10",
+    "heroId": "Emoji_128_10",
+    "section": "other_item_icons",
+    "sha256": "bf421fb243910fa233f2e7ed9ecf0941567bc75d1d6cc61c751163af07c3acc6",
+    "previewFile": "UT_Item_Emoji_128_10.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_128_11",
+    "heroId": "Emoji_128_11",
+    "section": "other_item_icons",
+    "sha256": "2511283efc33f8cf6e7a49d8fd2e1308e44298f1e635419a5a7f948bc4e10119",
+    "previewFile": "UT_Item_Emoji_128_11.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_128_12",
+    "heroId": "Emoji_128_12",
+    "section": "other_item_icons",
+    "sha256": "6447b20ab4d5d413d0275ff13909713b2b97e3dd7f108c9bf051feac9125e97e",
+    "previewFile": "UT_Item_Emoji_128_12.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_306_05_EN",
+    "heroId": "Emoji_306_05_EN",
+    "section": "other_item_icons",
+    "sha256": "578c339dd5ca314a818ef1d69ff8fd7dae6ce4ada6ca939b25726752bc4d0b90",
+    "previewFile": "UT_Item_Emoji_306_05_EN.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_306_05_JP",
+    "heroId": "Emoji_306_05_JP",
+    "section": "other_item_icons",
+    "sha256": "cbb0653029ebe2425e363b5b9bd9011afb0a202cc0e828dfa92355eeb9a1d607",
+    "previewFile": "UT_Item_Emoji_306_05_JP.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_01",
+    "heroId": "Emoji_307_01",
+    "section": "other_item_icons",
+    "sha256": "191d07e547caadd2700df81476c7e859c222fe4eb72e1066341a70353e5e2509",
+    "previewFile": "UT_Item_Emoji_307_01.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_02",
+    "heroId": "Emoji_307_02",
+    "section": "other_item_icons",
+    "sha256": "975ed630dec0708c789476f83a94654bf4a4762d6223633c60765e9365052a50",
+    "previewFile": "UT_Item_Emoji_307_02.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_03",
+    "heroId": "Emoji_307_03",
+    "section": "other_item_icons",
+    "sha256": "ccf1757c423e3403aaf9f972f15a23811a27c978ba705a84a851da56a9f67e6b",
+    "previewFile": "UT_Item_Emoji_307_03.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_04",
+    "heroId": "Emoji_307_04",
+    "section": "other_item_icons",
+    "sha256": "b48cf6204fb75f148b9df006a7e9c8cb5dae0fbcbf795e069b4bc980d93eac68",
+    "previewFile": "UT_Item_Emoji_307_04.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_05",
+    "heroId": "Emoji_307_05",
+    "section": "other_item_icons",
+    "sha256": "83f36916abfc9e3ff60fc0d0a42d584dfb7920ce2e7eae79388c1b549fdfc882",
+    "previewFile": "UT_Item_Emoji_307_05.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_06",
+    "heroId": "Emoji_307_06",
+    "section": "other_item_icons",
+    "sha256": "5c4f5709c6993dc8729f0b1f795f77be3854cb8d2feb0749c4c18991a41ecf09",
+    "previewFile": "UT_Item_Emoji_307_06.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_07",
+    "heroId": "Emoji_307_07",
+    "section": "other_item_icons",
+    "sha256": "905b7558948b90265a44026d9edaed6690488d09f8a9fd5b6c1e4579ca08517e",
+    "previewFile": "UT_Item_Emoji_307_07.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_307_08",
+    "heroId": "Emoji_307_08",
+    "section": "other_item_icons",
+    "sha256": "dcd6cb4647ad7130b40ba6a38807dcf5a185eb718562b0d68971bee5a4196862",
+    "previewFile": "UT_Item_Emoji_307_08.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_01",
+    "heroId": "Emoji_308_01",
+    "section": "other_item_icons",
+    "sha256": "a0c8955e154c711a77776de22a613d149d1cbdf5871b0ec18e91463a678d1588",
+    "previewFile": "UT_Item_Emoji_308_01.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_02",
+    "heroId": "Emoji_308_02",
+    "section": "other_item_icons",
+    "sha256": "ffc1279113da2c5949b71a04279961776170f9d1ff9a44d313cb3d607e14b840",
+    "previewFile": "UT_Item_Emoji_308_02.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_03",
+    "heroId": "Emoji_308_03",
+    "section": "other_item_icons",
+    "sha256": "26ad18a481e4c06299501494e3939e5c91d0d959a97081a011c47531a854c432",
+    "previewFile": "UT_Item_Emoji_308_03.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_04",
+    "heroId": "Emoji_308_04",
+    "section": "other_item_icons",
+    "sha256": "039af0d9f93508e44cd3ccbb8ff5fa4508bbc91be7255e7353fb31c50425c2eb",
+    "previewFile": "UT_Item_Emoji_308_04.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_05",
+    "heroId": "Emoji_308_05",
+    "section": "other_item_icons",
+    "sha256": "c11c0786d9d6d47bb28a36c259df0a4c1ab36b919293abc62745f85b73d655ea",
+    "previewFile": "UT_Item_Emoji_308_05.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_06",
+    "heroId": "Emoji_308_06",
+    "section": "other_item_icons",
+    "sha256": "725a88894c2fe7b22c1b75634bf008e05e33499c1acb572fe19e4651a568d972",
+    "previewFile": "UT_Item_Emoji_308_06.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_07",
+    "heroId": "Emoji_308_07",
+    "section": "other_item_icons",
+    "sha256": "6ddb92972f550e39892adadbbf41ed52585bd6dc6c9815604392825616b48fa1",
+    "previewFile": "UT_Item_Emoji_308_07.webp"
+  },
+  {
+    "canonical": "UT_Item_Emoji_308_08",
+    "heroId": "Emoji_308_08",
+    "section": "other_item_icons",
+    "sha256": "99941e1c22c6eeeb2e2b6b61831d3c107007266044a50a7124a61a924ef678e2",
+    "previewFile": "UT_Item_Emoji_308_08.webp"
+  },
+  {
+    "canonical": "UT_Item_Hero_307",
+    "heroId": "307",
+    "section": "item_icons",
+    "sha256": "59a563cab4dcca14fca366094e584c542d91cb08a212f1d81009bba9803d462e",
+    "previewFile": "UT_Item_Hero_307.webp"
+  },
+  {
+    "canonical": "UT_Item_Hero_308",
+    "heroId": "308",
+    "section": "item_icons",
+    "sha256": "e4a647cf7efe8817c54164e3a6ebc0ad93cb1bdf775d223d5a6a6198ab19440b",
+    "previewFile": "UT_Item_Hero_308.webp"
+  },
+  {
+    "canonical": "UT_Item_KV_76004",
+    "heroId": "76004",
+    "section": "main_background_icon",
+    "sha256": "071242c5545e4465b507e58eb2430b8e080caa49e5b071d3173dfdd31e50369b",
+    "previewFile": "UT_Item_KV_76004.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70204",
+    "heroId": "70204",
+    "section": "account_headshot_icon",
+    "sha256": "dbf5e0f0c79009d1e244750c9434c297c2c75ccf0c6f0ef5c7e7e570b2fef9d7",
+    "previewFile": "UT_Item_PlayerPhoto_70204.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70205",
+    "heroId": "70205",
+    "section": "account_headshot_icon",
+    "sha256": "0cdc691c5c21505b0c20a1c8d868bc3077c975dc461c3cb03e48ccaf9abdd755",
+    "previewFile": "UT_Item_PlayerPhoto_70205.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70211",
+    "heroId": "70211",
+    "section": "account_headshot_icon",
+    "sha256": "36ef998a0491c118fa11744f51d95f8b703aba5faa32169ba34698244c3a9186",
+    "previewFile": "UT_Item_PlayerPhoto_70211.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70212",
+    "heroId": "70212",
+    "section": "account_headshot_icon",
+    "sha256": "4483f45a31843c0f3b543ae61f5be77cd501bac0529fb2531cc6281ff7ef2f25",
+    "previewFile": "UT_Item_PlayerPhoto_70212.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70213",
+    "heroId": "70213",
+    "section": "account_headshot_icon",
+    "sha256": "76a792ee309cf7e48870c8393e7f85c74aa05c7b91417d333cb95a6fd81201af",
+    "previewFile": "UT_Item_PlayerPhoto_70213.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70884",
+    "heroId": "70884",
+    "section": "account_headshot_icon",
+    "sha256": "f2c1f916b0a459a00b0df7272d4c9fb271113da959df60b720eb4e4260a658d2",
+    "previewFile": "UT_Item_PlayerPhoto_70884.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70885",
+    "heroId": "70885",
+    "section": "account_headshot_icon",
+    "sha256": "57d20b9eb0793dfa9988fef517082cbe01c72ca064b1e88a811d4dc52b8ef17e",
+    "previewFile": "UT_Item_PlayerPhoto_70885.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70886",
+    "heroId": "70886",
+    "section": "account_headshot_icon",
+    "sha256": "a11eda07d0428bae82abf7480cc026fa0bb0666614eb3c1c9d53373f23067513",
+    "previewFile": "UT_Item_PlayerPhoto_70886.webp"
+  },
+  {
+    "canonical": "UT_Item_PlayerPhoto_70887",
+    "heroId": "70887",
+    "section": "account_headshot_icon",
+    "sha256": "52e6da2658a17c07288a1303be11de997f6416db38e8ccadafa2fbac1856045b",
+    "previewFile": "UT_Item_PlayerPhoto_70887.webp"
+  },
+  {
+    "canonical": "UT_Item_StandingPainting_125_02",
+    "heroId": "125",
+    "section": "standing_paintings",
+    "sha256": "a5081d494e219744ff28d7cc9aeca87ef1233259f3bc2bf3f551383fd8d03039",
+    "previewFile": "UT_Item_StandingPainting_125_02.webp"
+  },
+  {
+    "canonical": "UT_Item_StandingPainting_128_02",
+    "heroId": "128",
+    "section": "standing_paintings",
+    "sha256": "d060076b28c9f26cc8d9265074d91baa1e0ed0cf7d2f196df131c5e53e0291b4",
+    "previewFile": "UT_Item_StandingPainting_128_02.webp"
+  },
+  {
+    "canonical": "UT_Item_StandingPainting_129_01",
+    "heroId": "129",
+    "section": "standing_paintings",
+    "sha256": "40b697611efee79b69cbf219c894c36d5736a80a44c7ed761c68d53f00bc9ae2",
+    "previewFile": "UT_Item_StandingPainting_129_01.webp"
+  },
+  {
+    "canonical": "UT_Land_307",
+    "heroId": "307",
+    "section": "land",
+    "sha256": "d53a778b52b9a667cce1892b94b05bb10a4ee1fdf88949fd8d71532516646516",
+    "previewFile": "UT_Land_307.webp"
+  },
+  {
+    "canonical": "UT_Land_308",
+    "heroId": "308",
+    "section": "land",
+    "sha256": "060bab6335b51be282c248681914a582fcf5bcd9e5af353d3fdb66e3b583fae2",
+    "previewFile": "UT_Land_308.webp"
+  },
+  {
+    "canonical": "UT_MapEvent_32124",
+    "heroId": "32124",
+    "section": "map_event",
+    "sha256": "a33cacb565e892723a38b26d12d619e943621d0fa4a85065985781d6a80ea662",
+    "previewFile": "UT_MapEvent_32124.webp"
+  },
+  {
+    "canonical": "UT_Monster_Bust_1076_0",
+    "heroId": "1076",
+    "section": "monster_bust",
+    "sha256": "db061519d65d67d0e2b3daaa6875f4b267ee32e180d2434fdd55702f31a7bd47",
+    "previewFile": "UT_Monster_Bust_1076_0.webp"
+  },
+  {
+    "canonical": "UT_Monster_Bust_1077_0",
+    "heroId": "1077",
+    "section": "monster_bust",
+    "sha256": "5c2a2e7fb6b33659dabdffc7b58a99b6d9ff5039a4bdf2295b216c3edcf6daa3",
+    "previewFile": "UT_Monster_Bust_1077_0.webp"
+  },
+  {
+    "canonical": "UT_Monster_Bust_1078_0",
+    "heroId": "1078",
+    "section": "monster_bust",
+    "sha256": "b6ba47c814c7e8309fc68257af16586cce8e652e68a2d869cae7fe24491d0f45",
+    "previewFile": "UT_Monster_Bust_1078_0.webp"
+  },
+  {
+    "canonical": "UT_Monster_Card_1076",
+    "heroId": "1076",
+    "section": "monster_card",
+    "sha256": "7455561cf69dc8a471b5c542e3a0e8aebda47bd022f6a05d559003cac608df0d",
+    "previewFile": "UT_Monster_Card_1076.webp"
+  },
+  {
+    "canonical": "UT_Monster_Card_1077",
+    "heroId": "1077",
+    "section": "monster_card",
+    "sha256": "cef4238a89ff43a627dd14e99969135300a4b2dd346a9298e18e6c0268f77270",
+    "previewFile": "UT_Monster_Card_1077.webp"
+  },
+  {
+    "canonical": "UT_Monster_Card_1078",
+    "heroId": "1078",
+    "section": "monster_card",
+    "sha256": "2ffc59f5658477f9ff36dbce23dd31886086b00d688dfc92b277b6d668de5095",
+    "previewFile": "UT_Monster_Card_1078.webp"
+  },
+  {
+    "canonical": "UT_Platform_307",
+    "heroId": "307",
+    "section": "platform",
+    "sha256": "2e5c523bfccab9d7bd28e4c8d8a5f277f3d8dff0d45ddd7387178836c34e453f",
+    "previewFile": "UT_Platform_307.webp"
+  },
+  {
+    "canonical": "UT_Platform_308",
+    "heroId": "308",
+    "section": "platform",
+    "sha256": "4b265ff9f93ff33dd9dd8564f515f99f592a9290d58796adc93bfac7203f7be9",
+    "previewFile": "UT_Platform_308.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_610151",
+    "heroId": "610151",
+    "section": "product_recommendation",
+    "sha256": "209189cc82fc20d915542374509200a6e98ca9f8b237ad370bfa7f65420a5482",
+    "previewFile": "UT_ProductRecommendation_610151.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_610152",
+    "heroId": "610152",
+    "section": "product_recommendation",
+    "sha256": "b0c7a088121c229dca2bf766a160789679dfc719acd01e06ed374f0fc57e66b9",
+    "previewFile": "UT_ProductRecommendation_610152.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_610152_sfw",
+    "heroId": "610152",
+    "section": "product_recommendation",
+    "sha256": "f361d5280d481caae9a5db5e45e1bb0773c11126b864848f05f1d5eaa744f01d",
+    "previewFile": "UT_ProductRecommendation_610152_sfw.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_611120",
+    "heroId": "611120",
+    "section": "product_recommendation",
+    "sha256": "a9f9bcac477f18564c56cc3be6d6f0e08aaa1e7011d630b39175212a9f3f5511",
+    "previewFile": "UT_ProductRecommendation_611120.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612080",
+    "heroId": "612080",
+    "section": "product_recommendation",
+    "sha256": "a49577d511a463c86bd5f5d101ef18f35f4d8d37e8b09b0689416b2ba2570a22",
+    "previewFile": "UT_ProductRecommendation_612080.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612080_sfw",
+    "heroId": "612080",
+    "section": "product_recommendation",
+    "sha256": "e7d429d2eb579aea654eb702f82467956bec61dcdabc047c77ba8180befa38ee",
+    "previewFile": "UT_ProductRecommendation_612080_sfw.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612081_CN",
+    "heroId": "612081_CN",
+    "section": "product_recommendation",
+    "sha256": "f895565959f03037b5120f8b1bf470e53c6ecb12df56682dfe7c79133960b6d7",
+    "previewFile": "UT_ProductRecommendation_612081_CN.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612082_CN",
+    "heroId": "612082_CN",
+    "section": "product_recommendation",
+    "sha256": "bb2aca1ed56a145c0839a3d1aab94cf1ed24c59919651378934733e56cfb9e69",
+    "previewFile": "UT_ProductRecommendation_612082_CN.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612083",
+    "heroId": "612083",
+    "section": "product_recommendation",
+    "sha256": "12792423f1c373737db995e4ca8824aadc8ea4708db1b2f2f9667fe59288eec1",
+    "previewFile": "UT_ProductRecommendation_612083.webp"
+  },
+  {
+    "canonical": "UT_ProductRecommendation_612084",
+    "heroId": "612084",
+    "section": "product_recommendation",
+    "sha256": "c5448d3725dc0c289dd42af85c46fcc2796c889c79ac3ec14d85078f417528c8",
+    "previewFile": "UT_ProductRecommendation_612084.webp"
+  },
+  {
+    "canonical": "UT_Relic_50097",
+    "heroId": "50097",
+    "section": "relic",
+    "sha256": "620d999d818d1042432ffcf4fe13d7d26d1c772ccc2d36b9b098accafc1ce113",
+    "previewFile": "UT_Relic_50097.webp"
+  },
+  {
+    "canonical": "UT_Relic_50098",
+    "heroId": "50098",
+    "section": "relic",
+    "sha256": "e695f6e459cfc2a8e715a6dd1b15407784c77f61014013d5e115a510253efd01",
+    "previewFile": "UT_Relic_50098.webp"
+  },
+  {
+    "canonical": "UT_Relic_50099",
+    "heroId": "50099",
+    "section": "relic",
+    "sha256": "40f878e31dd102d4ff32810b62b4fc784cf1619a42005089c4eb32dd94bd41ed",
+    "previewFile": "UT_Relic_50099.webp"
+  },
+  {
+    "canonical": "UT_Relic_50100",
+    "heroId": "50100",
+    "section": "relic",
+    "sha256": "02468c5f68de127feaf54c0b705bc68c25be4523305c8655a91885fc3a60dd8d",
+    "previewFile": "UT_Relic_50100.webp"
+  },
+  {
+    "canonical": "UT_Relic_50101",
+    "heroId": "50101",
+    "section": "relic",
+    "sha256": "e610fdfaab5ee1b7de58469ddadbe92e84c56d6614c71026f30feb1e8f2a9d40",
+    "previewFile": "UT_Relic_50101.webp"
+  },
+  {
+    "canonical": "UT_Relic_50102",
+    "heroId": "50102",
+    "section": "relic",
+    "sha256": "51b83fb491abb2769b5a5619856a6737a6adab2079e7a53d527b28d28f0e7878",
+    "previewFile": "UT_Relic_50102.webp"
+  },
+  {
+    "canonical": "UT_Relic_50103",
+    "heroId": "50103",
+    "section": "relic",
+    "sha256": "637e9c9e9bb2e85bad9af93b3cd35a8a4a1498e3576bf36142a6c66cfc7cc757",
+    "previewFile": "UT_Relic_50103.webp"
   }
 ]

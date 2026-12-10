@@ -22,6 +22,28 @@ fn empty_index_offers_registered_parts_and_entities_without_scan() {
         .entities
         .iter()
         .any(|entity| entity.category == "heroes" && entity.id == "101"));
+    for section in ["card2", "thin_card"] {
+        assert!(result
+            .facets
+            .sections
+            .iter()
+            .any(|part| part.category == "monsters" && part.key == section));
+        assert!(result
+            .facets
+            .sections
+            .iter()
+            .any(|part| part.category == "heroes" && part.key == section));
+    }
+    assert!(result
+        .facets
+        .entities
+        .iter()
+        .any(|entity| entity.category == "monsters" && entity.id == "1061"));
+    assert!(!result
+        .facets
+        .entities
+        .iter()
+        .any(|entity| entity.category == "heroes" && entity.id == "1061"));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
 //! 修改日期：2026-11-27。资源事务提交同样核验现存索引格式，保留未知格式原文。
+//! Modified by OpenAI - 2026-12-10。公共资料检查偏好独立于软件更新设置。
 use crate::*;
 
 /* ============ 数据目录（便携） ============ */
@@ -349,6 +350,11 @@ pub(crate) struct Settings {
     /// 上一次成功检查更新的时间（Unix 秒，前端用来做节流）。
     #[serde(default)]
     pub(crate) update_last_checked_at: Option<u64>,
+    /// 独立资料自动检查只查询轻量清单，不自动安装软件或修改游戏。
+    #[serde(default = "default_true")]
+    pub(crate) resource_index_auto_check: bool,
+    #[serde(default)]
+    pub(crate) resource_index_interval_minutes: Option<u32>,
 }
 
 #[cfg(test)]
@@ -365,6 +371,11 @@ pub(crate) fn normalized_update_interval_minutes(raw: u64) -> u32 {
 }
 
 impl Settings {
+    pub(crate) fn resource_index_interval_minutes(&self) -> u32 {
+        self.resource_index_interval_minutes
+            .map(|value| normalized_update_interval_minutes(value.into()))
+            .unwrap_or(60)
+    }
     /// 新分钟字段优先；旧小时值保持原有实际时长，不直接重新解释单位。
     pub(crate) fn update_interval_minutes(&self) -> u32 {
         self.update_interval_minutes

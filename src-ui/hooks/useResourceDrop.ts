@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 悬停只命中鼠标下的元素，松开后才为没有明确部位的 PNG 匹配归属。修改于 2026-12-01。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,9 +12,11 @@ import {
   type DropEvent,
 } from "../core/domain/dropImport";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
+import type { CatalogView } from "../core/ipc/generated/CatalogView";
 
 type Options = {
   resources: ResourceRecord[];
+  catalog?: CatalogView;
   route: string;
   blocked: boolean;
   onUnknown: (paths: string[], packages: string[]) => void;
@@ -155,7 +158,10 @@ export function useResourceDrop(options: Options) {
         );
         return;
       }
-      const target = row && rowTarget(row);
+      // 整批识别和明确落点固定同一快照；等待期间目录改变就要求重新识别。
+      const selection = current.current;
+      const catalogRevision = selection.catalog?.revision;
+      const target = row && rowTarget(row, catalogRevision);
       const release = appService.beginFileIntake();
       if (!release) return;
       setImporting(true);
@@ -168,9 +174,13 @@ export function useResourceDrop(options: Options) {
             ? []
             : paths.filter((path) => /\.png$/i.test(path));
           const matches = images.length
-            ? await appService.matchDrop(images)
+            ? await appService.matchDrop(images, catalogRevision)
             : [];
           if (stale()) return;
+          if (catalogRevision !== current.current.catalog?.revision) {
+            current.current.notice("资源索引已更新，请重新拖入以识别归属");
+            return;
+          }
           if (blocked()) {
             current.current.notice("请先完成当前对话框或导入");
             return;
@@ -179,7 +189,9 @@ export function useResourceDrop(options: Options) {
             paths,
             matches,
             target,
-            current.current.resources,
+            selection.resources,
+            selection.catalog?.matchingRules,
+            catalogRevision,
           );
           const messages = plan.diagnostics
             .filter((d) => d.status !== "matched")
@@ -209,6 +221,7 @@ export function useResourceDrop(options: Options) {
                 signal,
                 undefined,
                 {
+                  catalogRevision,
                   onComplete: (task) => {
                     void syncTaskCompletion(client, task).catch((error) => {
                       if (!stale())

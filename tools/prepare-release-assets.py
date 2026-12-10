@@ -251,13 +251,15 @@ def cnb_documents(repo, version, preview_info, previews_only=False):
     if preview_info:
         tag, manifests, _, provenance = preview_info
         retained = len(provenance["retainedLegacy"])
+        published = len(provenance.get("retainedPublished", []))
+        refreshed = provenance["official"]
         game = provenance["gameVersion"]
         current_manifest = next(iter(manifests))
         text = section("原图预览", f"""## 原图预览
 
 [完整 {tag} 预览包](bundles/{tag}/)使用质量 50 的有损 WebP，保留原图尺寸和透明通道。当前客户端读取 "{current_manifest}"，旧客户端继续读取对应的固定资源集合清单 "preview-manifest-v4.json" 或 "preview-manifest.json"。
 
-预览版本独立于应用版本。{retained} 个历史项目沿用已核验的旧预览，其他原图来自游戏 {game} 的提取结果。
+预览版本独立于应用版本。本轮核验并压缩 {refreshed} 张游戏 {game} 的来源 PNG，复用 {published} 张已发布预览及 {retained} 张旧兼容预览。来源缓存只覆盖部分内容，未取得名称的资源按编号展示。
 """)
         documents["bundles/README.md"] = f"""# 原图预览
 

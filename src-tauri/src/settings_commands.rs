@@ -1,4 +1,5 @@
 //! Settings and preset commands. Persistent settings remain owned by Library.
+//! Modified by OpenAI - 2026-12-10。索引更新检查偏好保持独立持久化。
 
 use crate::{load_library, save_library, AppState, Settings};
 
@@ -109,6 +110,16 @@ fn settings_set_inner(patch: serde_json::Value) -> Result<Settings, String> {
         }
         if let Some(v) = o.get("updateAutoCheck").and_then(|v| v.as_bool()) {
             lib.settings.update_auto_check = v;
+        }
+        if let Some(v) = o.get("resourceIndexAutoCheck").and_then(|v| v.as_bool()) {
+            lib.settings.resource_index_auto_check = v;
+        }
+        if let Some(v) = o
+            .get("resourceIndexIntervalMinutes")
+            .and_then(|v| v.as_u64())
+        {
+            lib.settings.resource_index_interval_minutes =
+                Some(crate::normalized_update_interval_minutes(v));
         }
         if let Some(v) = o.get("updateIntervalMinutes").and_then(|v| v.as_u64()) {
             lib.settings.update_interval_minutes =

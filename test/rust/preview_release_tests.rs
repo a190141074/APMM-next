@@ -1,7 +1,52 @@
 //! 预览发布协议回归；真实包安装只在显式指定的独立数据目录执行。
 //! 修改日期：2026-11-28。适配 ZIP 名称解码的借用生命周期。
 //! 修改日期：2026-12-03。覆盖预览清单择源与分包版本校验，按被测清单验证安装版本。
+//! Modified by OpenAI - 2026-12-10。无预览的新条目不清空旧目录与分包库存。
 use crate::*;
+
+#[test]
+fn new_catalog_entry_with_preview_false_preserves_existing_preview_inventory() {
+    let inventory = |snapshot| {
+        tauri::async_runtime::block_on(crate::resource_index::scope(
+            std::sync::Arc::new(snapshot),
+            async {
+                (
+                    expected_preview_files(),
+                    expected_preview_files_for_bundle("heroes-cards"),
+                )
+            },
+        ))
+    };
+    let seed = crate::resource_index::catalog::seed();
+    let before = inventory(seed.clone());
+    assert!(!before.0.is_empty() && !before.1.is_empty());
+    let mut data = seed.data;
+    let mut row = data
+        .resources
+        .iter()
+        .find(|row| row.canonical == "UT_Hero_Card2_101")
+        .unwrap()
+        .clone();
+    row.entity_id = "997".into();
+    row.canonical = "UT_Hero_Card2_997".into();
+    row.full_name = row.canonical.clone();
+    row.application_slot = row.canonical.clone();
+    row.key = format!("card2/{}", row.canonical);
+    row.group_key = row.key.clone();
+    data.manifest.push(serde_json::json!({"heroId":"997","section":"card2","canonical":row.canonical,"preview":false}));
+    data.resources.push(row);
+    let next = crate::resource_index::catalog::build("preview-b", 2, data).unwrap();
+    assert!(next
+        .preview_file("997", "card2", "UT_Hero_Card2_997")
+        .is_none());
+    let after = inventory(next);
+    assert_eq!(after.0.len(), before.0.len());
+    assert_eq!(after.1.len(), before.1.len());
+    assert_eq!(
+        sha256_bytes(&serde_json::to_vec(&after).unwrap()),
+        sha256_bytes(&serde_json::to_vec(&before).unwrap())
+    );
+}
 
 fn preview_manifest_fixture(versions: [&str; 2], top_level: Option<&str>) -> RemotePreviewManifest {
     let mut value = serde_json::json!({

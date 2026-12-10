@@ -1,4 +1,5 @@
 // Modified by OpenAI - 2026-12-01
+// Modified by OpenAI - 2026-12-10。
 import { classifyImageRow } from "../core/domain/importClassification";
 // 导入导出向导管理临时队列；任务完成后才展示真实统计，关闭时释放未提交队列。
 import { useState, useEffect, useRef } from "react";
@@ -49,6 +50,7 @@ function LegacyPackageDialog({
   const [password, setPassword] = useState("");
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const queue = useRef("");
+  const queueRevision = useRef<string>();
   const waiting = useRef(false);
   const abort = useRef(new AbortController());
   const [rows, setRows] = useState<any[]>([]);
@@ -110,6 +112,7 @@ function LegacyPackageDialog({
           if (packages.length) {
             const begin = await api.command(IPC.package_import_queue_begin);
             queue.current = begin.queueId;
+            queueRevision.current = begin.catalogRevision;
             try {
               for (const path of packages)
                 await api.command(IPC.package_import_queue_add, {
@@ -119,11 +122,15 @@ function LegacyPackageDialog({
                     password: passwords[path] || password,
                   },
                 });
-              previews = (
-                await api.command(IPC.package_import_queue_preview, {
+              const preview = await api.command(
+                IPC.package_import_queue_preview,
+                {
                   args: { queueId: begin.queueId },
-                })
-              ).files;
+                },
+              );
+              previews = preview.files;
+              queueRevision.current =
+                preview.catalogRevision ?? queueRevision.current;
             } catch (e) {
               await api.command(IPC.package_import_queue_cancel, {
                 args: { queueId: begin.queueId },
@@ -161,13 +168,14 @@ function LegacyPackageDialog({
       await refreshImportSelection(
         _next,
         async () => {
-          const nextRows: any[] = queue.current
-            ? (
-                await api.command(IPC.package_import_queue_preview, {
-                  args: { queueId: queue.current },
-                })
-              ).files
-            : [];
+          const preview = queue.current
+            ? await api.command(IPC.package_import_queue_preview, {
+                args: { queueId: queue.current },
+              })
+            : undefined;
+          const nextRows: any[] = preview?.files ?? [];
+          queueRevision.current =
+            preview?.catalogRevision ?? queueRevision.current;
           const images = rows.filter((row) => row.path);
           if (images.length) {
             const checked = await api.command(IPC.images_inspect, {
@@ -281,6 +289,7 @@ function LegacyPackageDialog({
           if (queue.current && packages.length) {
             const task = await runTask("package-commit", {
               queueId: queue.current,
+              catalogRevision: queueRevision.current,
               items: packages.map((x) => ({
                 id: x.id,
                 applyMode: apply ? "applyAll" : "importOnly",

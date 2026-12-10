@@ -2,6 +2,15 @@
 use super::*;
 
 #[test]
+fn workshop_analysis_returns_the_catalog_revision_used_for_its_plan() {
+    let plan = plan::build(Work::default(), &Library::default()).unwrap();
+    assert_eq!(
+        serde_json::to_value(plan).unwrap()["catalogRevision"].as_str(),
+        Some(crate::resource_index::current().revision.as_str())
+    );
+}
+
+#[test]
 #[ignore = "需要独立 ASTRAL_DEV_DATA_DIR，使用 --include-ignored 验收"]
 fn workshop_import_only_preserves_game_and_rolls_back_failed_apply() {
     assert!(
@@ -45,12 +54,20 @@ fn workshop_import_only_preserves_game_and_rolls_back_failed_apply() {
     assert!(resource.active_hash.is_none());
     let plan = plan::build(work.clone(), &installed).unwrap();
     let mut request = plan::InstallRequest {
+        catalog_revision: plan.catalog_revision.clone(),
         id: work.id.clone(),
         work_fingerprint: plan.work_fingerprint.clone(),
         local_fingerprint: plan.local_fingerprint.clone(),
         apply_files: vec![],
     };
     assert!(plan::validate(&request, &plan).is_ok());
+    request.catalog_revision = Some("outdated-analysis".into());
+    assert!(plan::validate(&request, &plan)
+        .unwrap_err()
+        .contains("资源索引已更新"));
+    request.catalog_revision = None;
+    assert!(plan::validate(&request, &plan).is_ok());
+    request.catalog_revision = plan.catalog_revision.clone();
     request.apply_files = work.files.iter().map(|file| file.name.clone()).collect();
     assert!(plan::validate(&request, &plan).is_err());
     request.apply_files = vec![work.files[0].name.clone()];

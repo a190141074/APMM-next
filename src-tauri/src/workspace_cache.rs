@@ -1,4 +1,5 @@
 //! 展示快照的派生缓存和版本事件；资源库仍是唯一可写状态，发布前核对库版本。
+//! Modified by OpenAI - 2026-12-10。目录修订参与缓存身份，过期构建不发布。
 use crate::dto::{ResourceAction, WorkspaceDelta, WorkspaceSnapshot};
 use crate::file_verification::{library_token, write_cache};
 use crate::management_types::ResourceSlot;
@@ -28,6 +29,7 @@ fn state() -> &'static Mutex<Option<Saved>> {
 fn key(lib: &Library) -> String {
     let mut hasher = Sha256::new();
     hasher.update(env!("CARGO_PKG_VERSION"));
+    hasher.update(crate::resource_index::current().revision.as_bytes());
     hasher.update(data_dir().to_string_lossy().as_bytes());
     for dir in std::iter::once(data_dir().join("assets/maps")).chain(outimg_dirs(&lib.settings)) {
         hasher.update(dir.to_string_lossy().as_bytes());
@@ -86,7 +88,9 @@ pub(crate) fn delta(old: &WorkspaceSnapshot, next: &WorkspaceSnapshot) -> Worksp
             || old.data_dir != next.data_dir
             || old.game_dir != next.game_dir
             || old.migrated != next.migrated
-            || old.version != next.version,
+            || old.version != next.version
+            || old.catalog.as_ref().map(|catalog| &catalog.revision)
+                != next.catalog.as_ref().map(|catalog| &catalog.revision),
     }
 }
 
@@ -195,6 +199,14 @@ fn advance(
     if token != before_token || saved.snapshot.version != env!("CARGO_PKG_VERSION") {
         return None;
     }
+    if saved
+        .snapshot
+        .catalog
+        .as_ref()
+        .is_some_and(|catalog| catalog.revision != crate::resource_index::latest_revision())
+    {
+        return None;
+    }
     let next_key = format!("{next_token}:{environment}");
     let change = edit(&mut saved.snapshot)?;
     saved.key = next_key;
@@ -208,6 +220,8 @@ pub(crate) fn get(
     revalidate: bool,
 ) -> Result<WorkspaceSnapshot, String> {
     if !revalidate {
+        let _catalog_pin = crate::resource_index::pin_current();
+        let catalog_revision = crate::resource_index::current().revision.clone();
         let lib = {
             let _lock = mutation.lock().map_err(|_| "库写入锁不可用")?;
             load_library()
@@ -218,7 +232,9 @@ pub(crate) fn get(
             .lock()
             .map_err(|_| "展示缓存锁不可用")?
             .as_ref()
-            .filter(|s| s.key == cache_key)
+            .filter(|s| {
+                s.key == cache_key && catalog_revision == crate::resource_index::latest_revision()
+            })
         {
             return Ok(saved.snapshot.clone());
         }
@@ -229,6 +245,8 @@ pub(crate) fn get(
         .lock()
         .map_err(|_| "工作区构建锁不可用")?;
     for _ in 0..3 {
+        let _catalog_pin = crate::resource_index::pin_current();
+        let catalog_revision = crate::resource_index::current().revision.clone();
         let lib = {
             let _lock = mutation.lock().map_err(|_| "库写入锁不可用")?;
             load_library()
@@ -240,14 +258,19 @@ pub(crate) fn get(
                 .lock()
                 .map_err(|_| "展示缓存锁不可用")?
                 .as_ref()
-                .filter(|s| s.key == cache_key)
+                .filter(|s| {
+                    s.key == cache_key
+                        && catalog_revision == crate::resource_index::latest_revision()
+                })
             {
                 return Ok(saved.snapshot.clone());
             }
         }
         let mut next = crate::workspace::snapshot_from_library(&lib);
         let guard = mutation.lock().map_err(|_| "库写入锁不可用")?;
-        if library_token(&load_library()) != token {
+        if library_token(&load_library()) != token
+            || catalog_revision != crate::resource_index::latest_revision()
+        {
             continue;
         }
         let mut cache = state().lock().map_err(|_| "展示缓存锁不可用")?;

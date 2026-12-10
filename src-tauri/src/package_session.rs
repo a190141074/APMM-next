@@ -1,4 +1,5 @@
 //! 将已经解密并验证的队列载荷保存为会话副本；不保存密码，也不信任会话中的任意文件路径。
+//! Modified by OpenAI - 2026-12-10。恢复队列保留原分析资料修订。
 // 修改记录：2026-11-27，旧会话恢复也必须持有可信进程内队列。
 use super::*;
 
@@ -15,6 +16,8 @@ pub(super) struct SavedFile {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SavedQueue {
     id: String,
+    #[serde(default)]
+    catalog_revision: Option<String>,
     files: Vec<SavedFile>,
     application_states: Vec<PackageApplicationState>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -59,6 +62,7 @@ fn prepare_queue(queue: &PackageImportQueue) -> Result<(SavedQueue, Vec<u8>), St
     let publications = publication_metadata::compact(files.iter_mut().map(|file| &mut file.meta))?;
     let saved = SavedQueue {
         id: queue.id.clone(),
+        catalog_revision: Some(queue.catalog_revision.clone()),
         files,
         application_states: queue.application_states.clone(),
         sources: queue.sources.clone(),
@@ -230,6 +234,12 @@ pub(crate) fn unlock(
     passwords: &HashMap<String, String>,
 ) -> Result<(), String> {
     let saved = read_saved(id, directory)?;
+    let catalog_revision = saved
+        .catalog_revision
+        .clone()
+        .unwrap_or_else(|| crate::resource_index::current().revision.clone());
+    // 原包的即时认证也使用原分析规则，不能等载荷恢复时才固定资料。
+    let _catalog = crate::resource_index::pin_revision(&catalog_revision)?;
     if saved.sources.is_empty() {
         return Err("会话缺少可验证的原包来源，请重新创建".into());
     }
@@ -245,6 +255,11 @@ fn restore_saved(
     directory: &Path,
     state: &Arc<Mutex<Option<PackageImportQueue>>>,
 ) -> Result<(), String> {
+    let catalog_revision = saved
+        .catalog_revision
+        .clone()
+        .unwrap_or_else(|| crate::resource_index::current().revision.clone());
+    let _catalog = crate::resource_index::pin_revision(&catalog_revision)?;
     let id = saved.id.clone();
     let images = publication_metadata::images(saved.files.iter().map(|file| &file.meta))?;
     let mut total_bytes = images.values().map(|image| image.bytes).sum::<u64>();
@@ -291,6 +306,7 @@ fn restore_saved(
     }
     *slot = Some(PackageImportQueue {
         id: saved.id,
+        catalog_revision,
         files,
         application_states: saved.application_states,
         sources: saved.sources,
@@ -310,6 +326,7 @@ pub(crate) fn test_session_queue(
     let meta:PackageFileMeta=serde_json::from_value(serde_json::json!({"category":"heroes","entityId":"cursor","sectionKey":"cursor","canonical":"cursor_up","hash":sha256_bytes(&bytes),"ext":".png","sourceName":"cursor_up.png","wasEnabled":false})).map_err(|e|e.to_string())?;
     *state.lock().unwrap() = Some(PackageImportQueue {
         id: id.clone(),
+        catalog_revision: crate::resource_index::current().revision.clone(),
         files: vec![QueuedPackageFile {
             id: format!("{id}:0"),
             meta,

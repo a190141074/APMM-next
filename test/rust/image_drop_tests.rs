@@ -17,11 +17,15 @@ fn explicit_drop_landing_wins_over_filename_and_matches_without_reading_files() 
             .canonical,
         "cursor_down"
     );
-    let matches = images_match_drop(vec![
-        "B:/does-not-exist/cursor_up.png".into(),
-        "unknown.png".into(),
-        "cursor_up.jpg".into(),
-    ]);
+    let matches = images_match_drop(
+        vec![
+            "B:/does-not-exist/cursor_up.png".into(),
+            "unknown.png".into(),
+            "cursor_up.jpg".into(),
+        ],
+        None,
+    )
+    .unwrap();
     assert_eq!(matches[0].target.as_ref().unwrap().canonical, "cursor_up");
     assert!(matches[1].target.is_none() && matches[2].target.is_none());
     assert!(resolve("unknown.png", "hash", None, true).is_err());

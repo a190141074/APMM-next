@@ -1,8 +1,28 @@
+// Modified by OpenAI - 2026-12-10
 import { describe, expect, it, vi } from "vitest";
 vi.mock("../../../../src-ui/core/services/app", () => ({ appService: {} }));
 import { createAssetWorkbenchService } from "../../../../src-ui/core/services/assetWorkbench";
 
 describe("图片工作台服务边界", () => {
+  it("查询和范围任务固定同一公共目录修订", async () => {
+    const command = vi.fn(async () => ({}));
+    const task = vi.fn(async () => "task-b");
+    const api = createAssetWorkbenchService(
+      { command, task } as never,
+      "catalog-b",
+    );
+    await api.query({ sections: ["new_part"] });
+    await api.prepareScope([{ sections: ["new_part"] }]);
+    expect(command).toHaveBeenCalledWith("asset_workbench_query", {
+      query: { sections: ["new_part"], offset: 0, limit: 72 },
+      catalogRevision: "catalog-b",
+    });
+    expect(task).toHaveBeenCalledWith("aux-run", "加载所选范围", {
+      command: "prepare-selection",
+      queries: [{ sections: ["new_part"] }],
+      catalogRevision: "catalog-b",
+    });
+  });
   it("查询和更新检查都是只读命令，不会自动扫描", async () => {
     const command = vi.fn(async () => ({}));
     const task = vi.fn();
@@ -68,8 +88,16 @@ describe("图片工作台服务边界", () => {
       { category: "cards", search: "新卡面" },
     ];
     expect(task.mock.calls).toEqual([
-      ["aux-run", "加载所选范围", { command: "prepare-selection", queries: clean }],
-      ["aux-run", "提取所选范围", { command: "extract-scope", queries: clean, excludedIds: ["skip-1"] }],
+      [
+        "aux-run",
+        "加载所选范围",
+        { command: "prepare-selection", queries: clean },
+      ],
+      [
+        "aux-run",
+        "提取所选范围",
+        { command: "extract-scope", queries: clean, excludedIds: ["skip-1"] },
+      ],
     ]);
     expect(command).not.toHaveBeenCalled();
   });

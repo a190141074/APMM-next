@@ -25,6 +25,7 @@ description: '维护 APMM Next 的 Rust、Tauri 2、React 模组管理器。用�
 | 测试组织、新增测试、夹具与验收入口迁移 | `test/README.md`、`docs/CONTRIBUTING.md` |
 | 环境、预览、AI 自测、用户验收与报告 | `docs/CONTRIBUTING.md`、`references/workflows.md` |
 | 更新器、升级与启动 | `docs/UPDATING.md`、`references/updates-and-startup.md` |
+| 独立资源索引、公共身份及资产/裁切/布局互联 | `docs/RESOURCE-INDEX.md`；区分程序能力、签名资料与预览内容，资料更新不改用户 Library，自动关联必须核对来源修订与摘要 |
 | 版本目录、包、清单、压缩预览、CNB/GitHub 发布 | `docs/RELEASING.md`、`references/releases-and-preview.md` |
 | 旧客户端检测不到新版本、旧资产清理 | `docs/RELEASING.md` 的“发行完成与中断接续”“旧资产引用审查与清理”，以及 `docs/UPDATING.md` |
 | 资源页、APX 与已知行为边界 | `references/ui-and-data.md` |

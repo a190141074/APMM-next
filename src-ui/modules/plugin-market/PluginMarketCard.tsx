@@ -1,4 +1,5 @@
 // 插件市场统一详情入口与版本展示。修改日期：2026-11-28。
+// Modified by OpenAI - 2026-12-10。发布状态与本地安装状态分别展示。
 import { useState, type ReactNode } from "react";
 import { Badge, Modal } from "../../shared/Ui";
 
@@ -13,6 +14,7 @@ export function PluginMarketCard({
   details,
   version,
   availableVersion,
+  unpublished = false,
   meta,
   actions,
   children,
@@ -26,6 +28,7 @@ export function PluginMarketCard({
   details?: string;
   version?: string;
   availableVersion?: string;
+  unpublished?: boolean;
   meta: ReactNode;
   actions: ReactNode;
   children?: ReactNode;
@@ -36,9 +39,12 @@ export function PluginMarketCard({
       <header>
         <small className="eyebrow">{category}</small>
         <div className="plugin-market-versions" aria-label="版本信息">
+          {unpublished && <Badge tone="warning">敬请期待</Badge>}
           {version && <Badge tone="accent">已装 v{version}</Badge>}
           {availableVersion && <Badge>可用 v{availableVersion}</Badge>}
-          {!version && !availableVersion && <Badge>版本待检查</Badge>}
+          {!unpublished && !version && !availableVersion && (
+            <Badge>版本待检查</Badge>
+          )}
         </div>
       </header>
       <div className="plugin-market-card-body">

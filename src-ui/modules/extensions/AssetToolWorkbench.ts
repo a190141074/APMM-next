@@ -1,15 +1,17 @@
+// Modified by OpenAI - 2026-12-10
 // 页面只持有筛选与待处理选择，后台任务生命周期由宿主维护；修改于 2026-11-28。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTasks, useWorkspace } from "../../hooks/useApp";
 import { appService } from "../../core/services/app";
-import { assetWorkbenchService as service } from "../../core/services/assetWorkbench";
+import { createAssetWorkbenchService } from "../../core/services/assetWorkbench";
 import { resolveAssetScopePlan } from "../../core/services/assetScopePlan";
 import { activeTask } from "../../core/domain/tasks";
 import {
   ASSET_PAGE_SIZE,
   ASSET_TOOL_DEFAULT_SCOPE_KEY,
   addAssetSelection,
+  assetCategoryOptions,
   assetDefaultCategory,
   assetNavigationQuery,
   assetScopeQueries,
@@ -41,10 +43,22 @@ const newId = () =>
 export function useAssetToolWorkbench() {
   const client = useQueryClient();
   const workspace = useWorkspace();
+  const revisionKey = workspace.data?.catalog?.revision
+    ? [workspace.data.catalog.revision]
+    : [];
+  const service = useMemo(
+    () =>
+      createAssetWorkbenchService(
+        appService,
+        workspace.data?.catalog?.revision,
+      ),
+    [workspace.data?.catalog?.revision],
+  );
   const tasks = useTasks();
   const [query, setQueryState] = useState<AssetQuery>(() => {
     const category = assetDefaultCategory(
       localStorage.getItem(ASSET_TOOL_DEFAULT_SCOPE_KEY),
+      workspace.data?.catalog?.sections,
     );
     return category ? { category } : {};
   });
@@ -71,7 +85,7 @@ export function useAssetToolWorkbench() {
   const seen = useRef(new Set<string>());
   const requestRevision = useRef(0);
   const catalog = useQuery({
-    queryKey: [...queryPrefix, "catalog", query, page],
+    queryKey: [...queryPrefix, "catalog", ...revisionKey, query, page],
     queryFn: () =>
       service.query({
         ...query,
@@ -79,11 +93,16 @@ export function useAssetToolWorkbench() {
         limit: ASSET_PAGE_SIZE,
       }),
     enabled: appService.native,
-    placeholderData: (old) => old,
+    // 翻页保留旧结果，公共目录切换时不能把旧目录结果显示成新资料。
+    placeholderData: (old, previous) =>
+      workspace.data?.catalog?.revision &&
+      previous?.queryKey[2] !== workspace.data.catalog.revision
+        ? undefined
+        : old,
     refetchOnWindowFocus: false,
   });
   const check = useQuery({
-    queryKey: [...queryPrefix, "check"],
+    queryKey: [...queryPrefix, "check", ...revisionKey],
     queryFn: service.check,
     enabled: appService.native,
     staleTime: 30000,
@@ -96,7 +115,13 @@ export function useAssetToolWorkbench() {
     refetchOnWindowFocus: false,
   });
   const focusQuery = useQuery({
-    queryKey: [...queryPrefix, "focus", focused?.id, catalog.data?.scannedAt],
+    queryKey: [
+      ...queryPrefix,
+      "focus",
+      ...revisionKey,
+      focused?.id,
+      catalog.data?.scannedAt,
+    ],
     queryFn: () => service.query({ ids: [focused!.id], limit: 1 }),
     enabled: appService.native && !!focused,
     refetchOnWindowFocus: false,
@@ -140,14 +165,18 @@ export function useAssetToolWorkbench() {
   const scopedSupported = !!check.data?.scopedExtraction && supported;
   const scopeQueries = splitAssetDiscoveryQueries(
     assetSelectionQueries(query, ranges, manualIds),
+    workspace.data?.catalog?.sections,
   );
   const hasDirection = scopeQueries.every(assetHasDirection);
-  const requiresDiscovery = assetRequiresDiscovery(scopeQueries);
+  const requiresDiscovery = assetRequiresDiscovery(
+    scopeQueries,
+    workspace.data?.catalog?.sections,
+  );
   const discoveryHint =
     "界面与未分类图片需显式扫描全部图片（较慢）以发现素材；已有清单可直接提取。";
   const scopeStatusSupported = scopeQueries.every(
     (value) =>
-      assetRequiresDiscovery([value]) ||
+      assetRequiresDiscovery([value], workspace.data?.catalog?.sections) ||
       !value.status ||
       value.status === "all",
   );
@@ -235,7 +264,13 @@ export function useAssetToolWorkbench() {
     return () => {
       requestRevision.current++;
     };
-  }, [ranges, data.catalogFingerprint, data.scannedAt, finishedVersion]);
+  }, [
+    ranges,
+    data.catalogFingerprint,
+    data.scannedAt,
+    finishedVersion,
+    workspace.data?.catalog?.revision,
+  ]);
 
   const run = async (action: () => Promise<unknown>, message: string) => {
     setPending(true);
@@ -333,10 +368,17 @@ export function useAssetToolWorkbench() {
           scopeQueries,
           service.resolve,
           !scopedSupported,
+          workspace.data?.catalog?.sections,
         );
         if (
           scopedSupported &&
-          scopeQueries.some((value) => !assetRequiresDiscovery([value]))
+          scopeQueries.some(
+            (value) =>
+              !assetRequiresDiscovery(
+                [value],
+                workspace.data?.catalog?.sections,
+              ),
+          )
         )
           return service.extractScope(plan.queries, excludedIds);
         const ids = addAssetSelection(
@@ -409,6 +451,7 @@ export function useAssetToolWorkbench() {
     }, "范围方案已移除。");
 
   return {
+    categories: assetCategoryOptions(workspace.data?.catalog?.sections),
     query,
     setQuery,
     page,

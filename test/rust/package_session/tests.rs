@@ -1,10 +1,72 @@
 // 修改记录：2026-11-27，分开验证可信队列兼容、凭据丢失与载荷完整性。
+// Modified by OpenAI - 2026-12-10。
 use super::super::publication_tests::{fixture, png};
 use super::*;
+
+#[test]
+fn package_queue_analysis_returns_its_catalog_revision() {
+    let source = queue(PackageFileMeta::default(), Vec::new(), 0);
+    let id = source.id.clone();
+    let result = super::super::package_import_queue_preview_blocking(
+        PackageQueueIdArgs { queue_id: id },
+        Arc::new(Mutex::new(Some(source))),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["catalogRevision"].as_str(),
+        Some(crate::resource_index::current().revision.as_str())
+    );
+}
+
+#[test]
+fn package_queue_analysis_preserves_saved_revision_and_accepts_old_metadata() {
+    let source = queue(PackageFileMeta::default(), Vec::new(), 0);
+    let (saved, encoded) = prepare_queue(&source).unwrap();
+    assert_eq!(
+        saved.catalog_revision.as_deref(),
+        Some(source.catalog_revision.as_str())
+    );
+    let mut old: serde_json::Value = serde_json::from_slice(&encoded).unwrap();
+    old.as_object_mut().unwrap().remove("catalogRevision");
+    let old: SavedQueue = serde_json::from_value(old).unwrap();
+    assert!(old.catalog_revision.is_none());
+}
+
+#[test]
+fn package_queue_analysis_rejects_stale_or_mismatched_commit_revision() {
+    let mut source = queue(PackageFileMeta::default(), Vec::new(), 0);
+    let mutation = Mutex::new(());
+    let _guard = mutation.lock().unwrap();
+    assert!(super::super::require_queue_catalog(&source, Some("different-analysis")).is_err());
+    source.catalog_revision = "old-analysis".into();
+    assert!(super::super::require_queue_catalog(&source, None).is_err());
+    assert_eq!(source.catalog_revision, "old-analysis");
+}
+
+#[test]
+fn package_queue_analysis_unlock_pins_saved_revision_before_original_package_verification() {
+    let root = crate::staging::create("package-analysis-unlock").unwrap();
+    let original = root.join("source.apmod");
+    fs::write(&original, b"legacy-package-fixture").unwrap();
+    let mut source = queue(PackageFileMeta::default(), Vec::new(), 0);
+    source.catalog_revision = "missing-analysis-for-unlock".into();
+    source
+        .sources
+        .push(session_sources::QueueSource::capture(&original.to_string_lossy()).unwrap());
+    let id = source.id.clone();
+    let state = Arc::new(Mutex::new(Some(source)));
+    let directory = root.join("session");
+    save_queue(&id, &directory, &state).unwrap();
+    let restarted = Arc::new(Mutex::new(None));
+    let error = unlock(&id, &directory, &restarted, &HashMap::new()).unwrap_err();
+    assert!(error.contains("原索引修订不可用"), "{error}");
+    assert!(restarted.lock().unwrap().is_none());
+}
 
 fn queue(meta: PackageFileMeta, payload: Vec<u8>, count: usize) -> PackageImportQueue {
     let id = new_queue_id();
     PackageImportQueue {
+        catalog_revision: crate::resource_index::current().revision.clone(),
         files: (0..count)
             .map(|index| QueuedPackageFile {
                 id: format!("{id}:{index}"),

@@ -1,9 +1,11 @@
+// Modified by OpenAI - 2026-12-10
 // 修改日期：2026-11-27。维护分类接入候选回收与只读占用总览。
 import { useEffect, useRef, useState } from "react";
 import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
 import { SegmentedTabs } from "../shared/SegmentedTabs";
 import { ThemesPanel } from "./ThemesPanel";
 import { UpdateSettings } from "./UpdateSettings";
+import { ResourceIndexSettings } from "./ResourceIndexSettings";
 const categories = [
   ["directories", "目录与资源"],
   ["appearance", "外观"],
@@ -112,7 +114,7 @@ export function SettingsPage({
         >
           {category === "colors" && <ThemesPanel />}
           {category === "plugin:asset-tool:settings:settings" && (
-            <AssetToolSettingsPanel />
+            <AssetToolSettingsPanel catalog={snapshot.catalog} />
           )}
           {extensionSettings
             .filter((page) => page.key === category)
@@ -327,7 +329,12 @@ export function SettingsPage({
               </p>
             </section>
           )}
-          {category === "updates" && <UpdateSettings snapshot={snapshot} />}
+          {category === "updates" && (
+            <>
+              <UpdateSettings snapshot={snapshot} />
+              <ResourceIndexSettings snapshot={snapshot} />
+            </>
+          )}
           {category === "directories" && (
             <section className="settings-card">
               <h2>

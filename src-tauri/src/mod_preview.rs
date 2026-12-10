@@ -1,4 +1,5 @@
 //! 通过已安装的静态插件和只读来源准备 Mod 预览，不触碰游戏资源。
+//! Modified by OpenAI - 2026-12-10。阻塞操作继承任务固定的公共资料修订。
 use crate::mod_preview_inventory::{inventory, supported};
 use crate::*;
 use crate::{
@@ -24,7 +25,7 @@ fn targets() -> Result<Value, String> {
 /// 获取已安装插件的页面目录和本机可选来源；缺少游戏目录仍可查看原版。
 #[tauri::command]
 pub async fn mod_preview_catalog() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+    crate::resource_index::spawn_blocking(|| {
         let (lib, _) = resources::read_library(&data_dir().join("library.json"))?;
         let mut catalog = targets()?;
         let dir = Path::new(&lib.settings.modimg_path);
@@ -64,7 +65,7 @@ pub async fn prepare(
         .current()
         .ok_or("预览任务不存在")?
         .1;
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let installed = plugin::installed()?;
         let scene_id = args["sceneId"].as_str().ok_or("缺少场景标识")?;
         let scene = plugin::read_scene(&installed, scene_id)?;
@@ -88,7 +89,7 @@ pub async fn prepare(
 /// 恢复会话只返回元数据；图片通过受限预览协议读取。
 #[tauri::command]
 pub async fn mod_preview_read(session_id: String) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let mut loaded = cache::read(&root(), &session_id)?;
         loaded
             .as_object_mut()
@@ -116,7 +117,7 @@ pub async fn export_snapshots(
         .current()
         .ok_or("离线导出任务不存在")?
         .1;
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         crate::mod_preview_bundle::export_complete(
             &root(),
             &data_dir().join("assets/mod-preview-exports"),

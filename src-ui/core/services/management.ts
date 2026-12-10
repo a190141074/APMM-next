@@ -1,4 +1,5 @@
 // 管理契约的类型转换集中于服务，界面查询只持有 Rust 状态的展示快照。
+// Modified by OpenAI - 2026-12-10。
 import { appService, call } from "./app";
 import { IPC } from "../ipc/commands";
 import type { GlobalPreset } from "../ipc/generated/GlobalPreset";
@@ -35,7 +36,8 @@ export function pendingPresetTasks(
   return { remaining: ids.filter((id) => !ended.has(id)), finished };
 }
 export const managementService = {
-  detail: (id: string) => call<PresetPreview>(IPC.preset_detail, { id }),
+  detail: (id: string, catalogRevision?: string) =>
+    call<PresetPreview>(IPC.preset_detail, { id, catalogRevision }),
   create: (name: string, scope: string, selected: ResourceSlot[]) =>
     call<GlobalPreset>(IPC.preset_create, { name, scope, selected }),
   createTask: (name: string, scope: string, selected: ResourceSlot[]) =>
@@ -50,5 +52,6 @@ export const managementService = {
   lock: (id: string, locked: boolean) =>
     call<void>(IPC.preset_lock, { id, locked }),
   remove: (id: string) => call<void>(IPC.preset_delete, { id }),
-  apply: (id: string) => call<void>(IPC.preset_apply, { id }),
+  apply: (id: string, catalogRevision?: string) =>
+    call<void>(IPC.preset_apply, { id, catalogRevision }),
 };

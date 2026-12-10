@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 import { useState, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -141,10 +142,23 @@ export function App() {
   const search = searches[searchKey] || "";
   const setSearch = (value: string) =>
     setSearches((previous) => ({ ...previous, [searchKey]: value }));
-  const { availableVersion, dismissUpdate } = useStartup(workspace.data);
+  const {
+    availableVersion,
+    dismissUpdate,
+    availableResourceRevision,
+    dismissResourceUpdate,
+  } = useStartup(workspace.data);
   const viewingTasks = tasksOpen || route === "tasks";
-  const updateFeedback = useUpdateFeedback(workspace.data?.dataDir, viewingTasks);
-  const unreadTasks = useTaskAttention(tasks.data, viewingTasks, workspace.data?.dataDir, tasks.initialTerminalIds);
+  const updateFeedback = useUpdateFeedback(
+    workspace.data?.dataDir,
+    viewingTasks,
+  );
+  const unreadTasks = useTaskAttention(
+    tasks.data,
+    viewingTasks,
+    workspace.data?.dataDir,
+    tasks.initialTerminalIds,
+  );
   const {
     mode: theme,
     setMode: setTheme,
@@ -228,6 +242,7 @@ export function App() {
   };
   const { feedback: dropFeedback, importing: dropBusy } = useResourceDrop({
     resources: workspace.data?.resources || [],
+    catalog: workspace.data?.catalog,
     route,
     blocked: !!pkg || !!unknownDrop,
     onUnknown: (paths, packages) => setUnknownDrop({ paths, packages }),
@@ -262,8 +277,13 @@ export function App() {
       setResourceResetToken((value) => value + 1);
     setRoute("cosmetics");
   };
-  const migrationCount = migrationStatus.data?.sources.filter((source) => source.newMods > 0).length || 0;
-  const attentionCount = migrationCount + unreadTasks + updateFeedback.filter((entry) => !entry.read).length;
+  const migrationCount =
+    migrationStatus.data?.sources.filter((source) => source.newMods > 0)
+      .length || 0;
+  const attentionCount =
+    migrationCount +
+    unreadTasks +
+    updateFeedback.filter((entry) => !entry.read).length;
   const taskPanel = {
     tasks: tasks.data || [],
     loading: tasks.isPending,
@@ -271,10 +291,13 @@ export function App() {
     onRefresh: () => void tasks.refetch(),
     updateFeedback,
     reminders: migrationCount > 0 && (
-      <MigrationTaskNotice status={migrationStatus.data} onReview={() => {
-        setTasksOpen(false);
-        navigate("settings", "directories");
-      }} />
+      <MigrationTaskNotice
+        status={migrationStatus.data}
+        onReview={() => {
+          setTasksOpen(false);
+          navigate("settings", "directories");
+        }}
+      />
     ),
   };
   return (
@@ -557,7 +580,9 @@ export function App() {
             {[
               running ? `${running} 个任务进行中` : "",
               attentionCount ? `${attentionCount} 项提醒` : "",
-            ].filter(Boolean).join(" · ") || "工作区已就绪"}{" "}
+            ]
+              .filter(Boolean)
+              .join(" · ") || "工作区已就绪"}{" "}
             <ListTodo size={13} />
           </button>
         </footer>
@@ -601,6 +626,28 @@ export function App() {
             enabled={workspace.data.settings.previewDownloadPrompt !== false}
           />
         )}
+      {availableResourceRevision && !availableVersion && (
+        <div className="update-reminder" role="status">
+          <Info size={16} />
+          <span>资源索引可更新到 {availableResourceRevision}</span>
+          <button
+            className="text-button"
+            onClick={() => {
+              navigate("settings", "updates");
+              dismissResourceUpdate();
+            }}
+          >
+            查看索引更新
+          </button>
+          <button
+            className="icon-button"
+            aria-label="关闭索引更新提醒"
+            onClick={dismissResourceUpdate}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {availableVersion && (
         <div className="update-reminder" role="status">
           <Info size={16} />

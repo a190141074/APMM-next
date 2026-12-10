@@ -82,12 +82,12 @@ class BuildPreviewBundlesTests(unittest.TestCase):
         write_json(manifest, {"schema": 2, "bundles": bundles})
         return manifest, root
 
-    def run_tool(self):
+    def run_tool(self, extra_args=()):
         return subprocess.run([sys.executable, "-X", "utf8", "-B", str(self.tool),
             "--assets", str(self.assets), "--assets", str(self.extra),
             "--legacy-manifest", str(self.legacy), "--legacy-bundles", str(self.legacy_bundles),
             "--v4-manifest", str(self.v4), "--v4-bundles", str(self.v4_bundles),
-            "--output", str(self.output), "--version", "5", "--raw-prefix", PREFIX, "--workers", "1"],
+            "--output", str(self.output), "--version", "5", "--raw-prefix", PREFIX, "--workers", "1", *extra_args],
             capture_output=True, text=True, encoding="utf-8")
 
     def test_generations_keep_fixed_membership_and_reuse_one_encoded_payload(self):
@@ -135,6 +135,18 @@ class BuildPreviewBundlesTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("原图摘要不符", result.stderr)
         self.assertFalse((self.output / "public/preview-manifest-v5.json").exists())
+
+    def test_published_baseline_adds_missing_previews_without_changing_fixed_legacy_groups(self):
+        baseline, bundles = self.historical("current", {"heroes-cards": ["old", "removed"], "dice": ["new"]})
+        (self.extra / "maps/dice.json").unlink()
+        result = self.run_tool(["--baseline-manifest", str(baseline), "--baseline-bundles", str(bundles)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = read_json(self.output / "preview-build.json")
+        self.assertEqual(report["official"], 1)
+        self.assertEqual(set(report["retainedPublished"]), {"new.webp", "removed.webp"})
+        self.assertEqual(sum(row["files"] for row in read_json(self.output / "public/preview-manifest.json")["bundles"]), 1)
+        with zipfile.ZipFile(bundles / "dice.zip") as archive:
+            self.assertEqual((self.output / "encoded/new.webp").read_bytes(), archive.read("previews/new.webp"))
 
     def test_historical_bundle_sha_mismatch_is_rejected_before_output_creation(self):
         (self.v4_bundles / "heroes-cards.zip").write_bytes(b"changed historical bundle")

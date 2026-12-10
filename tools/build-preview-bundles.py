@@ -71,6 +71,13 @@ def build(args):
         if name in old and old[name][0] != source[0]:
             raise ValueError(f"两代历史包存在同名不同内容：{name}")
         old.setdefault(name, source)
+    baseline = {}
+    if bool(args.baseline_manifest) != bool(args.baseline_bundles):
+        raise ValueError("当前预览基线清单与目录必须同时提供。")
+    if args.baseline_manifest:
+        # 已发布的当前集合只提供未变化的 WebP 字节，旧客户端分组仍由各自固定清单决定。
+        baseline, _ = historical(args.baseline_manifest, args.baseline_bundles)
+        old.update(baseline)
     maps = {}
     sources = args.assets if isinstance(args.assets, list) else [args.assets]
     for source in sources:
@@ -131,7 +138,7 @@ def build(args):
             with Image.open(io.BytesIO(encoded)) as image:
                 image.load()
                 size = list(image.size)
-            source_kind = "retained-legacy-preview"
+            source_kind = "retained-published-preview" if name in baseline else "retained-legacy-preview"
             source_hash = digest(encoded)
         else:
             raise ValueError(f"资源没有已核验的图片来源：{canonical}")
@@ -183,12 +190,13 @@ def build(args):
     report = {"previewVersion": args.version, "gameVersion": state.get("accepted_version"), "encoding": ENCODING,
               "catalogFingerprint": state.get("accepted_catalog_fingerprint"),
               "total": len(records), "official": sum(r["source"] == "official-extraction" for r in records),
-              "retainedLegacy": [r["name"] for r in records if r["source"] != "official-extraction"],
+              "retainedLegacy": [r["name"] for r in records if r["source"] == "retained-legacy-preview"],
+              "retainedPublished": [r["name"] for r in records if r["source"] == "retained-published-preview"],
               "added": sum(r["change"] == "added" for r in records),
               "updated": sum(r["change"] == "updated" for r in records),
               "records": records, "manifests": {"modern": modern, "v4": v4, "legacy": legacy}}
     (output / "preview-build.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({key: value for key, value in report.items() if key not in {"records", "manifests", "retainedLegacy"}}, ensure_ascii=False))
+    print(json.dumps({key: value for key, value in report.items() if key not in {"records", "manifests", "retainedLegacy", "retainedPublished"}}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
@@ -198,6 +206,8 @@ if __name__ == "__main__":
     parser.add_argument("--legacy-bundles", type=Path, required=True)
     parser.add_argument("--v4-manifest", type=Path, required=True)
     parser.add_argument("--v4-bundles", type=Path, required=True)
+    parser.add_argument("--baseline-manifest", type=Path, help="可复用已核验且使用相同编码参数的当前完整清单。")
+    parser.add_argument("--baseline-bundles", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--version", required=True)

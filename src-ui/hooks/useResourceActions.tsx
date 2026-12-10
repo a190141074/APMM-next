@@ -1,8 +1,10 @@
+// Modified by OpenAI - 2026-12-10
 // 详情和直接展开列表共享候选操作；应用仍经既有 IPC，持久状态来自工作区快照。
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import type { ModFile } from "../core/ipc/generated/ModFile";
+import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import { syncTaskCompletion, useActions } from "./useApp";
 import { dropSummary, rowTarget } from "../core/domain/dropImport";
 import { errorText } from "../core/domain/resources";
@@ -37,7 +39,10 @@ export function useResourceActions(resources: ResourceRecord[]) {
   } = useActions();
   /** 玩家从具体部位选择图片后直接入库。普通添加不会触发空槽自动应用。 */
   const addCandidate = async (row: ResourceRecord) => {
-    const target = rowTarget(row);
+    const catalogRevision = client.getQueryData<WorkspaceSnapshot>([
+      "workspace",
+    ])?.catalog?.revision;
+    const target = rowTarget(row, catalogRevision);
     if (!target) return;
     const release = api.beginFileIntake();
     if (!release) {
@@ -50,6 +55,11 @@ export function useResourceActions(resources: ResourceRecord[]) {
       const chosen = await api.chooseFiles("images");
       const paths = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
       if (signal.aborted || !paths.length) return;
+      if (
+        catalogRevision !==
+        client.getQueryData<WorkspaceSnapshot>(["workspace"])?.catalog?.revision
+      )
+        throw new Error("资源索引已更新，请重新选择部位并添加候选");
       const results = await api.importDrop(
         paths,
         Object.fromEntries(paths.map((path) => [path, target])),
@@ -58,6 +68,7 @@ export function useResourceActions(resources: ResourceRecord[]) {
         {
           dropMode: false,
           taskTitle: "添加候选",
+          catalogRevision,
           onComplete: (task) => {
             void syncTaskCompletion(client, task).catch((error) => {
               if (!signal.aborted)

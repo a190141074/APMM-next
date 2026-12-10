@@ -1,4 +1,5 @@
 //! Encrypted .apmod package domain.
+//! Modified by OpenAI - 2026-12-10。阻塞操作继承任务固定的公共资料修订。
 //! IPC names and package persistence formats remain compatible.
 //! 修改日期：2026-11-28。加密层认证后统一验证 ZIP 双头，保留历史包协议。
 
@@ -749,6 +750,8 @@ pub(crate) struct PackageCommitArgs {
     path: String,
     password: String,
     #[serde(default)]
+    catalog_revision: Option<String>,
+    #[serde(default)]
     selected_hashes: Vec<String>,
 
     /// selfSelect/importOnly/applyAll/fillEmpty. `selfSelect` only imports;
@@ -760,6 +763,7 @@ pub(crate) struct PackageCommitArgs {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackagePreview {
+    catalog_revision: String,
     app_version: String,
     created_at: u64,
     files: Vec<PackageFileMeta>,
@@ -775,6 +779,7 @@ pub(crate) struct PackagePreview {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackageQueueBeginResult {
     queue_id: String,
+    catalog_revision: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -813,6 +818,7 @@ pub(crate) struct PackageQueueFilePreview {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackageQueuePreview {
+    catalog_revision: String,
     files: Vec<PackageQueueFilePreview>,
     conflict_count: usize,
     duplicate_count: usize,
@@ -836,6 +842,8 @@ pub(crate) struct PackageQueueCommitItem {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PackageQueueCommitArgs {
     queue_id: String,
+    #[serde(default)]
+    catalog_revision: Option<String>,
     items: Vec<PackageQueueCommitItem>,
     #[serde(default)]
     use_application_state: bool,
@@ -852,9 +860,21 @@ pub(crate) struct QueuedPackageFile {
 #[derive(Debug)]
 pub(crate) struct PackageImportQueue {
     id: String,
+    catalog_revision: String,
     files: Vec<QueuedPackageFile>,
     application_states: Vec<PackageApplicationState>,
     sources: Vec<session_sources::QueueSource>,
+}
+
+/// 提交必须沿用队列分析修订，并在库写入锁内拒绝已经更新的资料。
+fn require_queue_catalog(
+    queue: &PackageImportQueue,
+    revision: Option<&str>,
+) -> Result<crate::resource_index::CatalogPin, String> {
+    if revision.is_some_and(|revision| revision != queue.catalog_revision) {
+        return Err("导入确认使用的资料修订与队列不符，请重新检查".into());
+    }
+    crate::resource_index::require_current(Some(&queue.catalog_revision))
 }
 
 pub(crate) fn package_key(
@@ -1431,7 +1451,7 @@ pub(crate) async fn package_export(
     state: tauri::State<'_, AppState>,
 ) -> Result<PackageExportResult, String> {
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || package_export_blocking(args, app, mutation))
+    crate::resource_index::spawn_blocking(move || package_export_blocking(args, app, mutation))
         .await
         .map_err(|e| format!("导出后台任务失败：{}", e))?
 }
@@ -1737,7 +1757,7 @@ pub(crate) async fn quick_export(
     state: tauri::State<'_, AppState>,
 ) -> Result<PackageExportResult, String> {
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || quick_export_blocking(args, app, mutation))
+    crate::resource_index::spawn_blocking(move || quick_export_blocking(args, app, mutation))
         .await
         .map_err(|e| format!("快速导出后台任务失败：{}", e))?
 }
@@ -1745,6 +1765,7 @@ pub(crate) async fn quick_export(
 pub(crate) fn package_import_inspect_blocking(
     args: PackageImportArgs,
 ) -> Result<PackagePreview, String> {
+    let _catalog = crate::resource_index::pin_current();
     let manifest = if package_is_v3(&args.path)? {
         let stage = crate::staging::root().join(format!("inspect-{}", new_queue_id()));
         let result = unpack_package_v3(&args.path, &args.password, &stage);
@@ -1759,6 +1780,7 @@ pub(crate) fn package_import_inspect_blocking(
         .map(|s| s.enabled_resources.len())
         .unwrap_or(0);
     Ok(PackagePreview {
+        catalog_revision: crate::resource_index::current().revision.clone(),
         app_version: manifest.app_version,
         created_at: manifest.created_at,
         files: manifest.files,
@@ -1775,7 +1797,7 @@ pub(crate) fn package_import_inspect_blocking(
 pub(crate) async fn package_import_inspect(
     args: PackageImportArgs,
 ) -> Result<PackagePreview, String> {
-    tauri::async_runtime::spawn_blocking(move || package_import_inspect_blocking(args))
+    crate::resource_index::spawn_blocking(move || package_import_inspect_blocking(args))
         .await
         .map_err(|e| format!("导入包后台任务失败：{}", e))?
 }
@@ -1857,25 +1879,38 @@ pub(crate) fn package_import_queue_begin(
     state: tauri::State<AppState>,
 ) -> Result<PackageQueueBeginResult, String> {
     let id = new_queue_id();
+    let catalog_revision = crate::resource_index::current().revision.clone();
     let mut slot = state.import_queue.lock().map_err(|_| "导入队列锁已损坏")?;
     if slot.is_some() {
         return Err("已有导入队列，请先完成、重试或取消该队列".into());
     }
     *slot = Some(PackageImportQueue {
         id: id.clone(),
+        catalog_revision: catalog_revision.clone(),
         files: Vec::new(),
         application_states: Vec::new(),
         sources: Vec::new(),
     });
-    Ok(PackageQueueBeginResult { queue_id: id })
+    Ok(PackageQueueBeginResult {
+        queue_id: id,
+        catalog_revision,
+    })
 }
 
 pub(crate) fn package_import_queue_add_blocking(
     args: PackageQueueAddArgs,
     queue_state: Arc<Mutex<Option<PackageImportQueue>>>,
 ) -> Result<PackagePreview, String> {
-    // Decrypt before acquiring queue state. Passwords exist only in this
-    // stack frame; the queue retains verified payload bytes, never passwords.
+    let catalog_revision = {
+        let slot = queue_state.lock().map_err(|_| "导入队列锁已损坏")?;
+        slot.as_ref()
+            .filter(|queue| queue.id == args.queue_id)
+            .ok_or("导入队列不存在或已过期")?
+            .catalog_revision
+            .clone()
+    };
+    let _catalog = crate::resource_index::pin_revision(&catalog_revision)?;
+    // 解密时不持有队列锁；队列只保存校验后的载荷，密码仅存在于本次栈帧。
     let mut source = session_sources::QueueSource::capture(&args.path)?;
     let is_v3 = package_is_v3(&args.path)?;
     let stage = crate::staging::root()
@@ -1895,6 +1930,7 @@ pub(crate) fn package_import_queue_add_blocking(
         .map(|s| s.enabled_resources.len())
         .unwrap_or(0);
     let preview = PackagePreview {
+        catalog_revision,
         app_version: manifest.app_version.clone(),
         created_at: manifest.created_at,
         files: manifest.files.clone(),
@@ -1939,7 +1975,7 @@ pub(crate) async fn package_import_queue_add(
     state: tauri::State<'_, AppState>,
 ) -> Result<PackagePreview, String> {
     let queue_state = Arc::clone(&state.import_queue);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         package_import_queue_add_blocking(args, queue_state)
     })
     .await
@@ -1955,6 +1991,7 @@ pub(crate) fn package_import_queue_preview_blocking(
         .as_ref()
         .filter(|queue| queue.id == args.queue_id)
         .ok_or("导入队列不存在或已过期")?;
+    let _catalog = crate::resource_index::pin_revision(&queue.catalog_revision)?;
     let lib = load_library();
     let mut conflict_count = 0usize;
     let mut duplicate_count = 0usize;
@@ -2008,6 +2045,7 @@ pub(crate) fn package_import_queue_preview_blocking(
         .flat_map(|state| state.enabled_resources.iter().cloned())
         .collect::<Vec<_>>();
     Ok(PackageQueuePreview {
+        catalog_revision: queue.catalog_revision.clone(),
         files,
         conflict_count,
         duplicate_count,
@@ -2030,7 +2068,7 @@ pub(crate) async fn package_import_queue_preview(
     state: tauri::State<'_, AppState>,
 ) -> Result<PackageQueuePreview, String> {
     let queue_state = Arc::clone(&state.import_queue);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         package_import_queue_preview_blocking(args, queue_state)
     })
     .await
@@ -2077,7 +2115,7 @@ pub(crate) async fn package_import_queue_preview_image(
     state: tauri::State<'_, AppState>,
 ) -> Result<String, String> {
     let queue_state = Arc::clone(&state.import_queue);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         package_import_queue_preview_image_blocking(args, queue_state)
     })
     .await
@@ -2150,6 +2188,7 @@ fn package_commit_with_binding(
         serde_json::json!({"phase":"import","percent":5,"message":"正在校验并暂存导入内容"}),
     );
     let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+    let _catalog = require_queue_catalog(queue, args.catalog_revision.as_deref())?;
     let stage = crate::staging::create("package-commit")?;
     ensure_dir(&stage).map_err(|e| e.to_string())?;
     let mut lib = load_library();
@@ -2456,7 +2495,7 @@ pub(crate) async fn package_import_queue_commit(
 ) -> Result<usize, String> {
     let queue_state = Arc::clone(&state.import_queue);
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         package_import_queue_commit_blocking(args, app, queue_state, mutation)
     })
     .await
@@ -2469,9 +2508,12 @@ pub(crate) fn package_import_commit_blocking(
     queue_state: Arc<Mutex<Option<PackageImportQueue>>>,
     mutation: Arc<Mutex<()>>,
 ) -> Result<usize, String> {
-    // Backward-compatible single-package entry point.  It deliberately feeds
-    // the same queue transaction used by the UI so callers cannot bypass the
-    // staging/rollback boundary.
+    let catalog_revision = args
+        .catalog_revision
+        .clone()
+        .unwrap_or_else(|| crate::resource_index::current().revision.clone());
+    let _catalog = crate::resource_index::pin_revision(&catalog_revision)?;
+    // 旧单包入口复用同一队列事务，保留暂存、回滚和资料修订复核边界。
     let is_v3 = package_is_v3(&args.path)?;
     let queue_id = new_queue_id();
     let stage = crate::staging::root().join(&queue_id).join("single");
@@ -2516,6 +2558,7 @@ pub(crate) fn package_import_commit_blocking(
         let mut slot = queue_state.lock().map_err(|_| "导入队列锁已损坏")?;
         *slot = Some(PackageImportQueue {
             id: queue_id.clone(),
+            catalog_revision: catalog_revision.clone(),
             files,
             application_states: manifest.application_state.into_iter().collect(),
             sources: Vec::new(),
@@ -2524,6 +2567,7 @@ pub(crate) fn package_import_commit_blocking(
     package_import_queue_commit_blocking(
         PackageQueueCommitArgs {
             queue_id,
+            catalog_revision: Some(catalog_revision),
             items,
             use_application_state: false,
         },
@@ -2541,7 +2585,7 @@ pub(crate) async fn package_import_commit(
 ) -> Result<usize, String> {
     let queue_state = Arc::clone(&state.import_queue);
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         package_import_commit_blocking(args, app, queue_state, mutation)
     })
     .await

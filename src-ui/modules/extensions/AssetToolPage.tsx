@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 资产工具使用宿主全尺寸工作台，提取成果和任务独立于页面保留；修改于 2026-11-27。
 import {
   AlertCircle,
@@ -9,7 +10,6 @@ import {
 } from "lucide-react";
 import { IPC } from "../../core/ipc/commands";
 import { appService } from "../../core/services/app";
-import { assetCategories } from "../../core/domain/assetWorkbench";
 import { useBackend, useWorkspace } from "../../hooks/useApp";
 import { AssetToolFilters } from "./AssetToolFilters";
 import { AssetToolResults } from "./AssetToolResults";
@@ -20,10 +20,6 @@ import { useAssetToolWorkbench } from "./AssetToolWorkbench";
 import "./AssetToolWorkbench.css";
 
 export const ASSET_TOOL_SCOPE_KEY = "apmm.asset-tool.extract-scope";
-export const ASSET_TOOL_SCOPES: ReadonlyArray<readonly [string, string]> = [
-  ["all", "全部资源"],
-  ...assetCategories.map(({ key, label }) => [key, label] as const),
-];
 
 export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
   const model = useAssetToolWorkbench();
@@ -44,7 +40,8 @@ export function AssetToolPage({ onOpenMarket }: { onOpenMarket: () => void }) {
           ? "先在设置中连接游戏目录，再加载所需图片。"
           : "";
   const needsScan = model.check.data?.needsScan || model.data.needsScan;
-  const coverage = model.data.coverage || (model.data.scannedAt ? "full" : "none");
+  const coverage =
+    model.data.coverage || (model.data.scannedAt ? "full" : "none");
   const error = model.error || model.check.error;
   return (
     <div className="asset-tool-page asset-tool-workbench">

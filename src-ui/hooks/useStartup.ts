@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 import { IPC } from "../core/ipc/commands";
 // 工作区就绪后按检查间隔调度更新查询，卸载时取消计时器。
 import { useEffect, useRef, useState } from "react";
@@ -5,9 +6,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { appService } from "../core/services/app";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import { updateCheckDelay } from "../core/domain/updateSchedule";
+import { useResourceIndex } from "./useResourceIndex";
+import { availableResourceIndexRevision } from "../core/domain/resourceIndex";
 export function useStartup(snapshot: WorkspaceSnapshot | undefined) {
   const client = useQueryClient();
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
+  const index = useResourceIndex(snapshot, true);
+  const [dismissedIndex, setDismissedIndex] = useState<string | null>(null);
   const latest = useRef(snapshot);
   latest.current = snapshot;
   useEffect(() => {
@@ -69,6 +74,10 @@ export function useStartup(snapshot: WorkspaceSnapshot | undefined) {
     snapshot?.settings.updateIntervalMinutes,
   ]);
   const settings = snapshot?.settings;
+  const availableIndex = availableResourceIndexRevision(
+    index.data,
+    snapshot?.catalog,
+  );
   return {
     availableVersion:
       settings?.updateAutoCheck !== false &&
@@ -76,5 +85,11 @@ export function useStartup(snapshot: WorkspaceSnapshot | undefined) {
         ? availableVersion
         : null,
     dismissUpdate: () => setAvailableVersion(null),
+    availableResourceRevision:
+      settings?.resourceIndexAutoCheck !== false &&
+      availableIndex !== dismissedIndex
+        ? availableIndex
+        : null,
+    dismissResourceUpdate: () => setDismissedIndex(availableIndex),
   };
 }

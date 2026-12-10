@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   managementService,
@@ -7,10 +8,37 @@ import {
 import type { TaskSnapshot } from "../../../../src-ui/core/ipc/generated/TaskSnapshot";
 
 const api = vi.hoisted(() => ({ task: vi.fn(), call: vi.fn() }));
-vi.mock("../../../../src-ui/core/services/app", () => ({ appService: api, call: api.call }));
+vi.mock("../../../../src-ui/core/services/app", () => ({
+  appService: api,
+  call: api.call,
+}));
 
 describe("预设创建任务", () => {
-  beforeEach(() => api.task.mockReset());
+  beforeEach(() => {
+    api.task.mockReset();
+    api.call.mockReset();
+  });
+
+  it("提交时携带预检返回的资料修订，不从最新工作区替换", async () => {
+    await managementService.apply("saved-id", "analysis-a");
+    expect(api.call).toHaveBeenCalledWith("preset_apply", {
+      id: "saved-id",
+      catalogRevision: "analysis-a",
+    });
+  });
+
+  it("查询详情携带工作区资料修订，旧调用可以省略", async () => {
+    await managementService.detail("saved-id", "analysis-a");
+    expect(api.call).toHaveBeenCalledWith("preset_detail", {
+      id: "saved-id",
+      catalogRevision: "analysis-a",
+    });
+    await managementService.detail("legacy-id");
+    expect(api.call).toHaveBeenCalledWith("preset_detail", {
+      id: "legacy-id",
+      catalogRevision: undefined,
+    });
+  });
 
   it("只排入后台任务并返回任务编号，保留固定范围", async () => {
     api.task.mockResolvedValue("queued-preset");

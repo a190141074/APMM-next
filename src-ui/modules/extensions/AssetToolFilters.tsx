@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 使用宿主分类组织筛选与可重复匹配的范围方案；修改于 2026-11-27。
 import { useState } from "react";
 import { SearchInput } from "../../shared/SearchInput";
@@ -11,14 +12,15 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  assetCategories,
   assetScopeQueries,
+  assetCategoryOptions,
   type AssetQuery,
 } from "../../core/domain/assetWorkbench";
 import type { AssetToolWorkbench } from "./AssetToolWorkbench";
 
 export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
   const { query, data, setQuery } = model;
+  const assetCategories = model.categories || assetCategoryOptions();
   const [entitySearch, setEntitySearch] = useState("");
   const [scopeName, setScopeName] = useState("");
   const [combined, setCombined] = useState(false);
@@ -133,7 +135,7 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
           <div className="asset-tool-checkbox-list">
             {parts.length ? (
               parts.map((part) => (
-                <label key={part.key}>
+                <label key={`${part.category}:${part.key}`}>
                   <input
                     type="checkbox"
                     checked={!!query.sections?.includes(part.key)}
@@ -253,7 +255,9 @@ export function AssetToolFilters({ model }: { model: AssetToolWorkbench }) {
             disabled={
               model.pending ||
               !model.supported ||
-              (combined && ((!model.ranges.length && !model.selected.length) || !!model.excludedCount))
+              (combined &&
+                ((!model.ranges.length && !model.selected.length) ||
+                  !!model.excludedCount))
             }
             onClick={save}
           >

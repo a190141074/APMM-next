@@ -1,4 +1,5 @@
 //! 本地投稿源解析和预览副本生成，内容 PNG 始终保持原始字节。
+//! Modified by OpenAI - 2026-12-10。阻塞操作继承任务固定的公共资料修订。
 //! 修改日期：2026-11-28。读取 ZIP 前校验双头一致性并适配名称解码错误。
 use super::*;
 use base64::Engine;
@@ -116,7 +117,7 @@ pub(crate) async fn author_add_source(
     preview: bool,
 ) -> Result<AuthorDraft, String> {
     checked_id(&id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let path = Path::new(&path);
         let mut provenance = Vec::new();
         let files = if preview {
@@ -183,7 +184,7 @@ pub(crate) async fn author_add_library(
     }
     checked_id(&id)?;
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let _guard = mutation.lock().map_err(|_| "资源库锁不可用")?;
         let lib = load_library();
         let mut files = Vec::new();

@@ -1,4 +1,5 @@
 //! 预设命令保持旧入口兼容，状态和应用事务由预设领域处理。
+//! Modified by OpenAI - 2026-12-10。阻塞操作继承任务固定的公共资料修订。
 use crate::management_types::*;
 use crate::preset_domain::*;
 use crate::*;
@@ -129,12 +130,14 @@ pub(crate) fn preset_save(
 #[tauri::command(rename_all = "camelCase")]
 pub(crate) async fn preset_detail(
     id: String,
+    catalog_revision: Option<String>,
     state: tauri::State<'_, AppState>,
 ) -> Result<PresetPreview, String> {
     let mutation = state.mutation.clone();
     // 预设页可以在目录同步期间打开，读取时等待库锁不能阻塞窗口消息。
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
+        let _catalog = crate::resource_index::require_current(catalog_revision.as_deref())?;
         let lib = load_library();
         Ok(preview(&lib, find(&lib, &id)?))
     })
@@ -208,8 +211,13 @@ pub(crate) fn preset_delete(id: String, state: tauri::State<AppState>) -> Result
     save_library(&lib)
 }
 #[tauri::command(rename_all = "camelCase")]
-pub(crate) fn preset_apply(id: String, state: tauri::State<AppState>) -> Result<(), String> {
+pub(crate) fn preset_apply(
+    id: String,
+    catalog_revision: Option<String>,
+    state: tauri::State<AppState>,
+) -> Result<(), String> {
     let _guard = state.mutation.lock().map_err(|_| "库写入锁已损坏")?;
+    let _catalog = crate::resource_index::require_current(catalog_revision.as_deref())?;
     let mut lib = load_library();
     let p = find(&lib, &id)?.clone();
     apply(&mut lib, &p)

@@ -119,6 +119,7 @@ function create(input: Row, workspace: WorkspaceSnapshot) {
     throw Error("导入来源包含重复条目");
   const session: ImportSession = {
     schema: 1,
+    catalogRevision: null,
     id: crypto.randomUUID(),
     queueId: input.queueId || null,
     revision: 1,

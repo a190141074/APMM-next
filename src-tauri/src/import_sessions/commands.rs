@@ -1,4 +1,5 @@
 //! 会话命令只接收来源与审查决定，分析、版本和提交事实由后端产生。
+//! Modified by OpenAI - 2026-12-10。阻塞操作继承任务固定的公共资料修订。
 use super::*;
 use crate::*;
 use serde_json::{json, Value};
@@ -87,6 +88,11 @@ pub(super) fn validate_source(row: &Value) -> Result<(), String> {
 }
 /// 只重算派生状态。来源改变会使旧人工接受失效，完成项保持原事实。
 pub(super) fn refresh(session: &mut Session) -> Result<bool, String> {
+    let _catalog = session
+        .catalog_revision
+        .as_deref()
+        .map(crate::resource_index::pin_revision)
+        .transpose()?;
     let lib = load_library();
     let mut changed = false;
     for item in session
@@ -213,6 +219,7 @@ pub(super) fn create(
         .collect::<Result<Vec<_>, String>>()?;
     let mut session = Session {
         schema: 1,
+        catalog_revision: Some(crate::resource_index::current().revision.clone()),
         id,
         queue_id: args.queue_id,
         revision: 1,
@@ -235,13 +242,13 @@ pub async fn import_session_create(
     state: tauri::State<'_, AppState>,
 ) -> Result<Session, String> {
     let queue = state.import_queue.clone();
-    tauri::async_runtime::spawn_blocking(move || create(args, queue, &Store::current()))
+    crate::resource_index::spawn_blocking(move || create(args, queue, &Store::current()))
         .await
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn import_sessions_list() -> Result<ImportSessionListing, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+    crate::resource_index::spawn_blocking(|| {
         Store::current()
             .list()
             .map(|(rows, errors)| ImportSessionListing {
@@ -267,10 +274,15 @@ pub async fn import_session_resume(
     state: tauri::State<'_, AppState>,
 ) -> Result<ImportSessionResume, String> {
     let queue = state.import_queue.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let store = Store::current();
         let _lock = store.guard()?;
         let mut session = store.load(&id)?;
+        let _catalog = session
+            .catalog_revision
+            .as_deref()
+            .map(crate::resource_index::pin_revision)
+            .transpose()?;
         if matches!(session.state.as_str(), "completed" | "cancelled") {
             return Err("会话已经结束".into());
         }
@@ -315,7 +327,7 @@ pub async fn import_session_unlock(
     state: tauri::State<'_, AppState>,
 ) -> Result<Session, String> {
     let queue = state.import_queue.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let store = Store::current();
         let _lock = store.guard()?;
         let mut session = store.load(&args.id)?;
@@ -344,7 +356,7 @@ pub async fn import_session_unlock(
 }
 #[tauri::command]
 pub async fn import_session_review(args: ReviewArgs) -> Result<Session, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let store = Store::current();
         let _lock = store.guard()?;
         let mut session = store.load(&args.id)?;
@@ -359,7 +371,7 @@ pub async fn import_session_review(args: ReviewArgs) -> Result<Session, String> 
 }
 #[tauri::command]
 pub async fn import_session_discard(id: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let store = Store::current();
         let _lock = store.guard()?;
         let mut session = store.load(&id)?;

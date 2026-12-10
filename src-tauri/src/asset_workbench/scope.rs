@@ -1,7 +1,8 @@
-//! 首次定向提取的静态选项与请求规范化；不读取游戏包或依赖全量索引。修改日期：2026-11-28。
+//! 首次定向提取的公共目录选项与请求规范化；不读取游戏包或依赖全量索引。
+//! Modified by OpenAI - 2026-12-10。分类和名称沿用调用方固定的公共资料。
 use super::*;
 
-/// 静态配置提供可选方向，计数只来自当前已加载索引，零不代表当前游戏没有该资源。
+/// 当前公共资料提供可选方向，计数只来自已加载索引，零不代表当前游戏没有该资源。
 pub(super) fn extend_facets(mut current: AssetFacets, lib: &Library) -> AssetFacets {
     let mut categories: BTreeMap<_, _> = current
         .categories
@@ -11,7 +12,7 @@ pub(super) fn extend_facets(mut current: AssetFacets, lib: &Library) -> AssetFac
     let mut sections: BTreeMap<_, _> = current
         .sections
         .drain(..)
-        .map(|row| (row.key.clone(), row))
+        .map(|row| ((row.category.clone(), row.key.clone()), row))
         .collect();
     let mut entities: BTreeMap<_, _> = current
         .entities
@@ -28,7 +29,7 @@ pub(super) fn extend_facets(mut current: AssetFacets, lib: &Library) -> AssetFac
                 count: 0,
             });
         sections
-            .entry(definition.key.clone())
+            .entry((category.clone(), definition.key.clone()))
             .or_insert(AssetSectionFacet {
                 key: definition.key,
                 label: definition.label,
@@ -45,12 +46,29 @@ pub(super) fn extend_facets(mut current: AssetFacets, lib: &Library) -> AssetFac
             continue;
         };
         let row = crate::workspace_catalog::record(lib, section, canonical, id);
+        let category = row.category;
+        categories
+            .entry(category.clone())
+            .or_insert_with(|| AssetFacet {
+                key: category.clone(),
+                label: category_label(&category),
+                count: 0,
+            });
+        // 同一部位可能包含不同官方实体类型，保留展示分类与部位的组合而非按前缀合并。
+        sections
+            .entry((category.clone(), row.section.clone()))
+            .or_insert(AssetSectionFacet {
+                key: row.section,
+                label: row.section_label,
+                category: category.clone(),
+                count: 0,
+            });
         entities
-            .entry((row.category.clone(), row.entity_id.clone()))
+            .entry((category.clone(), row.entity_id.clone()))
             .or_insert(AssetEntityFacet {
                 id: row.entity_id,
                 name: row.entity_name,
-                category: row.category,
+                category,
                 count: 0,
             });
     }

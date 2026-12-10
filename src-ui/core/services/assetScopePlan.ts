@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 混合范围只把深度发现方向转成已有身份，保留具名方向的动态查询。创建日期：2026-11-28。
 import {
   assetRequiresDiscovery,
@@ -6,6 +7,7 @@ import {
   type AssetQuery,
   type AssetScope,
   type AssetResolvedSelection,
+  type AssetSection,
 } from "../domain/assetWorkbench";
 
 type Resolver = (scopes: AssetScope[]) => Promise<AssetResolvedSelection>;
@@ -19,11 +21,15 @@ export async function resolveAssetScopePlan(
   queries: AssetQuery[],
   resolve: Resolver,
   resolveAll = false,
+  sections?: readonly AssetSection[],
 ): Promise<{ queries: AssetQuery[]; catalogFingerprint: string }> {
   const planned: AssetQuery[] = [];
   let fingerprint: string | undefined;
-  for (const [index, query] of splitAssetDiscoveryQueries(queries).entries()) {
-    const discovery = assetRequiresDiscovery([query]);
+  for (const [index, query] of splitAssetDiscoveryQueries(
+    queries,
+    sections,
+  ).entries()) {
+    const discovery = assetRequiresDiscovery([query], sections);
     if (!resolveAll && !discovery) {
       planned.push(query);
       continue;

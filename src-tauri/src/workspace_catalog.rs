@@ -1,25 +1,18 @@
 //! 工作台与网页共用的显示元数据；目录不保存应用状态，完整资源键保持不变。
+//! Modified by OpenAI - 2026-12-10。目录读取当前资料，用户自定义名称继续优先。
 use crate::{dto::ResourceRecord, *};
-use std::sync::OnceLock;
 
+#[cfg(test)]
 pub const JSON: &str = include_str!("../../config/resources.json");
 
-pub fn entries() -> &'static Vec<serde_json::Value> {
-    static DATA: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(JSON).expect("内置资源目录必须通过构建校验"))
+pub fn entries() -> Vec<serde_json::Value> {
+    crate::resource_index::current().entries()
 }
 
 pub fn record(lib: &Library, section: &str, canonical: &str, id: &str) -> ResourceRecord {
-    static RECORDS: OnceLock<HashMap<String, ResourceRecord>> = OnceLock::new();
-    let records = RECORDS.get_or_init(|| {
-        serde_json::from_str::<Vec<ResourceRecord>>(JSON)
-            .expect("内置工作台目录格式无效")
-            .into_iter()
-            .map(|r| (r.key.clone(), r))
-            .collect()
-    });
+    let snapshot = crate::resource_index::current();
     let key = format!("{section}/{canonical}");
-    let mut row = records.get(&key).cloned().unwrap_or_else(|| {
+    let mut row = snapshot.resource(&key).cloned().unwrap_or_else(|| {
         let category = crate::resource_rules::view_category(section);
         let name = match category.as_str() {
             "heroes" | "lands" => display_name_of(lib, id),
@@ -37,6 +30,7 @@ pub fn record(lib: &Library, section: &str, canonical: &str, id: &str) -> Resour
         ResourceRecord {
             key: key.clone(),
             category: category.clone(),
+            registered_category: Some(category_of(section)),
             entity_id: id.into(),
             name_known: name != id,
             entity_name: if name == id {

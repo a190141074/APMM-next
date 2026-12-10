@@ -2,6 +2,8 @@
 
 本目录保存长期有效的使用、开发、兼容和发行指南。人工任务报告使用项目内 Git 忽略的编号 `reports/`；机器报告、临时截图与构建产物保存到源码外的 B 盘，不并入公开指南。
 
+公共资料的独立更新、签名格式与资产／裁切／布局关联见 [独立资源索引](RESOURCE-INDEX.md)。
+
 | 类别 | 唯一正文 |
 | --- | --- |
 | 用户入口 | [项目说明](../README.md)、[安装与更新](UPDATING.md)、[迁移与恢复](MIGRATION.md)、[资源分类与装扮](RESOURCE-CATALOG.md)、[图片资产工作台](ASSET-WORKBENCH.md)、[游戏界面预览](UI-PREVIEW.md) |

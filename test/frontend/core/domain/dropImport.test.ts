@@ -1,7 +1,9 @@
+// Modified by OpenAI - 2026-12-10
 import { describe, expect, it } from "vitest";
 import {
   dropSummary,
   planDrop,
+  rowTarget,
 } from "../../../../src-ui/core/domain/dropImport";
 import type { ResourceRecord } from "../../../../src-ui/core/ipc/generated/ResourceRecord";
 const rule = {
@@ -39,6 +41,14 @@ const resource = (canonical: string, entityName: string): ResourceRecord => ({
   disabled: false,
 });
 describe("拖入分流", () => {
+  it("明确归属携带用户选择时的目录修订", () => {
+    expect(rowTarget(resource("cursor_up", "鼠标抬起"), "catalog-b")).toEqual({
+      heroId: "cursor",
+      sectionKey: "cursor",
+      canonical: "cursor_up",
+      catalogRevision: "catalog-b",
+    });
+  });
   it("未知 PNG 在完整目录唯一标准化匹配", () => {
     const plan = planDrop(
       ["CURSOR-UP.png"],

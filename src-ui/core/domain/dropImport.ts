@@ -1,4 +1,5 @@
-// 明确落点直接决定整批图片的归属，只有空白落点需要查询完整目录。修改于 2026-12-01。
+// Modified by OpenAI - 2026-12-10
+// 明确落点固定选择时的公共目录，只有空白落点需要查询完整目录。修改于 2026-12-10。
 import type { ImageDropMatch } from "../ipc/generated/ImageDropMatch";
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 import type { ImportTarget } from "./packages";
@@ -28,12 +29,17 @@ export type DropResult = {
   applyError?: string | null;
   reason?: string | null;
 };
-export function rowTarget(row: ResourceRecord): ImportTarget | undefined {
+/** 明确落点固定完整槽位与目录修订，原图是否已提取不影响导入资格。 */
+export function rowTarget(
+  row: ResourceRecord,
+  catalogRevision?: string,
+): ImportTarget | undefined {
   return row.applicationSlot && row.section !== "temporary"
     ? {
         heroId: row.entityId,
         sectionKey: row.section,
         canonical: row.canonical,
+        ...(catalogRevision ? { catalogRevision } : {}),
       }
     : undefined;
 }
@@ -43,6 +49,7 @@ export function planDrop(
   landing?: ImportTarget,
   resources: ResourceRecord[] = [],
   matching: MatchingRules = matchingRules,
+  catalogRevision?: string,
 ) {
   const pathKey = (path: string) => path.replaceAll("\\", "/").toLowerCase();
   const unique = [...new Map(paths.map((p) => [pathKey(p), p])).values()];
@@ -102,9 +109,10 @@ export function planDrop(
           heroId: rule.heroId,
           sectionKey: rule.sectionKey,
           canonical: rule.canonical,
+          ...(catalogRevision ? { catalogRevision } : {}),
         }
       : matched
-        ? rowTarget(matched)
+        ? rowTarget(matched, catalogRevision)
         : undefined;
     if (smart)
       diagnostics.push({

@@ -148,6 +148,7 @@ fn last_export_copy_accepted_cancel_cannot_become_success() {
         .save(&source)
         .unwrap();
     let index = AssetIndex {
+        catalog_revision: None,
         schema_version: 1,
         catalog_fingerprint: "unchanged-catalog".into(),
         source_version: "fixture".into(),

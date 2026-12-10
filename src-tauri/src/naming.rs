@@ -1,4 +1,5 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
+//! Modified by OpenAI - 2026-12-10。命名解析固定公共资料，已知完整身份优先。
 use crate::*;
 
 /* ============ 命名规范解析 ============ */
@@ -241,6 +242,7 @@ pub(crate) fn valid_hero_character_id(section_key: &str, id: &str) -> bool {
 }
 
 pub(crate) fn parse_filename(fname: &str) -> Option<Parsed> {
+    let _catalog_pin = crate::resource_index::pin_current();
     if let Some(parsed) = crate::resource_rules::special_name(fname) {
         return Some(parsed);
     }

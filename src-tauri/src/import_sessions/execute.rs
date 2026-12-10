@@ -187,6 +187,11 @@ pub(crate) fn execute(id: String, revision: u64, app: tauri::AppHandle) -> Resul
     let store = Store::current();
     let _operation = store.guard()?;
     let mut session = store.load(&id)?;
+    let _catalog = session
+        .catalog_revision
+        .as_deref()
+        .map(crate::resource_index::pin_revision)
+        .transpose()?;
     commands::verify_root(&session)?;
     if session.items.iter().any(|item| {
         item.selected && item.phase != "completed" && item.row["path"].as_str().is_none()

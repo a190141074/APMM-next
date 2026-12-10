@@ -1,4 +1,5 @@
 //! 预设保存固定内容与作用范围；预览和提交都核对实际文件，整批应用复用资源事务。
+//! Modified by OpenAI - 2026-12-10。预检范围与身份解释固定在同一资料修订。
 use crate::management_types::*;
 use crate::*;
 use std::collections::BTreeMap;
@@ -186,6 +187,7 @@ pub(crate) fn preview_with(
     game: &Path,
     known: Vec<ResourceSlot>,
 ) -> PresetPreview {
+    let _catalog = crate::resource_index::pin_current();
     let mut items: BTreeMap<String, PresetItem> = BTreeMap::new();
     if preset.scope == "global" {
         for slot in known {
@@ -275,6 +277,7 @@ pub(crate) fn preview_with(
         issues.push("预设范围无效".into());
     }
     PresetPreview {
+        catalog_revision: Some(crate::resource_index::current().revision.clone()),
         preset: preset.clone(),
         changes,
         can_apply: issues.is_empty(),
@@ -282,6 +285,7 @@ pub(crate) fn preview_with(
     }
 }
 pub(crate) fn preview(lib: &Library, preset: &GlobalPreset) -> PresetPreview {
+    let _catalog = crate::resource_index::pin_current();
     preview_with(
         lib,
         preset,

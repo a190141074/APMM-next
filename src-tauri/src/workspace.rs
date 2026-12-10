@@ -1,5 +1,5 @@
 //! 工作台查询与成组修改适配；复用旧库和应用事务，不维护第二份 Mod 状态。
-//! 修改日期：2026-12-09。实际应用与外部绑定同事务提交，监视器按已提交版本接续观察。
+//! Modified by OpenAI - 2026-12-10。工作区在同一资料修订下组装，实际应用仍使用已有事务。
 use crate::dto::*;
 use crate::*;
 use std::collections::BTreeMap;
@@ -24,9 +24,11 @@ pub(crate) fn set_mod_state(row: &mut ResourceRecord, res: &ResourceEntry, vault
         .collect();
 }
 pub(crate) fn snapshot_from_library(lib: &Library) -> WorkspaceSnapshot {
+    let _catalog_pin = crate::resource_index::pin_current();
+    let catalog = crate::resource_index::current();
     let vd = vault_dir();
     let mut rows: BTreeMap<String, ResourceRecord> = BTreeMap::new();
-    let mut originals = crate::workspace_catalog::entries().clone();
+    let mut originals = crate::workspace_catalog::entries();
     originals.extend(crate::originals::external_names_cached(&lib.settings));
     if let Ok(entries) = fs::read_dir(data_dir().join("assets/maps")) {
         let mut paths = entries.flatten().map(|e| e.path()).collect::<Vec<_>>();
@@ -83,6 +85,7 @@ pub(crate) fn snapshot_from_library(lib: &Library) -> WorkspaceSnapshot {
     }
     WorkspaceSnapshot {
         revision: 0,
+        catalog: Some(catalog.view()),
         version: env!("CARGO_PKG_VERSION").into(),
         data_dir: data_dir().to_string_lossy().into_owned(),
         game_dir: Path::new(&lib.settings.modimg_path)

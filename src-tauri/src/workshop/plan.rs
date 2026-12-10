@@ -1,4 +1,5 @@
 //! 安装确认绑定目录和本地文件快照，界面不能直接构造应用目标。
+//! Modified by OpenAI - 2026-12-10。确认计划同时绑定公共资料修订。
 use super::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
@@ -19,6 +20,9 @@ pub(crate) struct InstallEntry {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
 pub(crate) struct InstallPlan {
+    #[serde(default)]
+    #[ts(optional)]
+    pub catalog_revision: Option<String>,
     pub work: Work,
     pub work_fingerprint: String,
     pub local_fingerprint: String,
@@ -30,6 +34,9 @@ pub(crate) struct InstallPlan {
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
 pub(crate) struct InstallRequest {
+    #[serde(default)]
+    #[ts(optional)]
+    pub catalog_revision: Option<String>,
     pub id: String,
     pub work_fingerprint: String,
     pub local_fingerprint: String,
@@ -48,6 +55,7 @@ pub(super) fn fingerprint(work: &Work) -> Result<String, String> {
 }
 
 pub(super) fn build(work: Work, lib: &Library) -> Result<InstallPlan, String> {
+    let _catalog = crate::resource_index::pin_current();
     let mut entries = Vec::new();
     let mut local = Vec::new();
     for file in &work.files {
@@ -103,6 +111,7 @@ pub(super) fn build(work: Work, lib: &Library) -> Result<InstallPlan, String> {
     ))
     .map_err(|e| e.to_string())?;
     Ok(InstallPlan {
+        catalog_revision: Some(crate::resource_index::current().revision.clone()),
         work_fingerprint: fingerprint(&work)?,
         work,
         entries,
@@ -112,6 +121,13 @@ pub(super) fn build(work: Work, lib: &Library) -> Result<InstallPlan, String> {
 }
 
 pub(super) fn validate(request: &InstallRequest, plan: &InstallPlan) -> Result<(), String> {
+    if request
+        .catalog_revision
+        .as_ref()
+        .is_some_and(|revision| Some(revision) != plan.catalog_revision.as_ref())
+    {
+        return Err("资源索引已更新，请重新检查并确认作品归属".into());
+    }
     if request.work_fingerprint != plan.work_fingerprint
         || request.local_fingerprint != plan.local_fingerprint
     {
@@ -140,13 +156,15 @@ pub(crate) async fn workshop_preflight(
     state: tauri::State<'_, AppState>,
 ) -> Result<InstallPlan, String> {
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let base = base_url().ok_or("工坊未配置")?;
         let work = catalog(&base)?
             .into_iter()
             .find(|work| work.id == id)
             .ok_or("作品已下架或不存在")?;
         let _guard = mutation.lock().map_err(|_| "库锁不可用")?;
+        let revision = crate::resource_index::current().revision.clone();
+        let _catalog = crate::resource_index::require_current(Some(&revision))?;
         build(work, &load_library())
     })
     .await

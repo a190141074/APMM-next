@@ -1,4 +1,5 @@
 //! 图片索引及查询协议；来源字段由插件持久化，宿主只公开受控路径。修改记录：2026-11-26。
+//! Modified by OpenAI - 2026-12-10。公共资料修订只附于来源索引，旧格式继续兼容。
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -40,6 +41,8 @@ pub struct AssetRecord {
 #[serde(rename_all = "camelCase")]
 pub struct AssetIndex {
     pub schema_version: u32,
+    #[serde(default)]
+    pub catalog_revision: Option<String>,
     pub catalog_fingerprint: String,
     pub source_version: String,
     pub scanned_at: u64,

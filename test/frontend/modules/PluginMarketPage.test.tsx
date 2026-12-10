@@ -1,4 +1,5 @@
 // 市场版本与详情入口覆盖三类插件。修改日期：2026-11-28。
+// Modified by OpenAI - 2026-12-10。未发布插件保留本地管理，在线入口显示敬请期待。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -53,7 +54,11 @@ describe("插件市场与调试入口", () => {
     expect(html).toContain("APMM 资产工具");
     expect(html).toContain("游戏 UI 预览");
     expect(html).toContain("安装本地 ZIP");
-    expect(html).toContain("下载安装");
+    expect(html).toContain("敬请期待");
+    expect(html).toContain("插件仍在开发中，暂未发布下载。");
+    expect(html).not.toContain("版本待检查");
+    expect(html).not.toContain("下载安装");
+    expect(html).not.toContain("检查更新");
     expect(html).not.toContain("工具操作与管理");
     expect(html).not.toContain("开始提取");
     expect(html).not.toContain("检查资源");
@@ -65,7 +70,7 @@ describe("插件市场与调试入口", () => {
     const html = render(<PluginMarketPage />);
     expect(html).toContain('aria-label="资源处理插件"');
     expect(html).toContain('aria-label="界面预览插件"');
-    expect(html).toContain("下载安装");
+    expect(html).toContain("敬请期待");
     expect(html).toContain("游戏 UI 预览");
   });
   it("声明整个市场为 ZIP 拖放目标并提示自动识别签名插件", () => {
@@ -73,7 +78,7 @@ describe("插件市场与调试入口", () => {
     expect(html).toContain('data-plugin-drop-zone="true"');
     expect(html).toContain("把插件 ZIP 拖到此处即可自动识别并安装");
   });
-  it("浏览器市场明确标注模拟且安装和清单导入均可操作", () => {
+  it("浏览器市场保留本地管理，未发布插件的在线入口不可操作", () => {
     state.native = false;
     const html = render(<PluginMarketPage />);
     expect(html).toContain(
@@ -81,10 +86,8 @@ describe("插件市场与调试入口", () => {
     );
     for (const label of [
       "导入插件清单",
-      "下载安装",
       "本地 ZIP",
       "安装本地 ZIP",
-      "检查更新",
     ]) {
       const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) || [];
       const matching = buttons.filter((button) => button.includes(label));
@@ -93,17 +96,22 @@ describe("插件市场与调试入口", () => {
         true,
       );
     }
+    const pending = (html.match(/<button[^>]*>[\s\S]*?<\/button>/g) || [])
+      .filter((button) => button.includes("敬请期待"));
+    expect(pending).toHaveLength(2);
+    expect(pending.every((button) => button.includes("disabled"))).toBe(true);
   });
-  it("已知远端较新时卡片同时显示已装和可用版本及更新状态", () => {
+  it("未发布插件只展示本地已装版本，不提示远端可下载更新", () => {
     state.asset = {
       installed: true,
       version: "0.1.0",
       availableVersion: "0.2.0",
     };
     const html = render(<PluginMarketPage />);
-    expect(html).toContain("有更新");
+    expect(html).toContain("敬请期待");
+    expect(html).not.toContain("有更新");
     expect(html).toContain("0.1.0");
-    expect(html).toContain("0.2.0");
+    expect(html).not.toContain("0.2.0");
   });
   it("远端较旧不将已安装插件标记为有更新", () => {
     state.asset = {
@@ -114,7 +122,7 @@ describe("插件市场与调试入口", () => {
     expect(render(<PluginMarketPage />)).not.toContain("有更新");
   });
 
-  it("三类插件均提供详情，并将已装和可用版本放在卡片头部", () => {
+  it("三类插件保留详情与本地已装版本，未发布插件不显示可用版本", () => {
     state.asset = {
       installed: true,
       version: "0.1.0",
@@ -144,7 +152,7 @@ describe("插件市场与调试入口", () => {
         cards[index].match(/<footer>[\s\S]*?<\/footer>/)?.[0],
       ).not.toContain(version);
     }
-    expect(cards[0]?.match(/<header>[\s\S]*?<\/header>/)?.[0]).toContain(
+    expect(cards[0]?.match(/<header>[\s\S]*?<\/header>/)?.[0]).not.toContain(
       "可用 v0.2.0",
     );
   });

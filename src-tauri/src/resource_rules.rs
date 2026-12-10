@@ -1,13 +1,13 @@
 //! 新资源名称规则；展示分组不改变完整资源名和游戏应用槽位。
+//! Modified by OpenAI - 2026-12-10。完整目录身份优先，外部提取表仅补齐未知名称。
 use crate::*;
 use std::sync::OnceLock;
 
-fn official_names() -> &'static Mutex<HashMap<String, (String, String)>> {
+fn extracted_names() -> &'static Mutex<HashMap<String, (String, String)>> {
     static NAMES: OnceLock<Mutex<HashMap<String, (String, String)>>> = OnceLock::new();
     NAMES.get_or_init(|| Mutex::new(read_names()))
 }
 fn read_names() -> HashMap<String, (String, String)> {
-    let manifest: Vec<serde_json::Value> = serde_json::from_str(HERO_MANIFEST).unwrap_or_default();
     let mut extracted = Vec::new();
     if let Ok(entries) = fs::read_dir(data_dir().join("assets/maps")) {
         let mut paths = entries
@@ -23,7 +23,7 @@ fn read_names() -> HashMap<String, (String, String)> {
             }
         }
     }
-    index_names(&manifest, crate::workspace_catalog::entries(), &extracted)
+    index_names(&[], &[], &extracted)
 }
 
 /// 内嵌目录保存已知完整槽位的官方身份；提取表只补未知槽位，不能用文件后缀覆盖官方对象编号。
@@ -59,7 +59,7 @@ fn index_names(
 #[path = "../../test/rust/resource_rule_identity_tests.rs"]
 mod identity_tests;
 pub fn reload_catalog_names() {
-    *official_names().lock().unwrap() = read_names();
+    *extracted_names().lock().unwrap() = read_names();
 }
 pub(crate) fn special_name(name: &str) -> Option<Parsed> {
     // PNG 大小写都被导入协议接受，完整目录身份必须在通用后缀规则之前识别。
@@ -68,16 +68,32 @@ pub(crate) fn special_name(name: &str) -> Option<Parsed> {
         .filter(|(_, extension)| extension.eq_ignore_ascii_case("png"))
         .map(|(base, _)| base)
         .unwrap_or(name);
-    if let Some((mut section, id)) = official_names().lock().unwrap().get(base).cloned() {
-        if base.starts_with("UT_Hero_ProfilePhoto_") && id.parse::<u32>().is_ok_and(|v| v > 999) {
-            section = "monster_profile".into();
-        }
+    let snapshot = crate::resource_index::current();
+    if let Some((section, id)) = snapshot.identity(base) {
         return Some(Parsed {
-            hero_id: id,
-            section_key: section,
+            hero_id: id.into(),
+            section_key: section.into(),
             canonical: base.into(),
             source: base.into(),
         });
+    }
+    if let Some((mut section, id)) = extracted_names().lock().unwrap().get(base).cloned() {
+        if base.starts_with("UT_Hero_ProfilePhoto_") && id.parse::<u32>().is_ok_and(|v| v > 999) {
+            section = "monster_profile".into();
+        }
+        if snapshot
+            .data
+            .sections
+            .iter()
+            .any(|part| part.key == section)
+        {
+            return Some(Parsed {
+                hero_id: id,
+                section_key: section,
+                canonical: base.into(),
+                source: base.into(),
+            });
+        }
     }
     if matches!(base, "cursor_up" | "cursor_down") {
         return Some(Parsed {

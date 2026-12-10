@@ -1,4 +1,5 @@
 //! 图片资产工作台的索引、范围和任务适配。修改记录：2026-11-26，新增工作台。
+//! Modified by OpenAI - 2026-12-10。读取与导出固定公共资料，拒绝已过期的界面归属。
 #[cfg(not(test))]
 mod export;
 #[cfg(test)]
@@ -196,12 +197,25 @@ fn validate_query(query: &AssetQuery) -> Result<(), String> {
     Ok(())
 }
 
+/// 新插件的来源索引同时绑定公共资料，旧无修订索引保留原兼容读取流程。
+fn validate_public_revision(index: &AssetIndex) -> Result<(), String> {
+    if index
+        .catalog_revision
+        .as_deref()
+        .is_some_and(|revision| revision != crate::resource_index::current().revision)
+    {
+        return Err("资产清单的公共目录已变化，请重新准备范围或扫描后再选择。".into());
+    }
+    Ok(())
+}
+
 fn query_index(
     mut index: AssetIndex,
     query: AssetQuery,
     lib: &Library,
     root: &Path,
 ) -> Result<AssetQueryResult, String> {
+    validate_public_revision(&index)?;
     validate_query(&query)?;
     enrich(&mut index.resources, lib);
     let facets = scope::extend_facets(facets(&index.resources), lib);
@@ -266,6 +280,7 @@ fn resolve_index(
     ids: &[String],
     lib: &Library,
 ) -> Result<AssetResolvedSelection, String> {
+    validate_public_revision(&index)?;
     validate_scopes(scopes)?;
     if ids.len() > MAX_ITEMS {
         return Err("选择的图片过多".into());
@@ -327,8 +342,12 @@ fn validate_scopes(scopes: &[AssetScope]) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn asset_workbench_query(query: Option<AssetQuery>) -> Result<AssetQueryResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn asset_workbench_query(
+    query: Option<AssetQuery>,
+    catalog_revision: Option<String>,
+) -> Result<AssetQueryResult, String> {
+    crate::resource_index::spawn_blocking(move || {
+        let _pin = crate::resource_index::require_current(catalog_revision.as_deref())?;
         let root = root();
         query_index(
             load_index(&root)?,
@@ -345,8 +364,10 @@ pub async fn asset_workbench_query(query: Option<AssetQuery>) -> Result<AssetQue
 pub async fn asset_workbench_resolve(
     scopes: Option<Vec<AssetScope>>,
     ids: Option<Vec<String>>,
+    catalog_revision: Option<String>,
 ) -> Result<AssetResolvedSelection, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
+        let _pin = crate::resource_index::require_current(catalog_revision.as_deref())?;
         resolve_index(
             load_index(&root())?,
             &scopes.unwrap_or_default(),
@@ -359,8 +380,11 @@ pub async fn asset_workbench_resolve(
 }
 
 #[tauri::command]
-pub async fn asset_workbench_check() -> Result<AssetWorkbenchCheck, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn asset_workbench_check(
+    catalog_revision: Option<String>,
+) -> Result<AssetWorkbenchCheck, String> {
+    crate::resource_index::spawn_blocking(move || {
+        let _pin = crate::resource_index::require_current(catalog_revision.as_deref())?;
         crate::auxiliary::workbench_check(&load_index(&root())?.catalog_fingerprint)
     })
     .await
@@ -371,7 +395,7 @@ pub async fn asset_workbench_check() -> Result<AssetWorkbenchCheck, String> {
 pub async fn asset_workbench_scopes(
     scopes: Option<Vec<AssetScope>>,
 ) -> Result<Vec<AssetScope>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         static LOCK: Mutex<()> = Mutex::new(());
         let _guard = LOCK.lock().map_err(|_| "方案存储锁不可用")?;
         let path = root().join("workbench/scopes.json");
@@ -415,6 +439,7 @@ pub async fn export(
     cancel: &AtomicBool,
 ) -> Result<Value, String> {
     let index = load_index(&root())?;
+    validate_public_revision(&index)?;
     let ids: Vec<String> =
         serde_json::from_value(args["ids"].clone()).map_err(|_| "缺少导出资源")?;
     let fingerprint = args["catalogFingerprint"].as_str().ok_or("缺少资源快照")?;
@@ -450,6 +475,7 @@ pub async fn export(
         return Err("导出已取消".into());
     }
     let mut index = load_index(&root())?;
+    validate_public_revision(&index)?;
     if index.catalog_fingerprint != fingerprint {
         return Err("提取后来源已变化，未开始导出".into());
     }
@@ -463,7 +489,7 @@ pub async fn export(
         .current()
         .ok_or("任务不存在")?
         .1;
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         export::run(
             &handle,
             &task,

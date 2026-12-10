@@ -1,4 +1,5 @@
-// 修改日期：2026-11-28。紧凑列表保留实体归属，角色支持皮肤优先和部位优先。
+// Modified by OpenAI - 2026-12-10
+// 修改日期：2026-12-10。紧凑列表保留实体归属，注册分类优先使用工作区目录快照。
 import { rankScopedSearch, type SearchMode } from "./resourceSearch";
 import type { ResourceRecord } from "../ipc/generated/ResourceRecord";
 import sectionDefinitions from "../../../config/sections.json";
@@ -105,7 +106,8 @@ const sectionCategories = new Map(
 );
 /** 槽位协议保留部位注册分类，不能用展示归属或存储容器替代。 */
 export function registeredCategory(r: ResourceRecord) {
-  return sectionCategories.get(r.section) ?? r.category;
+  // 旧夹具尚无注册分类时兼容种子；正式工作区始终提供后端验证的分类。
+  return r.registeredCategory ?? sectionCategories.get(r.section) ?? r.category;
 }
 /** 显示归属可由官方对象引用覆盖，候选库仍按真实部位的注册分类读取。 */
 export function storageCategory(r: ResourceRecord) {

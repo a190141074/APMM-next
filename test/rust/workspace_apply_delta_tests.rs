@@ -1,4 +1,5 @@
 //! 覆盖已提交展示增量的整批边界、重复目标和资源身份，不触碰本机游戏或资源库。
+//! Modified by OpenAI - 2026-12-10。旧夹具没有公共目录视图仍可使用。
 use super::*;
 use crate::dto::{ResourceRecord, WorkspaceSettings};
 
@@ -15,6 +16,7 @@ pub(crate) fn row(canonical: &str) -> ResourceRecord {
 pub(crate) fn snapshot() -> WorkspaceSnapshot {
     WorkspaceSnapshot {
         revision: 12,
+        catalog: None,
         version: env!("CARGO_PKG_VERSION").into(),
         data_dir: "fixture".into(),
         game_dir: None,

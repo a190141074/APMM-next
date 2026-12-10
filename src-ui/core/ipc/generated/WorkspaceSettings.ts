@@ -13,6 +13,8 @@ export type WorkspaceSettings = {
   previewDownloadPrompt: boolean;
   pluginDirectoryDefaultPolicy?: string;
   updateAutoCheck: boolean;
+  resourceIndexAutoCheck?: boolean;
+  resourceIndexIntervalMinutes?: number;
   updateIntervalMinutes: number;
   updateSkippedVersion: string | null;
   updateLastCheckedAt: number | null;

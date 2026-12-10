@@ -8,6 +8,7 @@ fn fixture() -> PathBuf {
 fn session() -> Session {
     Session {
         schema: 1,
+        catalog_revision: None,
         id: "0123456789abcdef01234567".into(),
         queue_id: None,
         revision: 1,

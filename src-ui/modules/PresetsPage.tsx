@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10。
 import { CreatePresetDialog } from "./CreatePresetDialog";
 import { PresetSlotAdder } from "./PresetSlotAdder";
 // 预设页管理固定范围、锁定和问题修复；任何应用必须先查看实际变更清单。
@@ -7,7 +8,8 @@ import type { PresetItem } from "../core/ipc/generated/PresetItem";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import { useActions, useTasks } from "../hooks/useApp";
 import { usePresetDetail, usePresetService } from "../hooks/useManagement";
-import { AssetImage, Modal } from "../shared/Ui";
+import { AssetImage } from "../shared/Ui";
+import { PresetConfirmationDialog } from "./PresetConfirmationDialog";
 import { ThemedSelect } from "../shared/ThemedSelect";
 import { slotOfResource } from "../core/domain/resources";
 import { appService } from "../core/services/app";
@@ -22,11 +24,20 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
   const [pendingCreate, setPendingCreate] = useState<string[]>([]);
   const service = usePresetService();
   const [id, setId] = useState("");
-  const detail = usePresetDetail(id);
+  const catalogRevision = snapshot.catalog?.revision;
+  const detail = usePresetDetail(id, catalogRevision);
   const [create, setCreate] = useState(false);
   const [draft, setDraft] = useState<PresetItem[] | null>(null);
   const [editingName, setEditingName] = useState("");
   const [confirm, setConfirm] = useState<"apply" | "delete" | null>(null);
+  const [confirmedPreview, setConfirmedPreview] =
+    useState<typeof detail.data>();
+  const [confirmedRevision, setConfirmedRevision] = useState<string>();
+  const staleConfirmation =
+    confirm === "apply" &&
+    (!confirmedPreview ||
+      confirmedRevision !== catalogRevision ||
+      confirmedPreview !== detail.data);
   const [all, setAll] = useState(false);
   const [limit, setLimit] = useState(30);
   const rows = useMemo(
@@ -66,6 +77,7 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
   useEffect(() => {
     setDraft(null);
     setConfirm(null);
+    setConfirmedPreview(undefined);
     setAll(false);
     setLimit(30);
   }, [id]);
@@ -204,7 +216,13 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
                   <button
                     className="button primary"
                     disabled={busy || !detail.data?.canApply || !!draft}
-                    onClick={() => setConfirm("apply")}
+                    onClick={() => {
+                      setConfirmedPreview(detail.data);
+                      setConfirmedRevision(
+                        detail.data?.catalogRevision ?? catalogRevision,
+                      );
+                      setConfirm("apply");
+                    }}
                   >
                     查看应用清单
                   </button>
@@ -437,68 +455,24 @@ export function PresetsPage({ snapshot }: { snapshot: WorkspaceSnapshot }) {
         />
       )}
       {confirm && preset && (
-        <Modal
-          open
-          wide
-          closeDisabled={busy}
+        <PresetConfirmationDialog
+          kind={confirm}
+          preset={preset}
+          preview={confirmedPreview}
+          stale={staleConfirmation}
+          busy={busy}
+          notice={notice}
           onClose={() => setConfirm(null)}
-          title={confirm === "delete" ? "删除预设" : "应用变更清单"}
-        >
-          <div className="wizard-body">
-            {confirm === "delete" ? (
-              <p>删除“{preset.name}”？</p>
-            ) : (
-              <>
-                {!appService.native && (
-                  <p className="muted" role="status">
-                    浏览器预览仅模拟：确认只修改本页内存状态，不会触碰实际文件。
-                  </p>
-                )}
-                <p>
-                  {preset.scope === "local"
-                    ? "只修改固定范围，范围外保持现状。"
-                    : "恢复全局搭配。"}
-                  {appService.native
-                    ? "提交时重新校验全部文件。"
-                    : "浏览器预览只模拟本页状态变化，不会写入任何文件。"}
-                </p>
-                {detail.data?.changes
-                  .filter((c) => c.changed)
-                  .map((c) => (
-                    <div className="setting-row" key={c.item.canonical}>
-                      <code>{c.item.canonical}</code>
-                      <span>
-                        {c.currentHash ? "当前 Mod" : "原版"} →{" "}
-                        {c.item.hash ? c.item.displayName : "原版"}
-                      </span>
-                    </div>
-                  ))}
-              </>
-            )}
-            {notice && <p role="status">{notice}</p>}
-          </div>
-          <footer className="wizard-footer">
-            <button
-              className={`button ${confirm === "delete" ? "danger" : "primary"}`}
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  if (confirm === "delete") {
-                    await service.remove(id);
-                    setId("");
-                  } else await service.apply(id);
-                  setConfirm(null);
-                })
-              }
-            >
-              {confirm === "delete"
-                ? "确认删除"
-                : appService.native
-                  ? "确认整批应用"
-                  : "确认模拟应用"}
-            </button>
-          </footer>
-        </Modal>
+          onConfirm={() =>
+            void run(async () => {
+              if (confirm === "delete") {
+                await service.remove(id);
+                setId("");
+              } else await service.apply(id, confirmedRevision);
+              setConfirm(null);
+            })
+          }
+        />
       )}
     </>
   );

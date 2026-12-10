@@ -1,5 +1,6 @@
 //! 修改日期：2026-11-28。接入统一 ZIP 双头校验，并保留恢复与导入会话注册。
 //! Modified by OpenAI - 2026-12-09。注册手动相似查重的分页查询。
+//! Modified by OpenAI - 2026-12-10。注册独立公共资料检查、导入与关联查询。
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -65,6 +66,7 @@ mod packages;
 mod preset_domain;
 mod presets;
 mod publication;
+mod resource_index;
 mod resource_journal;
 #[cfg(windows)]
 mod screen_picker;
@@ -189,6 +191,10 @@ pub fn run() {
         task_dispatch::task_execute,
         workspace::workspace_snapshot,
         workspace::resources_apply,
+        resource_index::commands::resource_index_status,
+        resource_index::commands::resource_index_check_update,
+        resource_index::commands::resource_index_import,
+        resource_index::commands::resource_index_query,
         tasks::tasks_list,
         tasks::task_cancel,
         tasks::task_pause,

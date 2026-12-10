@@ -1,4 +1,5 @@
 //! 工作台 IPC 契约。生成的 TypeScript 类型与 Rust 返回值保持同源。
+//! Modified by OpenAI - 2026-12-10。公共资料修订与用户工作区状态分别传输。
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -20,6 +21,9 @@ pub struct ModFile {
 pub struct ResourceRecord {
     pub key: String,
     pub category: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub registered_category: Option<String>,
     pub entity_id: String,
     pub entity_name: String,
     #[serde(default)]
@@ -50,12 +54,29 @@ pub struct ResourceRecord {
     pub active_hash: Option<String>,
     pub disabled: bool,
 }
+/// 同一工作区所使用的公共分类与匹配资料，不包含用户候选或应用状态。
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
+pub struct CatalogView {
+    pub revision: String,
+    #[ts(type = "number")]
+    pub sequence: u64,
+    pub sections: Vec<crate::catalog::SectionDef>,
+    #[ts(
+        type = "{ aliases: Record<string, string[]>; overrides: Record<string, string>; rejected: string[] }"
+    )]
+    pub matching_rules: serde_json::Value,
+}
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../../src-ui/core/ipc/generated/")]
 pub struct WorkspaceSnapshot {
     #[serde(default)]
     pub revision: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub catalog: Option<CatalogView>,
     pub version: String,
     pub data_dir: String,
     pub game_dir: Option<String>,
@@ -99,6 +120,12 @@ pub struct WorkspaceSettings {
     #[ts(optional)]
     pub plugin_directory_default_policy: Option<String>,
     pub update_auto_check: bool,
+    #[serde(default)]
+    #[ts(optional)]
+    pub resource_index_auto_check: Option<bool>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub resource_index_interval_minutes: Option<u32>,
     pub update_interval_minutes: u32,
     pub update_skipped_version: Option<String>,
     pub update_last_checked_at: Option<f64>,
@@ -126,6 +153,8 @@ impl From<&crate::storage::Settings> for WorkspaceSettings {
                 })
                 .collect(),
             update_auto_check: s.update_auto_check,
+            resource_index_auto_check: Some(s.resource_index_auto_check),
+            resource_index_interval_minutes: Some(s.resource_index_interval_minutes()),
             update_interval_minutes: s.update_interval_minutes(),
             update_skipped_version: s.update_skipped_version.clone(),
             update_last_checked_at: s.update_last_checked_at.map(|v| v as f64),

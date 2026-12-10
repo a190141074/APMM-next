@@ -1,4 +1,5 @@
 //! 派生缓存的库基线、环境指纹与迟到构建边界。
+//! Modified by OpenAI - 2026-12-10。资料切换要求完整刷新且不能接续旧增量。
 use super::*;
 fn fixture() -> Saved {
     let settings = serde_json::to_value(crate::dto::WorkspaceSettings::from(
@@ -14,6 +15,33 @@ fn fixture() -> Saved {
                 "groupKey": "cursors/0", "fullName": "cursor_up", "applicationSlot": "cursor_up",
                 "originalUrl": "original.png", "activeHash": "old", "disabled": false, "files": []}]
         })).unwrap() }
+}
+
+#[test]
+fn catalog_revision_switch_requires_full_refresh_without_changing_candidates() {
+    let mut before = fixture().snapshot;
+    before.catalog = Some(crate::resource_index::catalog::seed().view());
+    let mut next = before.clone();
+    next.catalog.as_mut().unwrap().revision = "new-catalog".into();
+    let change = delta(&before, &next);
+    assert!(change.full_refresh);
+    assert!(change.resources.is_empty());
+    assert!(change.removed_keys.is_empty());
+    assert_eq!(
+        serde_json::to_value(&before.resources).unwrap(),
+        serde_json::to_value(&next.resources).unwrap()
+    );
+}
+
+#[test]
+fn old_catalog_cache_cannot_promote_an_incremental_commit() {
+    let mut saved = fixture();
+    let mut catalog = crate::resource_index::catalog::seed().view();
+    catalog.revision = "unavailable-old-catalog".into();
+    saved.snapshot.catalog = Some(catalog);
+    let before = serde_json::to_value(&saved).unwrap();
+    assert!(apply(&mut saved, "before", "after", "cursor_up").is_none());
+    assert_eq!(serde_json::to_value(&saved).unwrap(), before);
 }
 fn item(canonical: &str) -> ResourceAction {
     ResourceAction {

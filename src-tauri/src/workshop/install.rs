@@ -1,4 +1,5 @@
 //! 工坊库导入与应用事务，保留文件归属和失败回滚边界。
+//! Modified by OpenAI - 2026-12-10。提交前复核用户确认的分析资料修订。
 use super::*;
 pub(super) fn all_rels(lib: &Library) -> HashSet<String> {
     lib.heroes
@@ -264,7 +265,12 @@ pub(crate) async fn workshop_install(
     state: tauri::State<'_, AppState>,
 ) -> Result<usize, String> {
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    let revision = request
+        .catalog_revision
+        .clone()
+        .unwrap_or_else(|| crate::resource_index::current().revision.clone());
+    crate::resource_index::spawn_blocking(move || {
+        let _analysis = crate::resource_index::pin_revision(&revision)?;
         let base = base_url().ok_or("工坊未配置")?;
         let work = catalog(&base)?
             .into_iter()
@@ -284,6 +290,7 @@ pub(crate) async fn workshop_install(
                 .find(|w| w.id == request.id)
                 .ok_or("作品已下架")?;
             let _guard = mutation.lock().map_err(|_| "库锁不可用")?;
+            let _catalog = crate::resource_index::require_current(Some(&revision))?;
             let original = load_library();
             plan::validate(&request, &plan::build(current, &original)?)?;
             crate::tasks::checkpoint(&app)?;
@@ -317,7 +324,7 @@ pub(crate) async fn workshop_uninstall(
     state: tauri::State<'_, AppState>,
 ) -> Result<serde_json::Value, String> {
     let mutation = Arc::clone(&state.mutation);
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::resource_index::spawn_blocking(move || {
         let _guard = mutation.lock().map_err(|_| "库写入锁已损坏")?;
         let mut lib = load_library();
         let original = lib.clone();

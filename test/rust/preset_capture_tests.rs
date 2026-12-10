@@ -4,6 +4,26 @@ use crate::directory_observation::Observation;
 use crate::file_verification::VerificationCache;
 use crate::management_tests::{add, fixture, png, slot};
 
+#[test]
+fn preset_analysis_returns_the_catalog_revision_used_for_its_slots() {
+    let lib = Library::default();
+    let preset = GlobalPreset {
+        scope: "local".into(),
+        ..Default::default()
+    };
+    let result = preview_with(
+        &lib,
+        &preset,
+        Path::new("fixture-vault"),
+        Path::new("fixture-game"),
+        Vec::new(),
+    );
+    assert_eq!(
+        serde_json::to_value(result).unwrap()["catalogRevision"].as_str(),
+        Some(crate::resource_index::current().revision.as_str())
+    );
+}
+
 fn observe(vault: &Path, game: &Path) -> Observation {
     crate::directory_observation::full(vault, game, || Ok(())).unwrap()
 }

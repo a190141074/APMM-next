@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10
 // 增量只能接在匹配版本上；缺失基线时重新获取快照，迟到事件不能回退展示状态。
 import { replaceEqualDeep } from "@tanstack/react-query";
 import type { WorkspaceSnapshot } from "../ipc/generated/WorkspaceSnapshot";
@@ -33,7 +34,16 @@ export function acceptWorkspaceSnapshot(
   current: WorkspaceSnapshot | undefined,
   next: WorkspaceSnapshot,
 ): WorkspaceSnapshot {
-  return current && next.revision < current.revision
+  const prior = current?.catalog,
+    incoming = next.catalog;
+  const olderCatalog =
+    prior &&
+    incoming &&
+    (incoming.sequence < prior.sequence ||
+      (incoming.sequence === prior.sequence &&
+        incoming.revision !== prior.revision));
+  return current &&
+    (next.revision < current.revision || olderCatalog || (prior && !incoming))
     ? current
     : replaceEqualDeep(current, next);
 }

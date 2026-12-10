@@ -1,4 +1,5 @@
 // APX 浏览器流程使用内存文件状态和版本收据，不请求远端、不操作游戏和下载缓存。
+// Modified by OpenAI - 2026-12-10。缓存任务仅返回缓存回执。
 // 修改日期：2026-12-08。模拟后台缓存，并区分安装完成与完整缓存就绪。
 import { IPC } from "./commands";
 import type { WorkspaceSnapshot } from "./generated/WorkspaceSnapshot";
@@ -153,9 +154,18 @@ export function commitMockApxTask(
     platform === "CN_ANDROID"
   )
     throw Error("Android 仅支持导出补丁");
-  if (kind === "apx-cache" || kind === "apx-prefetch")
+  if (kind === "apx-cache" || kind === "apx-prefetch") {
     current.cache = current.remote;
-  else if (kind === "apx-install") {
+    return {
+      platform,
+      platformLabel: labels[platform],
+      cacheVersion: current.cache,
+      cacheComplete: true,
+      cacheFiles: 3,
+      cacheBytes: 3072,
+      simulated: true,
+    };
+  } else if (kind === "apx-install") {
     current.local = current.remote;
   } else if (kind === "apx-restore") current.local = null;
   else {

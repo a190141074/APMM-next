@@ -1,5 +1,6 @@
 //! APX 按操作准备必要载荷；安装成功后，其余完整缓存交给可取消的后台任务。
 //! 修改日期：2026-12-08。按文件边界归还全局通道，用户操作优先于自动预取。
+//! Modified by OpenAI - 2026-12-10。缓存回执只校验载荷，不探测游戏安装目录。
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -7,6 +8,22 @@ pub(super) enum Scope {
     Install,
     Restore,
     Complete,
+}
+
+/// 缓存结果绑定本次清单，只读取缓存文件，不触发安装状态与游戏目录诊断。
+pub(super) fn cache_result(platform: &str, manifest: &PluginManifest) -> serde_json::Value {
+    let (complete, files, bytes) = cache_manifest_is_complete(platform, manifest);
+    let label = plugin_platform_info(platform)
+        .map(|info| info.1)
+        .unwrap_or(platform);
+    serde_json::json!({
+        "platform": platform,
+        "platformLabel": label,
+        "cacheVersion": manifest.version,
+        "cacheComplete": complete,
+        "cacheFiles": files,
+        "cacheBytes": bytes,
+    })
 }
 
 /// 安装不等待还原原件，完整缓存与导出仍保留补丁和还原两组文件。
@@ -140,7 +157,7 @@ pub(super) async fn run_with_loader<F>(
                 .map_err(|error| error.to_string())?;
             let bytes = serde_json::to_vec_pretty(&manifest).map_err(|error| error.to_string())?;
             fs::write(destination, bytes).map_err(|error| error.to_string())?;
-            Ok(serde_json::json!(plugin_status_inner(&key)))
+            Ok(cache_result(&key, &manifest))
         })
         .await
         .map_err(|error| error.to_string())?

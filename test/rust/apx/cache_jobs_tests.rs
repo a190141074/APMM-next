@@ -1,6 +1,105 @@
 // 验证安装所需载荷与后台完整缓存的边界，测试不访问网络或玩家目录。
 // 修改日期：2026-12-08。以无窗口 Tauri 宿主验证文件提交、缓存失败隔离与任务生命周期。
+// Modified by OpenAI - 2026-12-10。未安装渠道的缓存成功不得返回安装目录诊断。
 use super::*;
+
+#[test]
+fn background_cache_succeeds_without_game_directories_or_install_diagnostics() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Manager;
+    let root = crate::staging::root().join(format!("apx-cache-scope-{}", uuid::Uuid::new_v4()));
+    let previous = std::env::var_os("ASTRAL_DEV_DATA_DIR");
+    std::env::set_var("ASTRAL_DEV_DATA_DIR", root.join("data"));
+    struct RestoreEnv(Option<std::ffi::OsString>);
+    impl Drop for RestoreEnv {
+        fn drop(&mut self) {
+            match self.0.take() {
+                Some(value) => std::env::set_var("ASTRAL_DEV_DATA_DIR", value),
+                None => std::env::remove_var("ASTRAL_DEV_DATA_DIR"),
+            }
+        }
+    }
+    let _env = RestoreEnv(previous);
+    let mut library = Library::default();
+    library.settings.plugin_directories.insert(
+        "CN_BILIBILI".into(),
+        crate::apx_directories::PluginDirectories {
+            root: Some(root.join("missing-game").to_string_lossy().into()),
+            data: Some(
+                root.join("missing-game/吉星派对_Data")
+                    .to_string_lossy()
+                    .into(),
+            ),
+            locallow: Some(root.join("missing-locallow").to_string_lossy().into()),
+        },
+    );
+    save_library(&library).unwrap();
+    assert!(plugin_status_inner("CN_BILIBILI").directory_error.is_some());
+    let mut patch = entry("patch.dll");
+    patch.sha256 = sha256_bytes(b"apx!");
+    let manifest = PluginManifest {
+        platform: "CN_BILIBILI".into(),
+        version: "cache-only-fixture".into(),
+        files: vec![patch.clone()],
+        restore_files: vec![patch.clone()],
+        ..Default::default()
+    };
+    for kind in ["files", "restore"] {
+        let cached = apx_cache_file_path("CN_BILIBILI", &manifest.version, kind, &patch).unwrap();
+        fs::create_dir_all(cached.parent().unwrap()).unwrap();
+        fs::write(cached, b"apx!").unwrap();
+    }
+    let app = tauri::Builder::<tauri::Wry>::new()
+        .any_thread()
+        .manage(crate::tasks::TaskManager::default())
+        .manage(AppState {
+            scan: Mutex::new(None),
+            mutation: Arc::new(Mutex::new(())),
+            scan_busy: Arc::new(AtomicBool::new(false)),
+            preview_busy: Arc::new(AtomicBool::new(false)),
+            preview_cancel: Arc::new(AtomicBool::new(false)),
+            plugin_cancel: Arc::new(AtomicBool::new(false)),
+            apx_cache_busy: Arc::new(Mutex::new(())),
+            update_busy: Arc::new(AtomicBool::new(false)),
+            update_cancel: Arc::new(AtomicBool::new(false)),
+            import_queue: Arc::new(Mutex::new(None)),
+        })
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let handle = app.handle();
+    let manager = handle.state::<crate::tasks::TaskManager>();
+    let (id, cancel, _) = manager.begin(
+        "后台缓存",
+        "apx-prefetch",
+        serde_json::json!({"platform":"CN_BILIBILI"}),
+    );
+    tauri::async_runtime::block_on(cache_jobs::run_with_loader(
+        handle.clone(),
+        id.clone(),
+        "CN_BILIBILI".into(),
+        cancel,
+        manager.lane.clone(),
+        move |_, _| Ok(manifest),
+    ));
+    let tasks = crate::tasks::tasks_list(handle.state());
+    let snapshot = tasks.iter().find(|task| task.id == id).unwrap();
+    assert_eq!(snapshot.status, "completed");
+    let result = snapshot.result.as_ref().unwrap();
+    assert_eq!(result["cacheComplete"], true);
+    assert_eq!(result["cacheFiles"], 2);
+    assert_eq!(result["cacheBytes"], 8);
+    for field in ["warning", "directoryError", "installedFiles", "files"] {
+        assert!(
+            result.get(field).is_none(),
+            "缓存结果不得携带安装字段 {field}"
+        );
+    }
+    assert!(!root.join("missing-game").exists());
+    assert!(!root.join("missing-locallow").exists());
+    assert!(!plugin_cache_dir("CN_BILIBILI")
+        .join("installed-receipt.json")
+        .exists());
+}
 
 fn entry(name: &str) -> PluginFileEntry {
     PluginFileEntry {

@@ -2,6 +2,7 @@
 // 修改于 2026-11-28：显示资产整理索引和清理暂存阶段。
 // 修改日期：2026-12-08。后台 APX 缓存复用插件结果契约。
 // Modified by OpenAI - 2026-12-09。查重跳过计数和已提交后的收尾警告分别展示。
+// Modified by OpenAI - 2026-12-10。缓存结果只解释缓存回执，旧历史的安装诊断不参与缓存反馈。
 import type { TaskSnapshot } from "../ipc/generated/TaskSnapshot";
 
 export type ResultTone = "neutral" | "success" | "warning" | "danger";
@@ -396,9 +397,21 @@ export function describeTaskResult(task: TaskSnapshot): TaskResult {
     }
     if (model.items.length) model.tone = "warning";
   } else if (
-    ["apx-install", "apx-restore", "apx-cache", "apx-prefetch"].includes(
-      task.kind,
-    ) &&
+    ["apx-cache", "apx-prefetch"].includes(task.kind) &&
+    result &&
+    text(result.platform) &&
+    count(result.cacheFiles) &&
+    typeof result.cacheComplete === "boolean"
+  ) {
+    model.known = true;
+    model.heading = "APX 缓存结果";
+    model.tone = result.cacheComplete ? "success" : "warning";
+    fact("平台", result.platformLabel || result.platform);
+    fact("缓存版本", result.cacheVersion);
+    fact("缓存文件", result.cacheFiles);
+    fact("缓存完整", result.cacheComplete ? "是" : "否");
+  } else if (
+    ["apx-install", "apx-restore"].includes(task.kind) &&
     result &&
     text(result.platform) &&
     count(result.installedFiles)

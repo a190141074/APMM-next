@@ -1,3 +1,4 @@
+// Modified by OpenAI - 2026-12-10。缓存结果不得继承安装诊断。
 import { describe, expect, it } from "vitest";
 import type { TaskSnapshot } from "../../../../src-ui/core/ipc/generated/TaskSnapshot";
 import {
@@ -27,6 +28,41 @@ const task = (
 });
 
 describe("任务结果契约", () => {
+  it.each(["apx-cache", "apx-prefetch"])("%s 只展示缓存结果，兼容带安装诊断的旧历史", (kind) => {
+    const snapshot = task(kind, {
+      platform: "CN_BILIBILI",
+      platformLabel: "Bilibili",
+      cacheVersion: "1.2.3",
+      cacheComplete: true,
+      cacheFiles: 11,
+      cacheBytes: 4096,
+      installedFiles: 0,
+      totalFiles: 7,
+      warning: "LocalLow 缓存目录不存在，请手动设置",
+      directoryError: "LocalLow 缓存目录不存在，请手动设置",
+      files: [{ relativePath: "patch.dll", validationError: "本地文件校验不一致", target: "fixture/game/patch.dll" }],
+    });
+    const result = describeTaskResult(snapshot);
+    expect(result.heading).toBe("APX 缓存结果");
+    expect(result.tone).toBe("success");
+    expect(result.facts).toContainEqual(["缓存文件", "11"]);
+    expect(result.facts).not.toContainEqual(["已安装文件", "0"]);
+    expect(result.notes).toEqual([]);
+    expect(result.items).toEqual([]);
+    expect(taskStatusFeedback(snapshot, result).label).toBe("已完成");
+  });
+  it("后台缓存的新结果不依赖安装字段，真实缓存失败仍显示失败", () => {
+    const snapshot = task("apx-prefetch", { platform: "CN_TAPTAP", cacheVersion: "1.2.3", cacheComplete: true, cacheFiles: 2, cacheBytes: 8 });
+    expect(describeTaskResult(snapshot)).toMatchObject({ known: true, tone: "success", notes: [], items: [] });
+    const failed = task("apx-prefetch", null, "failed");
+    expect(taskStatusFeedback(failed, describeTaskResult(failed))).toEqual({ label: "失败", tone: "danger" });
+  });
+  it("主动安装仍展示所选渠道的目录错误", () => {
+    const snapshot = task("apx-install", { platform: "CN_BILIBILI", installedFiles: 0, directoryError: "所选游戏目录不存在" });
+    const result = describeTaskResult(snapshot);
+    expect(result.notes).toContain("所选游戏目录不存在");
+    expect(taskStatusFeedback(snapshot, result).tone).toBe("warning");
+  });
   it("查重扫描的跳过计数与收尾警告不混入失败", () => {
     const scan = describeTaskResult(task("candidate-similarity-scan", { scanId: "scan", scanned: 6, cached: 4, skipped: 2 }));
     expect(scan.facts).toContainEqual(["未能检查", "2"]);
@@ -179,7 +215,7 @@ describe("任务结果契约", () => {
       ).items.map((i) => i.category),
     ).toEqual(["扫描错误", "资源冲突"]);
     const result = describeTaskResult(
-      task("apx-cache", {
+      task("apx-install", {
         platform: "CN",
         installedFiles: 0,
         totalFiles: 2,

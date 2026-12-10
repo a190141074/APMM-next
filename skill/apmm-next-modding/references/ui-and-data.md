@@ -59,6 +59,8 @@
 
 定位：`src-tauri/src/apx_directories.rs`、`apx.rs`、`storage.rs`、`settings_commands.rs`、`auxiliary.rs`、`game.rs`；前端 `modules/ApxDirectories.tsx`、`modules/ApxPage.tsx`、`core/domain/apx.ts`。
 
+- 缓存只下载与校验本地载荷，结果不得调用安装状态诊断，不要求对应渠道已安装游戏；旧缓存任务结果也不展示游戏目录、已安装文件和游戏文件校验警告。自动 `apx-prefetch` 的终态保留任务记录，但不增加未读提醒；只有用户主动安装或还原时才按所选渠道报告安装目录问题。
+
 ## 资源、包与迁移
 
 新版分类、装扮大类与唯一匹配的维护入口见 `docs/RESOURCE-CATALOG.md`。显示分类、部位注册分类与存储库不同；引用怪物的角色部位仍按注册分类管理候选。规则源和脱敏证据通过 `tools/id-name-catalog/` 再生，同步至同级独立资产工具。

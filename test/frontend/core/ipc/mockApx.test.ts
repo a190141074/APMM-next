@@ -1,5 +1,6 @@
 // APX 模拟验证渠道隔离、版本与缓存递进，不读写游戏和真实下载目录。
 // 修改日期：2026-12-08。新版本安装成功后，完整缓存等待独立后台任务完成。
+// Modified by OpenAI - 2026-12-10。缓存回执与原生缓存任务保持相同边界。
 import { describe, expect, it } from "vitest";
 import { IPC } from "../../../../src-ui/core/ipc/commands";
 import {
@@ -15,6 +16,14 @@ const workspace = () =>
   }) as unknown as WorkspaceSnapshot;
 
 describe("APX浏览器模拟", () => {
+  it.each(["apx-cache", "apx-prefetch"])("%s 返回缓存回执，不携带安装诊断", (kind) => {
+    const state = workspace();
+    const result = commitMockApxTask(kind, { platform: "CN_BILIBILI" }, state);
+    expect(result).toMatchObject({ platform: "CN_BILIBILI", cacheComplete: true, cacheFiles: 3 });
+    expect(result).not.toHaveProperty("installedFiles");
+    expect(result).not.toHaveProperty("warning");
+    expect(mockApx(IPC.plugin_status, { platform: "CN_BILIBILI" }, state).value).toMatchObject({ installedFiles: 0 });
+  });
   it("检查、缓存、安装、远端新版、更新与还原保留各自状态", () => {
     const state = workspace();
     const status = () => mockApx(IPC.plugin_status, {}, state).value as any;

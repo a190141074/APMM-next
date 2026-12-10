@@ -1,5 +1,6 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
 //! 修改日期：2026-12-08。安装与还原只准备当前操作所需载荷，安装成功后再交由后台缓存。
+//! Modified by OpenAI - 2026-12-10。准备缓存仅返回缓存回执，安装与还原继续返回安装状态。
 use crate::*;
 pub(crate) mod cache_jobs;
 
@@ -1596,7 +1597,7 @@ pub(crate) async fn plugin_prepare_cache(
     platform: Option<String>,
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
-) -> Result<PluginStatus, String> {
+) -> Result<serde_json::Value, String> {
     let key = resolve_plugin_platform(platform.as_deref());
     let cache_lock = state.apx_cache_busy.clone();
     let cancel = state.plugin_cancel.clone();
@@ -1605,8 +1606,8 @@ pub(crate) async fn plugin_prepare_cache(
             .lock()
             .map_err(|_| "APX 缓存锁已损坏".to_string())?;
         cancel.store(false, Ordering::Relaxed);
-        prepare_plugin_cache(&key, &app, &cancel)?;
-        Ok(plugin_status_inner(&key))
+        let manifest = prepare_plugin_cache(&key, &app, &cancel)?;
+        Ok(cache_jobs::cache_result(&key, &manifest))
     })
     .await
     .map_err(|error| format!("准备 APX 缓存任务失败：{}", error))?

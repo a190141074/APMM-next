@@ -1,4 +1,5 @@
 // 仅记录用户看过的任务 ID，结果与进度始终取自宿主任务快照。
+// Modified by OpenAI - 2026-12-10。自动后台缓存保留历史，但不增加用户未读提醒。
 import { useEffect, useRef, useState } from "react";
 import { activeTask } from "../core/domain/tasks";
 import type { TaskSnapshot } from "../core/ipc/generated/TaskSnapshot";
@@ -28,6 +29,7 @@ export function createTaskAttention(
     let count = 0;
     let changed = false;
     for (const task of tasks) {
+      if (task.kind === "apx-prefetch") continue;
       if (activeTask(task) || read.has(task.id)) continue;
       if (visible) {
         read.add(task.id);

@@ -119,6 +119,7 @@ dependencies = [
  "uuid",
  "windows",
  "windows-core 0.61.2",
+ "winreg",
  "zip",
 ]
 

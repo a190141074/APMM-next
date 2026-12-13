@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- 修改记录：a190141074 于 2026-12-13 增加主安装位置匹配并排除旧版 NSIS 默认值。 -->
+  <Fragment>
+    <!-- Tauri 通过此组件组引用整个片段，无需为目录搜索写入额外的注册表项。 -->
+    <ComponentGroup Id="APMMPrimaryInstallLocationHooks" />
+    <Property Id="APMM_REQUESTED_INSTALLDIR" Secure="yes" />
+
+    <!-- 每个视图独立检查目录内的标记与主程序，避免过期记录遮住后续的有效目录。 -->
+    <?foreach Source in PRIMARY;USER;MACHINE32;MACHINE64 ?>
+      <?if $(var.Source) = PRIMARY ?>
+        <?define Key = "Software\Astral\APMMNext\Primary" ?>
+      <?else?>
+        <?define Key = "Software\astral\APMM" ?>
+      <?endif?>
+      <?if $(var.Source) = PRIMARY OR $(var.Source) = USER ?>
+        <?define Hive = "HKCU" ?>
+      <?else?>
+        <?define Hive = "HKLM" ?>
+      <?endif?>
+      <?if $(var.Source) = MACHINE32 ?>
+        <?define View64 = "no" ?>
+      <?else?>
+        <?define View64 = "yes" ?>
+      <?endif?>
+      <Property Id="APMM_$(var.Source)_DIR">
+        <RegistrySearch Id="APMM$(var.Source)Path" Root="$(var.Hive)" Key="$(var.Key)" Name="InstallDir" Type="directory" Win64="$(var.View64)">
+          <DirectorySearch Id="APMM$(var.Source)Directory" Depth="0" AssignToProperty="yes">
+            <FileSearch Id="APMM$(var.Source)Marker" Name="installation.json" />
+          </DirectorySearch>
+        </RegistrySearch>
+      </Property>
+      <Property Id="APMM_$(var.Source)_EXE">
+        <RegistrySearch Id="APMM$(var.Source)Program" Root="$(var.Hive)" Key="$(var.Key)" Name="InstallDir" Type="directory" Win64="$(var.View64)">
+          <FileSearch Id="APMM$(var.Source)Executable" Name="astral-mod-manager.exe" />
+        </RegistrySearch>
+      </Property>
+      <?undef Key ?>
+      <?undef Hive ?>
+      <?undef View64 ?>
+    <?endforeach?>
+
+    <!-- Tauri 的 AppSearch 还读取旧版 NSIS 默认值，并可能覆盖命令行或界面选定的目录。
+         在两条安装序列中先还原搜索前的值，只有仍未指定目录时才依次回退。 -->
+    <SetProperty Action="APMMCaptureRequestedInstallDir" Id="APMM_REQUESTED_INSTALLDIR" Value="[INSTALLDIR]" Before="AppSearch" Sequence="both">NOT Installed AND INSTALLDIR</SetProperty>
+    <SetProperty Action="APMMRestoreRequestedInstallDir" Id="INSTALLDIR" Value="[APMM_REQUESTED_INSTALLDIR]" After="AppSearch" Sequence="both">NOT Installed</SetProperty>
+    <SetProperty Action="APMMUsePrimary" Id="INSTALLDIR" Value="[APMM_PRIMARY_DIR]" After="APMMRestoreRequestedInstallDir" Sequence="both">NOT Installed AND NOT INSTALLDIR AND APMM_PRIMARY_DIR AND APMM_PRIMARY_EXE</SetProperty>
+    <SetProperty Action="APMMUseUser" Id="INSTALLDIR" Value="[APMM_USER_DIR]" After="APMMUsePrimary" Sequence="both">NOT Installed AND NOT INSTALLDIR AND APMM_USER_DIR AND APMM_USER_EXE</SetProperty>
+    <SetProperty Action="APMMUseMachine32" Id="INSTALLDIR" Value="[APMM_MACHINE32_DIR]" After="APMMUseUser" Sequence="both">NOT Installed AND NOT INSTALLDIR AND APMM_MACHINE32_DIR AND APMM_MACHINE32_EXE</SetProperty>
+    <SetProperty Action="APMMUseMachine64" Id="INSTALLDIR" Value="[APMM_MACHINE64_DIR]" After="APMMUseMachine32" Sequence="both">NOT Installed AND NOT INSTALLDIR AND APMM_MACHINE64_DIR AND APMM_MACHINE64_EXE</SetProperty>
+  </Fragment>
+</Wix>

@@ -51,7 +51,7 @@ tools                      构建、生成、隔离验收与产物审计
 
 源码分类和资源目录由 `config/sections.json`、`config/resources.json` 及相关名称表维护。界面图标、内置资源和工具的源码入口见[源码导航](FILE-MAP.md)。
 
-以下位置均相对当前实例的运行数据根。开发版优先使用 `ASTRAL_DEV_DATA_DIR`，默认使用工作盘的 `dev-data/`。便携版使用当前 EXE 旁的 `data/`，MSI 版使用 `%LOCALAPPDATA%/APMM`。定位逻辑见 [storage.rs](../src-tauri/src/storage.rs)和 [installation.rs](../src-tauri/src/installation.rs)。
+以下位置均相对当前实例的运行数据根。开发版优先使用 `ASTRAL_DEV_DATA_DIR`，默认使用工作盘的 `dev-data/`。便携版使用当前 EXE 旁的 `data/`，全新 MSI 安装使用 `%LOCALAPPDATA%/APMM`。已登记的便携版原位迁入 MSI 后继续使用旁置 `data/`，与后续主目录选择相互独立。定位逻辑见 [storage.rs](../src-tauri/src/storage.rs)和 [installation.rs](../src-tauri/src/installation.rs)。
 
 | 路径或配置 | 用途 |
 | --- | --- |

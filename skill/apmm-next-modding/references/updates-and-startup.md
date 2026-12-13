@@ -1,13 +1,20 @@
 # 更新交接、启动与增量核查
 
-适用于覆盖更新、重启未响应、扫描缓存和启动性能任务。先读当前工程 `docs/UPDATING.md`、`docs/ARCHITECTURE.md`，以下记录的是决策边界；具体参数和命令以当前源码为准。
+适用于安装选址、多版本共存、覆盖更新、重启未响应、扫描缓存和启动性能任务。先读当前工程 `docs/UPDATING.md`、`docs/ARCHITECTURE.md`，以下记录的是决策边界；具体参数和命令以当前源码为准。
+
+## 多版本共存时的 MSI 选址
+
+- 先分清运行中副本的身份、安装器的默认目录和当前副本的数据目录。旧 APMM、低版本测试副本和主副本可以同时存在。缺标记只允许按旧便携版运行。登记时检查本产品 EXE、`installation.json` 的 schema 和 kind，按 SemVer 比较。有效主目录不被同版或低版本抢占，目录失效后才允许它们接替。隔离验收副本放在明确设置的 `APMM_WORK_DIR` 下，避免测试改写用户登记。
+- 对照本轮 Tauri 生成的 `main.wxs`。模板的 `AppSearch` 会读取旧版 NSIS 默认值，甚至覆盖显式 `INSTALLDIR`。在 UI 和执行序列中都要先保存、搜索后恢复，再按 `docs/UPDATING.md` 的优先级选址。分开核对 HKCU 与 HKLM 两个视图的具名 `InstallDir`，逐个验证主程序与发行标记。不要靠同一属性下多个搜索的返回顺序。写给 MSI 的路径要处理 Windows `canonicalize()` 产生的 `\\?\` 前缀。
+- 早期便携版没有登记，首次迁移先在主目录启动支持登记的便携版本。便携来源按目录保留，不能随主位置切换。修改数据位置时一起检查 `installation.rs`、`storage.rs` 和 `portable_update::load_job`，验证迁入 MSI 后仍能读取原 `data` 并通过下一次更新计划校验。全新 MSI 仍使用 LocalAppData。
+- 改动 `src-tauri/wix/primary-install-location.wxs` 后，检查 `tools/build-distributions.mjs` 的片段引用和摘要。XML 解析、WiX 编译链接、MSI 表与动作检查、实际安装分别记录。回读 `AppSearch`、`RegLocator`、`DrLocator`、`Signature`、`CustomAction` 和两条序列表，覆盖仅旧版、主副本与测试副本共存、失效登记、显式路径、界面改选和无匹配回退。实际静默和交互安装需在已授权的隔离环境验证，不能用动作检查代替。
 
 ## 更新与重启不是同一条安装事务
 
 | 安装身份 | 程序与数据位置 | 保留的更新边界 |
 |---|---|---|
 | portable | 解压目录；旁置 data | 发行清单与 `portable_update::ALLOWED` 的共同白名单；备份、整批替换、新版就绪、失败恢复 |
-| MSI | 安装目录；LocalAppData/APMM | Windows Installer 事务；普通权限观察与重启、提权进程仅安装 |
+| MSI | 全新安装用 LocalAppData/APMM，便携版原位迁入保留旁置 data | Windows Installer 事务；普通权限观察与重启、提权进程仅安装 |
 | legacy-bridge | 已公开的旧版原目录和 data | 旧二进制固定白名单；新版核验后交接 next 助手 |
 | compat-0.3.39 | 本地测试版原目录和 data | 独立旧 runner 兼容包；不能与公开旧版桥接混用 |
 

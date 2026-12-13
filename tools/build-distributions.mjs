@@ -1,4 +1,5 @@
 // 从已核验的便携产物派生 MSI 和旧版桥接包；不读取或写入用户安装目录。
+// 修改记录：a190141074 于 2026-12-13 接入并摘要核对 MSI 安装路径规则。
 import { spawnSync } from "node:child_process";
 import {
   readFileSync,
@@ -43,6 +44,8 @@ const stage = path.join(work, "distribution-build", randomUUID());
 mkdirSync(stage, { recursive: true });
 const hash = (file) =>
   createHash("sha256").update(readFileSync(file)).digest("hex");
+const wixSource = path.join(root, "src-tauri/wix/primary-install-location.wxs");
+const wixSourceDigest = hash(wixSource);
 const verifyInputs = () => {
   if (!build.sourceInputs?.length)
     throw Error("需要包含源码摘要的便携构建报告");
@@ -50,6 +53,8 @@ const verifyInputs = () => {
     if (hash(path.join(root, file.path)) !== file.sha256)
       throw Error(`源码与本轮便携构建不一致：${file.path}`);
   }
+  if (hash(wixSource) !== wixSourceDigest)
+    throw Error("MSI 安装路径规则在构建期间发生变化");
 };
 verifyInputs();
 const record = (directory, name) => ({
@@ -192,6 +197,8 @@ writeFileSync(
         wix: {
           upgradeCode: "DF7031A2-E41A-465C-BCBA-4DF3FCB73894",
           language: "zh-CN",
+          fragmentPaths: [wixSource],
+          componentGroupRefs: ["APMMPrimaryInstallLocationHooks"],
         },
         webviewInstallMode: { type: "downloadBootstrapper", silent: true },
       },
@@ -267,7 +274,19 @@ for (const file of artifacts)
 writeFileSync(
   reportPath,
   JSON.stringify(
-    { version, stage, bridge, msiPayload, msiFiles, artifacts },
+    {
+      version,
+      stage,
+      bridge,
+      msiPayload,
+      msiFiles,
+      wixSource: {
+        path: path.relative(root, wixSource),
+        bytes: statSync(wixSource).size,
+        sha256: wixSourceDigest,
+      },
+      artifacts,
+    },
     null,
     2,
   ),

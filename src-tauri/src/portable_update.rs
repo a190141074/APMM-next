@@ -1,4 +1,5 @@
 //! 主程序与独立更新助手共享发行清单和恢复日志，更新范围仅限发行程序文件。
+//! 修改记录：a190141074 于 2026-12-13 统一便携版迁入 MSI 后的数据目录校验。
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -205,7 +206,7 @@ pub fn load_job(path: &Path) -> Result<Job, String> {
         return Err("更新任务身份或版本无效".into());
     }
     let expected_data = if job.kind == "msi" {
-        crate::installation::installed_data()
+        crate::installation::msi_data_for(&job.destination)
     } else {
         job.destination.join("data")
     };

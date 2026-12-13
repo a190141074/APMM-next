@@ -1,5 +1,6 @@
 //! 修改日期：2026-11-27。启动先核对索引，恢复失败时保留最小只读故障壳。
 //! 修改日期：2026-12-04。旧版更新指针只用于 TEMP 候选消歧，后续仍完整核对活动计划。
+//! 修改记录：a190141074 于 2026-12-13 增加启动时的主安装位置登记。
 use std::fs;
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
@@ -12,6 +13,7 @@ pub fn run<F>(handler: F)
 where
     F: Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 {
+    crate::installation::remember_primary_install();
     // 便携版浏览器资料留在程序数据目录；临时文件和子进程共用系统临时目录下的应用根。
     if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
         std::env::set_var(

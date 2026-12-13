@@ -129,6 +129,14 @@ async function go(name, route) {
   await nav(name).click();
   await page.locator(`main[data-route="${route}"]`).waitFor();
 }
+async function goCosmeticBoard(name) {
+  await go("更多", "cosmetics");
+  await page.getByRole("button", { name: `打开${name}`, exact: true }).click();
+  await page
+    .locator(".cosmetics-return")
+    .getByText(name, { exact: false })
+    .waitFor();
+}
 function sizeTrigger() {
   return page
     .locator(".showing-detail")
@@ -161,30 +169,75 @@ async function noOverflow() {
 }
 try {
   await page.goto(process.env.APMM_UI_URL || "http://127.0.0.1:1421/");
-  await page.getByRole("button", { name: "查看更新", exact: true }).waitFor();
+  await page.getByRole("button", { name: "安装并重启", exact: true }).waitFor();
   await page.waitForTimeout(6800);
-  assert.equal(
-    await page.getByRole("button", { name: "查看更新", exact: true }).count(),
-    1,
-  );
-  await page.getByRole("button", { name: "查看更新", exact: true }).click();
-  assert.equal(
-    await page
-      .getByRole("tab", { name: "更新", exact: true })
-      .getAttribute("aria-selected"),
-    "true",
-  );
+  const updateAction = page.getByRole("button", {
+    name: "安装并重启",
+    exact: true,
+  });
+  assert.equal(await updateAction.count(), 1);
+  for (const [width, height] of [
+    [1014, 905],
+    [800, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      `更新提醒在最小窗口 ${width}px 下不得横向溢出`,
+    );
+    await page.screenshot({
+      path: path.join(output, `00-update-${width}.png`),
+    });
+  }
+  await page.setViewportSize({ width: 1014, height: 905 });
+  await page.locator(".overview-version-card").first().click();
+  await page.getByRole("heading", { name: "软件更新", exact: true }).waitFor();
   assert.equal(
     await page.getByRole("checkbox", { name: /自动检查更新/ }).isChecked(),
     true,
   );
   await go("总览", "overview");
-  await page.locator(".overview-version-card").first().click();
-  await page.getByRole("heading", { name: "软件更新", exact: true }).waitFor();
-  checks.push("批注1：版本卡和持续更新提醒均直达更新分区，自动检查默认开启");
-  await page
-    .getByRole("button", { name: "安装更新并重启", exact: true })
-    .click();
+  for (const mode of ["cancelled", "failed", "wrong-receipt"]) {
+    await page.evaluate((mode) => {
+      window.__six.mode = mode;
+      window.__six.receipt = null;
+      window.__six.calls = [];
+    }, mode);
+    await page.getByRole("button", { name: "安装并重启", exact: true }).click();
+    await page
+      .getByText(
+        mode === "cancelled"
+          ? "取消下载夹具"
+          : mode === "failed"
+            ? "下载失败夹具"
+            : "更新包与目标版本不一致，请重新检查更新",
+        { exact: true },
+      )
+      .waitFor();
+    await page.locator(".update-reminder").waitFor();
+    assert.equal(
+      await page.evaluate(() =>
+        window.__six.calls.some((call) => call.name === "update_apply"),
+      ),
+      false,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "安装并重启", exact: true })
+        .count(),
+      1,
+      "失败后保留提醒，可直接重试",
+    );
+  }
+  await page.evaluate(() => {
+    window.__six.mode = "success";
+    window.__six.receipt = null;
+    window.__six.calls = [];
+  });
+  await page.getByRole("button", { name: "安装并重启", exact: true }).click();
   await page.waitForFunction(() =>
     window.__six.calls.some((call) => call.name === "update_apply"),
   );
@@ -199,35 +252,10 @@ try {
     ),
     ["update-download", "update_apply"],
   );
+  await page.locator(".update-reminder").waitFor({ state: "detached" });
   await page.screenshot({ path: path.join(output, "01-update.png") });
-  for (const mode of ["cancelled", "failed", "wrong-receipt"]) {
-    await page.evaluate((mode) => {
-      window.__six.mode = mode;
-      window.__six.receipt = null;
-      window.__six.calls = [];
-    }, mode);
-    await page
-      .getByRole("button", { name: "安装更新并重启", exact: true })
-      .click();
-    await page
-      .getByText(
-        mode === "cancelled"
-          ? "取消下载夹具"
-          : mode === "failed"
-            ? "下载失败夹具"
-            : "更新包与目标版本不一致，请重新检查更新",
-        { exact: true },
-      )
-      .waitFor();
-    assert.equal(
-      await page.evaluate(() =>
-        window.__six.calls.some((call) => call.name === "update_apply"),
-      ),
-      false,
-    );
-  }
   checks.push(
-    "批注1：一次点击串联下载与安装，取消、下载失败、收据错误均未安装",
+    "批注1：提醒一次点击直接下载、校验并交接；失败后可重试，成功后提醒收起",
   );
   await page.evaluate(() => {
     window.__six.mode = "success";
@@ -278,7 +306,8 @@ try {
     ["临时", "temporary"],
     ["角色", "heroes"],
   ]) {
-    await go(name, route);
+    if (["筹码", "地块", "鼠标"].includes(name)) await goCosmeticBoard(name);
+    else await go(name, route);
     assert.equal(await (await sizeTrigger()).innerText(), "标准");
   }
   await toggleUnified(false);
@@ -296,7 +325,7 @@ try {
     "批注3：六档顺序、右侧默认勾选、七板块同步、独立设置与重新统一后恢复均通过",
   );
   await toggleUnified(true);
-  for (const width of [1014, 800, 700]) {
+  for (const width of [1014, 800]) {
     await page.setViewportSize({ width, height: 905 });
     for (const [size, pixels] of width === 1014
       ? [
@@ -310,6 +339,12 @@ try {
       : [["标准", 88]]) {
       await go("卡面", "cards");
       await chooseSize(size);
+      const compactLayout = page.getByRole("button", {
+        name: "紧凑",
+        exact: true,
+      });
+      if ((await compactLayout.getAttribute("aria-pressed")) !== "true")
+        await compactLayout.click();
       const list = await measureCandidates(
         page,
         ".resource-list .part-row",
@@ -336,6 +371,12 @@ try {
         ["角色", "heroes"],
       ]) {
         await go(name, route);
+        const gridLayout = page.getByRole("button", {
+          name: "分组浏览",
+          exact: true,
+        });
+        if ((await gridLayout.getAttribute("aria-pressed")) !== "true")
+          await gridLayout.click();
         await page.locator(".resource-open").first().click();
         const detail = await measureCandidates(
           page,
@@ -358,7 +399,7 @@ try {
     }
   }
   checks.push(
-    "追加批注1/2：六档候选、原版、添加和更多实际边长一致；卡面列表/详情、怪物详情与角色详情共用布局，800/700窄窗通过",
+    "追加批注1/2：六档候选、原版、添加和更多实际边长一致；卡面列表/详情、怪物详情与角色详情共用布局，800像素最小窗口通过",
   );
   await page.setViewportSize({ width: 1014, height: 905 });
   await go("角色", "heroes");

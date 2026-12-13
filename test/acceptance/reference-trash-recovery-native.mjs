@@ -96,17 +96,29 @@ for (const phase of ["before-library", "after-library"]) {
       const panel = run.runtime.page.locator(
         'section[aria-labelledby="candidate-trash-title"]',
       );
-      const details = panel
-        .locator("details")
+      const row = panel
+        .getByRole("article")
         .filter({ hasText: record.originalPath });
-      await details.waitFor({ state: "visible" });
-      assert.equal(await details.count(), 1, "真实IPC路径必须唯一定位回收记录");
+      await row.waitFor({ state: "visible" });
+      assert.equal(await row.count(), 1, "真实 IPC 路径必须唯一定位回收记录");
+      const details = row.locator("details");
+      const retry = row.getByRole("button", { name: "重试收尾", exact: true });
+      const restore = row.getByRole("button", {
+        name: "恢复 " + selected.sourceName,
+        exact: true,
+      });
       await details.locator("summary").waitFor({ state: "visible" });
-      await details.locator("summary").click();
-      await details
-        .getByRole("button", { name: "重试收尾", exact: true })
-        .click();
-      await panel
+      assert.equal(await details.getAttribute("open"), null);
+      await row.getByText(selected.sourceName, { exact: true }).waitFor();
+      await row
+        .getByText("原槽位 " + record.slot.canonical, { exact: true })
+        .waitFor();
+      await row
+        .getByRole("status")
+        .filter({ hasText: /^已移除，待收尾$/ })
+        .waitFor();
+      await retry.click();
+      await row
         .getByRole("alert")
         .filter({ hasText: /占用|共享|32|os error|另一个程序/ })
         .waitFor();
@@ -117,19 +129,17 @@ for (const phase of ["before-library", "after-library"]) {
         ).status,
         "cleanup-pending",
       );
-      await details
-        .getByRole("button", {
-          name: "恢复 " + selected.sourceName,
-          exact: true,
-        })
-        .click();
-      await run.runtime.page
-        .getByRole("alertdialog", { name: "确认恢复候选", exact: true })
-        .getByRole("button", { name: "确认恢复", exact: true })
-        .click();
-      await run.runtime.page
-        .getByRole("alertdialog")
-        .waitFor({ state: "hidden" });
+      assert.equal(await details.getAttribute("open"), null);
+      await restore.click();
+      assert.equal(await run.runtime.page.getByRole("alertdialog").count(), 0);
+      await row
+        .getByRole("status")
+        .filter({ hasText: /^已恢复，隔离副本待收尾$/ })
+        .waitFor();
+      assert.equal(await details.getAttribute("open"), null);
+      assert.ok(await restore.isDisabled());
+      assert.ok(await retry.isEnabled());
+      assert.equal(await row.getByRole("alert").count(), 0);
       record = (await call("candidate_trash_list")).find(
         (value) => value.id === intent.id,
       );
@@ -144,9 +154,7 @@ for (const phase of ["before-library", "after-library"]) {
       assert.equal(fileHash(quarantine), selected.hash);
       await lock.release();
       lock = undefined;
-      await details
-        .getByRole("button", { name: "重试收尾", exact: true })
-        .click();
+      await retry.click();
       // 旧状态文案也包含“已恢复”；只读核对真实终态，不能由后续重复IPC代做本次UI收尾。
       let cleanupObserved = false;
       for (let attempt = 0; attempt < 150; attempt++) {
@@ -167,6 +175,13 @@ for (const phase of ["before-library", "after-library"]) {
         cleanupObserved,
         JSON.stringify({ record, quarantineExists: existsSync(quarantine) }),
       );
+      await row
+        .getByRole("status")
+        .filter({ hasText: /^已恢复$/ })
+        .waitFor();
+      assert.equal(await retry.count(), 0);
+      assert.ok(await restore.isDisabled());
+      assert.equal(await details.getAttribute("open"), null);
       run.save("ui-cleanup-confirmed.json", {
         record,
         quarantine,
@@ -190,7 +205,7 @@ for (const phase of ["before-library", "after-library"]) {
         1,
       );
       run.checks.push(
-        "真实库提交后exit93由发行启动判为cleanup-pending；Windows锁使UI收尾失败但可确认恢复为restored-pending-cleanup；释放后UI重试与重复IPC幂等",
+        "真实库提交后exit93由发行启动判为cleanup-pending；Windows锁使UI收尾失败但可在折叠行直接恢复为restored-pending-cleanup；释放后UI重试与重复IPC幂等",
       );
     }
     assert.deepEqual(tree(run.fixture.game), game);

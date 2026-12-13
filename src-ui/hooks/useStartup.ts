@@ -91,5 +91,7 @@ export function useStartup(snapshot: WorkspaceSnapshot | undefined) {
         ? availableIndex
         : null,
     dismissResourceUpdate: () => setDismissedIndex(availableIndex),
+    updateResourceIndex: index.update,
+    updatingResourceIndex: index.updating,
   };
 }

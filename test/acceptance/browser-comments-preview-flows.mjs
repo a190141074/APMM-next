@@ -37,11 +37,19 @@ export async function verifyRemainingPreviewFlows({
     exact: true,
   });
   await version.getByText("v1.0.0", { exact: true }).waitFor();
-  assert.match(await version.locator(".version-state").innerText(), /未安装.*Steam 国服/);
+  assert.match(
+    await version.locator(".version-state").innerText(),
+    /未安装.*Steam 国服/,
+  );
   await version.click();
-  const patchVersion = page.locator(".apx-page .stat").filter({ has: page.getByRole("heading", { name: "远端补丁版本" }) });
+  const patchVersion = page
+    .locator(".apx-page .stat")
+    .filter({ has: page.getByRole("heading", { name: "远端补丁版本" }) });
   await patchVersion.getByText("v1.0.0", { exact: true }).waitFor();
-  assert.match(await patchVersion.locator("small").innerText(), /清单生成 2026-11-26/);
+  assert.match(
+    await patchVersion.locator("small").innerText(),
+    /清单生成 2026-11-26/,
+  );
   await nav("插件市场").click();
   const assets = page.getByRole("region", {
     name: "资源处理插件",
@@ -56,11 +64,20 @@ export async function verifyRemainingPreviewFlows({
     await pick("资产工具 0.1.0");
   });
   assert.equal((await call("auxiliary_status")).version, "0.1.0");
-  await assets.getByRole("button", { name: "检查更新", exact: true }).click();
-  await assets.getByText("有更新", { exact: true }).waitFor();
-  await task("aux-install", () =>
-    assets.getByRole("button", { name: "下载并更新", exact: true }).click(),
+  assert.equal(
+    await assets.getByRole("button", { name: "检查更新", exact: true }).count(),
+    0,
   );
+  assert.equal(
+    await assets
+      .getByRole("button", { name: "下载并更新", exact: true })
+      .count(),
+    0,
+  );
+  await task("aux-install", async () => {
+    await assets.getByRole("button", { name: "本地 ZIP", exact: true }).click();
+    await pick("资产工具 0.2.0");
+  });
   assert.equal((await call("auxiliary_status")).version, "0.2.0");
   await assets.getByRole("button", { name: "卸载工具", exact: true }).click();
   await dialog().getByRole("button", { name: "确认卸载", exact: true }).click();
@@ -72,8 +89,12 @@ export async function verifyRemainingPreviewFlows({
     await pick("游戏 UI 预览 1.0.0");
   });
   assert.equal((await call("ui_preview_status")).version, "1.0.0");
-  await preview.getByRole("button", { name: "检查更新", exact: true }).click();
-  await preview.getByText("有更新", { exact: true }).waitFor();
+  assert.equal(
+    await preview
+      .getByRole("button", { name: "检查更新", exact: true })
+      .count(),
+    0,
+  );
   await task("ui-preview-install", async () => {
     await preview
       .getByRole("button", { name: "选择更新包", exact: true })
@@ -99,7 +120,7 @@ export async function verifyRemainingPreviewFlows({
   await dialog().getByRole("button", { name: "确认卸载", exact: true }).click();
   assert.equal((await call("extension_list")).length, 0);
   checks.push(
-    "插件市场自带模拟：两种官方插件安装/更新/卸载，示例清单安装/升级和侧栏页面",
+    "插件市场自带模拟：两种官方插件本地 ZIP 安装/更新/卸载，示例清单安装/升级和侧栏页面",
   );
 
   await nav("APX").click();
@@ -113,28 +134,38 @@ export async function verifyRemainingPreviewFlows({
     (await call("plugin_status", { platform: "CN_STEAM" })).localPluginVersion,
     "1.0.0",
   );
+  await nav("总览").click();
+  await page.getByRole("button", { name: "管理 Mod", exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "安装 APX 插件", exact: true })
+      .count(),
+    0,
+  );
+  await page.setViewportSize({ width: 1100, height: 650 });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+    false,
+    "APX已安装总览在1100×650桌面窗口不得横向溢出",
+  );
+  await page.screenshot({
+    path: path.join(output, "apx-overview-installed-1100x650.png"),
+  });
+  await page.setViewportSize({ width: 1380, height: 960 });
+  await nav("APX").click();
   await page.getByRole("button", { name: "检查更新", exact: true }).click();
   await page.getByText("待更新", { exact: true }).first().waitFor();
-  await task("apx-export", async () => {
-    await page.getByRole("button", { name: "导出补丁", exact: true }).click();
-    await dialog()
-      .getByRole("button", { name: /导出当前缓存/ })
-      .click();
-    await page
-      .locator(".preview-file-dialog")
-      .getByRole("button", { name: "模拟保存", exact: true })
-      .click();
-  });
-  await task("apx-export", async () => {
-    await page.getByRole("button", { name: "导出补丁", exact: true }).click();
-    await dialog()
-      .getByRole("button", { name: "下载最新缓存后导出", exact: true })
-      .click();
-    await page
-      .locator(".preview-file-dialog")
-      .getByRole("button", { name: "模拟保存", exact: true })
-      .click();
-  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await task("apx-export", async () => {
+      await page.getByRole("button", { name: "导出补丁", exact: true }).click();
+      await page
+        .locator(".preview-file-dialog")
+        .getByRole("button", { name: "模拟保存", exact: true })
+        .click();
+    });
+  }
   assert.equal(
     (await call("plugin_status", { platform: "CN_STEAM" })).cacheVersion,
     "1.1.0",

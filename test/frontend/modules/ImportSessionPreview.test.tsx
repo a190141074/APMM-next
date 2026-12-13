@@ -63,6 +63,27 @@ describe("浏览器同页导入入口", () => {
     expect(html).toContain("/__mod/sample.png");
     expect(html).toContain("分析并保存");
   });
+  it("菜单预选 PNG 直接开始分析，拖入入口仍保留显式分析", () => {
+    const menuPng = render(
+      <PackageDialog
+        mode="import"
+        importKind="images"
+        initialPaths={["/__mod/sample.png"]}
+        onClose={() => {}}
+      />,
+    );
+    expect(menuPng).toContain("正在分析 1 张 PNG");
+    expect(menuPng).not.toContain("分析并保存");
+
+    const droppedPng = render(
+      <DropImportDialog
+        paths={["/__mod/sample.png"]}
+        hasPackages={false}
+        onClose={() => {}}
+      />,
+    );
+    expect(droppedPng).toContain("分析并保存");
+  });
   it("普通导入使用桌面相同审查向导，并说明不产生真实文件", () => {
     const html = render(<PackageDialog mode="import" onClose={() => {}} />);
     expect(html).toContain("导入审查会话");

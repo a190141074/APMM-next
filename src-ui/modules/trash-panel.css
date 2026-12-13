@@ -1,0 +1,40 @@
+/* 文件名、槽位与路径可独立换行，窄窗口下操作随行折返。 */
+.trash-record {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.trash-record-heading,
+.trash-record-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.trash-record-info {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+  gap: 4px;
+}
+.trash-record-info span,
+.trash-record details {
+  color: var(--muted);
+}
+.trash-record details,
+.trash-record p {
+  margin-top: 6px;
+}
+.trash-record summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.trash-record summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.trash-record code {
+  white-space: normal;
+}

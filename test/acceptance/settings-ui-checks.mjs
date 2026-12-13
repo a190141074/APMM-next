@@ -29,6 +29,7 @@ export async function verifyInheritanceDetection(page, output, go) {
     localStorage.setItem("six.detected", "true");
   });
   await page.reload();
+  await page.getByRole("button", { name: "任务进程", exact: true }).click();
   await page.getByRole("button", { name: "检查旧库备选", exact: true }).click();
   await page.getByRole("button", { name: "检查并补齐", exact: true }).click();
   const merge = page.getByRole("dialog", {

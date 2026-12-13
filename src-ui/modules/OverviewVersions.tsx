@@ -6,15 +6,7 @@ import { overviewService } from "../core/services/overview";
 import { IPC } from "../core/ipc/commands";
 import { apxInstallState } from "../core/domain/apx";
 import type { Route } from "../core/domain/resources";
-export function OverviewVersions({
-  version,
-  platform,
-  navigate,
-}: {
-  version: string;
-  platform: string;
-  navigate: (route: Route, settingsCategory?: string) => void;
-}) {
+export function useOverviewApxStatus(platform: string) {
   const q = useQuery({
     queryKey: [IPC.plugin_status, { platform }],
     queryFn: () => overviewService.apx(platform),
@@ -36,6 +28,19 @@ export function OverviewVersions({
                 remoteVersion: status.remoteVersion || undefined,
               })
             : "待检查";
+  return { status, state };
+}
+
+export function OverviewVersions({
+  version,
+  platform,
+  navigate,
+}: {
+  version: string;
+  platform: string;
+  navigate: (route: Route, settingsCategory?: string) => void;
+}) {
+  const { status, state } = useOverviewApxStatus(platform);
   return (
     <div className="overview-version-grid">
       <button

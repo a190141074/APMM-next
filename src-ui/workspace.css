@@ -565,6 +565,34 @@
   box-shadow: 0 8px 24px var(--shadow-color);
   font-size: 12px;
 }
+.update-reminder > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.update-reminder > .button {
+  flex-shrink: 0;
+}
+@media (max-width: 980px) {
+  .update-reminder {
+    right: 12px;
+    bottom: 62px;
+    gap: 6px;
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 620px) {
+  .update-reminder {
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    justify-content: flex-start;
+  }
+  .update-reminder > span {
+    flex-basis: calc(100% - 40px);
+  }
+}
 
 .migration-reminder {
   display: flex;

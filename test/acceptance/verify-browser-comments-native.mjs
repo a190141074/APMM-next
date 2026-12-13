@@ -234,12 +234,13 @@ async function imageReady(selector) {
     return image?.complete && image.naturalWidth > 0;
   }, selector);
 }
-async function packagePage(label) {
+async function packagePage(label, selectedFile) {
   await page.locator(".package-menu > summary").click();
-  await page
+  const choice = page
     .locator(".package-menu")
-    .getByRole("button", { name: new RegExp(label) })
-    .click();
+    .getByRole("button", { name: new RegExp(label) });
+  if (selectedFile) await pick(selectedFile, choice);
+  else await choice.click();
   await page
     .getByRole("dialog", {
       name: label === "导出加密包" ? "导出 Mod 包" : "导入审查会话",
@@ -439,11 +440,7 @@ try {
     call("package_import_queue_preview", { args: { queueId: begin.queueId } }),
     /不存在|过期/,
   );
-  await packagePage("导入加密包");
-  await pick(
-    packageFile,
-    page.getByRole("button", { name: "选择文件", exact: true }),
-  );
+  await packagePage("导入加密包", packageFile);
   await page.locator('input[type="password"]').fill("native-fixture-password");
   await page.getByRole("button", { name: "分析并保存", exact: true }).click();
   await selectionReady(".package-tree", 2);

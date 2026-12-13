@@ -5,7 +5,12 @@ import { IPC } from "../../../src-ui/core/ipc/commands";
 vi.mock("../../../src-ui/core/services/overview", () => ({
   overviewService: { apx: vi.fn() },
 }));
+vi.mock("../../../src-ui/hooks/useApp", () => ({
+  useActions: () => ({ api: {}, act: vi.fn(), notice: "" }),
+  useImage: vi.fn(),
+}));
 import { OverviewVersions } from "../../../src-ui/modules/OverviewVersions";
+import { OverviewPage } from "../../../src-ui/modules/OverviewPage";
 
 describe("总览 APX 版本卡", () => {
   it("主版本位置仅显示补丁版本，保留更新状态", () => {
@@ -71,5 +76,60 @@ describe("总览 APX 版本卡", () => {
     expect(markup).not.toContain("待更新");
     expect(markup).not.toContain("version-state update");
     queryClient.clear();
+  });
+});
+
+describe("总览 APX 主入口", () => {
+  const snapshot = {
+    version: "0.4.30",
+    settings: { pluginPlatform: "CN_STEAM" },
+    resources: [],
+  } as never;
+
+  function renderMainAction(status: Record<string, unknown>) {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData([IPC.plugin_status, { platform: "CN_STEAM" }], {
+      platformLabel: "Steam 国服",
+      directoryError: null,
+      error: null,
+      files: [],
+      ...status,
+    });
+    const markup = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <OverviewPage
+          snapshot={snapshot}
+          running={0}
+          native
+          navigate={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    queryClient.clear();
+    return markup;
+  }
+
+  it("已安装时移除安装待办，直接进入 Mod 管理", () => {
+    const markup = renderMainAction({
+      localPluginVersion: "1.0.0",
+      remoteVersion: "1.0.0",
+      installedFiles: 3,
+      totalFiles: 3,
+    });
+    expect(markup).toContain("APX 已就绪，可直接管理 Mod。");
+    expect(markup).toContain("1. 管理 Mod");
+    expect(markup).not.toContain("安装 APX");
+  });
+
+  it("未安装时保留渠道与版本适配入口", () => {
+    const markup = renderMainAction({
+      localPluginVersion: null,
+      remoteVersion: "1.0.0",
+      installedFiles: 0,
+      totalFiles: 3,
+    });
+    expect(markup).toContain("安装 APX 插件");
+    expect(markup).toContain("确认适配版本后安装");
+    expect(markup).toContain("2. 管理 Mod");
   });
 });

@@ -1,5 +1,5 @@
 // Modified by OpenAI - 2026-12-10
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ListTodo,
@@ -13,11 +13,14 @@ import {
   Moon,
   Upload,
   Info,
+  Download,
+  LoaderCircle,
 } from "lucide-react";
 import {
   useWorkspace,
   useTasks,
   useActions,
+  useBackend,
   useNativeWindow,
 } from "../hooks/useApp";
 import {
@@ -76,6 +79,8 @@ import { DropImportDialog } from "../modules/DropImportDialog";
 import { PreviewDownloadPrompt } from "../modules/PreviewDownloadPrompt";
 import { DebugPage } from "../modules/DebugPage";
 import { useAssetWorkbenchNavigation } from "../hooks/useAssetWorkbenchNavigation";
+import { IPC } from "../core/ipc/commands";
+import { installSoftwareUpdate } from "../core/services/softwareUpdate";
 import {
   PLUGIN_STATUS_KEYS,
   queuePluginArchive,
@@ -108,6 +113,11 @@ export function App() {
   );
   usePageReveal(pageRef, route);
   const [collapsed, setCollapsed] = useState(false);
+  const [updatePhase, setUpdatePhase] = useState<
+    "downloading" | "installing" | null
+  >(null);
+  const updateInstallInFlight = useRef(false);
+  const [resourceIndexStarting, setResourceIndexStarting] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<string>();
   const [resourceResetToken, setResourceResetToken] = useState(0);
@@ -147,7 +157,12 @@ export function App() {
     dismissUpdate,
     availableResourceRevision,
     dismissResourceUpdate,
+    updateResourceIndex,
+    updatingResourceIndex,
   } = useStartup(workspace.data);
+  const updateCheck = useBackend<{ available: boolean; latestVersion: string }>(
+    IPC.update_check,
+  );
   const viewingTasks = tasksOpen || route === "tasks";
   const updateFeedback = useUpdateFeedback(
     workspace.data?.dataDir,
@@ -187,6 +202,7 @@ export function App() {
       );
   }, [workspace.data?.settings.searchMode]);
   const [drop, setDrop] = useState<string[]>([]);
+  const [packagePicking, setPackagePicking] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState<boolean | null>(() =>
     api.native && localStorage.getItem("apmm.welcomed") !== "true"
       ? null
@@ -462,13 +478,17 @@ export function App() {
             }}
           />
           <PackageMenu
-            disabled={dropBusy}
-            onSelect={(choice) => {
-              if (choice === "export") setPkg("export");
-              else {
-                setImportKind(choice);
-                setPkg("import");
+            disabled={dropBusy || packagePicking}
+            onError={setNotice}
+            onPickingChange={setPackagePicking}
+            onSelect={(choice, paths) => {
+              if (choice === "export") {
+                setPkg("export");
+                return;
               }
+              setImportKind(choice);
+              setDrop(paths);
+              setPkg("import");
             }}
           />
         </header>
@@ -631,13 +651,26 @@ export function App() {
           <Info size={16} />
           <span>资源索引可更新到 {availableResourceRevision}</span>
           <button
+            className="button primary"
+            disabled={updatingResourceIndex || resourceIndexStarting}
+            onClick={() => {
+              if (updatingResourceIndex || resourceIndexStarting) return;
+              setResourceIndexStarting(true);
+              void act(updateResourceIndex, "资源索引更新已加入任务中心", {
+                refresh: "tasks",
+              }).finally(() => setResourceIndexStarting(false));
+            }}
+          >
+            {updatingResourceIndex ? "正在更新…" : "立即更新"}
+          </button>
+          <button
             className="text-button"
             onClick={() => {
               navigate("settings", "updates");
               dismissResourceUpdate();
             }}
           >
-            查看索引更新
+            查看详情
           </button>
           <button
             className="icon-button"
@@ -653,13 +686,64 @@ export function App() {
           <Info size={16} />
           <span>发现 APMM {availableVersion}</span>
           <button
+            className="button primary"
+            aria-busy={updatePhase !== null}
+            disabled={
+              updateInstallInFlight.current ||
+              updatePhase !== null ||
+              !updateCheck.data?.available ||
+              updateCheck.data.latestVersion !== availableVersion
+            }
+            onClick={() => {
+              const version = availableVersion;
+              if (
+                !version ||
+                updateInstallInFlight.current ||
+                !updateCheck.data?.available ||
+                updateCheck.data.latestVersion !== version
+              )
+                return;
+              updateInstallInFlight.current = true;
+              void act(
+                () =>
+                  installSoftwareUpdate(version, setUpdatePhase, api).then(
+                    () => {
+                      dismissUpdate();
+                    },
+                  ),
+                "更新安装已交接",
+                { refresh: false },
+              ).finally(() => {
+                updateInstallInFlight.current = false;
+                setUpdatePhase(null);
+              });
+            }}
+          >
+            {updatePhase === "downloading" ? (
+              <>
+                <LoaderCircle size={14} className="spin" />
+                正在下载并校验…
+              </>
+            ) : updatePhase === "installing" ? (
+              <>
+                <LoaderCircle size={14} className="spin" />
+                正在准备安装…
+              </>
+            ) : (
+              <>
+                <Download size={14} />
+                安装并重启
+              </>
+            )}
+          </button>
+          <button
             className="text-button"
             onClick={() => {
               navigate("settings", "updates");
               dismissUpdate();
             }}
           >
-            查看更新
+            版本说明
           </button>
           <button
             className="icon-button"

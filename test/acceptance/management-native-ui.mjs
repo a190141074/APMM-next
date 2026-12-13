@@ -96,13 +96,28 @@ export async function verifyManagementNativeUI({
     .click();
   checks.push("正式 WebView 模组信息编辑不改 PNG、浅深主题及窄窗口");
   await page.locator(".package-menu > summary").click();
-  await page
-    .locator(".package-menu")
-    .getByRole("button", { name: /导入 PNG/ })
-    .click();
-  await page
-    .getByRole("dialog", { name: "导入 PNG", exact: true })
-    .getByRole("button", { name: "关闭", exact: true })
+  await pickFile(
+    unknown,
+    page.locator(".package-menu").getByRole("button", { name: /导入 PNG/ }),
+  );
+  const menuImport = page.getByRole("dialog", {
+    name: "导入审查会话",
+    exact: true,
+  });
+  await menuImport
+    .locator(".package-tree .selection-tree-file")
+    .first()
+    .waitFor();
+  assert.equal(
+    await menuImport
+      .getByRole("button", { name: "分析并保存", exact: true })
+      .count(),
+    0,
+    "菜单选中的 PNG 应自动进入归属与冲突审查",
+  );
+  assert.ok(await menuImport.getByText("无法导入", { exact: true }).count());
+  await menuImport
+    .getByRole("button", { name: "保留并关闭", exact: true })
     .click();
   // Tauri 的 invoke 属性不可改写，使用公开事件入口提供夹具，不替换安全桥接。
   await call("plugin:event|emit_to", {

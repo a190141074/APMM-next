@@ -71,6 +71,38 @@ const call = (name, args = {}) =>
   );
 try {
   await page.goto(base);
+  await nav("角色").click();
+  const resourceSearch = page.getByRole("combobox", {
+    name: "搜索资源",
+    exact: true,
+  });
+  const sectionSelect = page.getByRole("combobox", {
+    name: "资源部位",
+    exact: true,
+  });
+  await sectionSelect.click();
+  await page.getByRole("option").nth(1).click();
+  await page.getByRole("button", { name: "无 Mod", exact: true }).click();
+  await resourceSearch.fill("不存在的资源匹配文本");
+  const clearFilters = page.getByRole("button", {
+    name: "清除筛选",
+    exact: true,
+  });
+  await clearFilters.waitFor();
+  await clearFilters.click();
+  assert.equal(await resourceSearch.inputValue(), "");
+  assert.equal(await sectionSelect.innerText(), "全部部位");
+  assert.equal(
+    await page
+      .locator(".filterbar > .segments")
+      .first()
+      .locator("button.active")
+      .innerText(),
+    "全部",
+  );
+  await page.locator(".resource-open").first().waitFor();
+  checks.push("资源无结果时一步清除搜索、状态和部位筛选，并返回资源列表");
+  await nav("总览").click();
   await nav("预设").click();
   await page.getByRole("button", { name: "创建预设", exact: true }).click();
   await dialog().getByRole("textbox").first().fill("批注预设");
@@ -163,7 +195,10 @@ try {
   await dialog().getByRole("button", { name: "下一步" }).click();
   assert.equal(await exportFiles.first().isChecked(), false);
   assert.equal(await exportFiles.last().isChecked(), true);
-  assert.equal(await dialog().getByRole("checkbox", { name: "附带应用状态" }).count(), 0);
+  assert.equal(
+    await dialog().getByRole("checkbox", { name: "附带应用状态" }).count(),
+    0,
+  );
   await dialog().screenshot({
     path: path.join(output, "package-export-tree.png"),
   });
@@ -177,9 +212,73 @@ try {
   checks.push("包导出树形多候选、模拟保存与终态统计");
 
   await page.locator(".package-menu > summary").click();
+  await page.getByText("导入 PNG", { exact: true }).click();
+  let picker = page.locator(".preview-file-dialog");
+  await picker.getByRole("button", { name: "取消", exact: true }).click();
+  assert.equal(
+    await page
+      .getByRole("dialog", { name: "导入审查会话", exact: true })
+      .count(),
+    0,
+    "取消系统选择器后应停留在原页面",
+  );
+  assert.equal(
+    await page
+      .locator(".package-menu > summary")
+      .evaluate((element) => element === document.activeElement),
+    true,
+    "取消选择后键盘焦点应返回菜单入口",
+  );
+
+  await page.locator(".package-menu > summary").click();
+  await page.getByText("导入 PNG", { exact: true }).click();
+  picker = page.locator(".preview-file-dialog");
+  await picker.getByRole("checkbox").first().check();
+  await picker.getByRole("button", { name: "选择示例", exact: true }).click();
+  await dialog().locator(".selection-tree-file").first().waitFor();
+  assert.equal(await dialog().locator(".selection-tree-file").count(), 1);
+  assert.equal(
+    await dialog()
+      .getByRole("button", { name: "分析并保存", exact: true })
+      .count(),
+    0,
+    "菜单预选 PNG 应直接进入审查，不再显示分析按钮",
+  );
+  await dialog()
+    .getByRole("button", { name: "保留并关闭", exact: true })
+    .click();
+  const imageSessions = await call("import_sessions_list");
+  assert.equal(imageSessions.sessions.length, 1);
+  await call("import_session_discard", {
+    args: { id: imageSessions.sessions[0].id },
+  });
+  assert.equal((await call("import_sessions_list")).sessions.length, 0);
+  assert.equal(
+    await page
+      .locator(".package-menu > summary")
+      .evaluate((element) => element === document.activeElement),
+    true,
+    "关闭审查后键盘焦点应返回菜单入口",
+  );
+
+  await page.locator(".package-menu > summary").click();
   await page.getByText("导入加密包", { exact: true }).click();
+  picker = page.locator(".preview-file-dialog");
+  await picker.getByLabel(/示例资源包/).check();
+  await picker.getByRole("button", { name: "选择示例", exact: true }).click();
+  assert.equal(await dialog().locator('input[type="password"]').count(), 1);
   await dialog().getByRole("button", { name: "选择文件", exact: true }).click();
-  const picker = page.locator(".preview-file-dialog");
+  picker = page.locator(".preview-file-dialog");
+  await picker.getByLabel(/示例资源包/).check();
+  await picker.getByRole("button", { name: "选择示例", exact: true }).click();
+  assert.equal(await dialog().locator(".path-row").count(), 1);
+  await dialog()
+    .locator(".path-row")
+    .getByRole("button", { name: "移除" })
+    .click();
+  assert.equal(await dialog().locator(".path-row").count(), 0);
+  await dialog().getByRole("button", { name: "选择文件", exact: true }).click();
+  picker = page.locator(".preview-file-dialog");
   await picker.getByLabel(/示例资源包/).check();
   await picker.getByRole("button", { name: "选择示例", exact: true }).click();
   await dialog()
@@ -279,15 +378,16 @@ try {
       "插件市场在" + width + "横向溢出",
     );
     for (const title of ["APMM 资产工具", "游戏 UI 预览"]) {
-      const card = page
-        .locator(".plugin-market-card")
-        .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const card = page.locator(".plugin-market-card").filter({
+        has: page.getByRole("heading", { name: title, exact: true }),
+      });
       const [action, actions] = await Promise.all([
         card.locator(".plugin-market-actions > .button.primary").boundingBox(),
         card.locator(".plugin-market-actions").boundingBox(),
       ]);
       assert.ok(
-        action && actions &&
+        action &&
+          actions &&
           Math.abs(actions.x + actions.width - (action.x + action.width)) <= 2,
         `${title} 主安装操作在 ${width}px 视口下没有靠右对齐`,
       );

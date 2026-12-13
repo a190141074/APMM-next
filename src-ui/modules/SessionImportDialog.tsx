@@ -38,7 +38,17 @@ export function SessionImportDialog({
   const workspace = useWorkspace();
   const client = useQueryClient();
   const [paths, setPaths] = useState(initialPaths);
+  const [autoAnalyzing, setAutoAnalyzing] = useState(
+    () =>
+      importKind === "images" &&
+      !dropMode &&
+      !resumeSessionId &&
+      !target &&
+      initialPaths.length > 0 &&
+      initialPaths.every((path) => path.toLowerCase().endsWith(".png")),
+  );
   const [password, setPassword] = useState("");
+  const passwordEdited = useRef(false);
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [packageSources, setPackageSources] = useState<string[]>([]);
   const [passwordRequired, setPasswordRequired] = useState(false);
@@ -90,13 +100,28 @@ export function SessionImportDialog({
         "",
         { refresh: false },
       );
-    else
-      void api
-        .command(IPC.credential_default_password_get)
-        .then((value) => {
-          if (!disposed && typeof value === "string") setPassword(value);
-        })
-        .catch(() => {});
+    else {
+      if (!autoAnalyzing)
+        void api
+          .command(IPC.credential_default_password_get)
+          .then((value) => {
+            if (
+              !disposed &&
+              !passwordEdited.current &&
+              typeof value === "string"
+            )
+              setPassword(value);
+          })
+          .catch(() => {});
+      if (autoAnalyzing)
+        // 等 StrictMode 清理试挂载后再创建会话，失败时回到可编辑的原文件清单。
+        queueMicrotask(() => {
+          if (disposed) return;
+          void inspect().finally(() => {
+            if (!disposed) setAutoAnalyzing(false);
+          });
+        });
+    }
     return () => {
       disposed = true;
       abort.current.abort();
@@ -192,7 +217,7 @@ export function SessionImportDialog({
       onClose();
       return;
     }
-    if (busy || reviewLock.current) return;
+    if (autoAnalyzing || busy || reviewLock.current) return;
     if (!session || result || passwordRequired) {
       onClose();
       return;
@@ -260,7 +285,7 @@ export function SessionImportDialog({
       row.status === "duplicate" ||
       reviewRows([row], "attention").length > 0,
   );
-  const locked = busy || reviewing;
+  const locked = autoAnalyzing || busy || reviewing;
   const previewNote = !appService.native && (
     <p className="muted" role="note">
       浏览器预览：分析、审查和后台任务仅保存在当前页面内存，刷新后清空；不会写入文件或游戏目录。
@@ -274,7 +299,11 @@ export function SessionImportDialog({
       title="导入审查会话"
       onClose={() => void close()}
     >
-      {!session ? (
+      {autoAnalyzing ? (
+        <ImportSessionStep note={previewNote} actions={null}>
+          <p role="status">正在分析 {paths.length} 张 PNG…</p>
+        </ImportSessionStep>
+      ) : !session ? (
         <ImportSessionStep
           note={previewNote}
           notice={notice}
@@ -321,6 +350,7 @@ export function SessionImportDialog({
               <span>{path}</span>
               <button
                 className="text-button"
+                disabled={locked}
                 onClick={() => setPaths(paths.filter((p) => p !== path))}
               >
                 移除
@@ -333,8 +363,12 @@ export function SessionImportDialog({
               <input
                 type="password"
                 autoComplete="off"
+                disabled={locked}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  passwordEdited.current = true;
+                  setPassword(e.target.value);
+                }}
               />
             </label>
           )}
@@ -345,6 +379,7 @@ export function SessionImportDialog({
                 <input
                   type="password"
                   autoComplete="off"
+                  disabled={locked}
                   placeholder="留空使用包密码"
                   value={passwords[path] || ""}
                   onChange={(e) =>

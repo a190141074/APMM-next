@@ -15,10 +15,7 @@ import { useResourceDetailMotion } from "../hooks/useResourceDetailMotion";
 import "../resource-feedback.css";
 import { useState, useMemo, useRef, useEffect, useLayoutEffect } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  FolderOpen,
-  CheckSquare,
-} from "lucide-react";
+import { FolderOpen, CheckSquare } from "lucide-react";
 import type { ResourceRecord } from "../core/ipc/generated/ResourceRecord";
 import {
   filterResources,
@@ -210,6 +207,12 @@ export function ResourcePage({
     scroll.current?.scrollTo({ top: 0 });
     onFocusClear?.();
   }, [resetToken]);
+  const clearFilters = () => {
+    setFilter("all");
+    setSection("");
+    onSearchClear?.();
+  };
+  const hasFilters = filter !== "all" || !!section || !!search;
   const toggle = (key: string) =>
     setSelected((s) => {
       const next = new Set(s);
@@ -280,7 +283,13 @@ export function ResourcePage({
             ]}
           />
           <div className="spacer" />
-          <ResourceViewControls layout={layout} order={listOrder} onLayoutChange={changeLayout} onOrderChange={setListOrder} showOrder={route === "heroes"} />
+          <ResourceViewControls
+            layout={layout}
+            order={listOrder}
+            onLayoutChange={changeLayout}
+            onOrderChange={setListOrder}
+            showOrder={route === "heroes"}
+          />
           <ResourceSizeControls
             size={size}
             unified={unified}
@@ -344,9 +353,19 @@ export function ResourcePage({
       >
         {!(layout === "list" ? filtered.length : groups.length) ? (
           <Empty
-            title="还没有找到资源"
-            detail="调整筛选条件，导入 Mod，或安装辅助插件提取游戏原图。"
-          />
+            title={hasFilters ? "当前筛选没有匹配资源" : "还没有找到资源"}
+            detail={
+              hasFilters
+                ? "清除筛选即可查看当前资源库中的其他资源。"
+                : "导入 Mod，或安装辅助插件提取游戏原图。"
+            }
+          >
+            {hasFilters && (
+              <button className="button primary" onClick={clearFilters}>
+                清除筛选
+              </button>
+            )}
+          </Empty>
         ) : layout === "list" ? (
           <ResourceList
             rows={filtered}
@@ -402,11 +421,7 @@ export function ResourcePage({
           unified={unified}
           onSizeChange={changeSize}
           onUnifiedChange={changeUnified}
-          onClearFilters={() => {
-            setFilter("all");
-            setSection("");
-            onSearchClear?.();
-          }}
+          onClearFilters={clearFilters}
           focusKey={focusKey}
           onClose={() => {
             setDetail(null);

@@ -1,5 +1,6 @@
 // APX 页面展示渠道、独立目录和文件校验，安装与导出仍走原有事务。
 // 修改日期：2026-12-08。自动后台缓存保留任务进度，但不锁住后续安装入口。
+// Modified by OpenAI - 2026-12-13。精简导出选择，并在提交前核对渠道与版本风险。
 import { useState } from "react";
 import {
   Archive,
@@ -17,7 +18,11 @@ import {
 } from "../hooks/useApp";
 import { IPC } from "../core/ipc/commands";
 import { bytes } from "../core/domain/resources";
-import { apxFileState, apxInstallState } from "../core/domain/apx";
+import {
+  apxFileState,
+  apxInstallState,
+  canExportLatestDirectly,
+} from "../core/domain/apx";
 import { activeTask } from "../core/domain/tasks";
 import { Badge, Modal } from "../shared/Ui";
 import { ApxDirectories } from "./ApxDirectories";
@@ -42,12 +47,59 @@ export function ApxPage() {
   const [confirm, setConfirm] = useState<
     "install" | "restore" | "export" | null
   >(null);
+  const [checkedVersion, setCheckedVersion] = useState<string>();
+  const [checking, setChecking] = useState(false);
+  const platformLabel =
+    channels.find(([key]) => key === platform)?.[1] || platform;
   const restricted = platform === "INT_STEAM" || platform === "CN_ANDROID";
   const running = (tasks.data || []).filter(
     (t) =>
       t.kind.startsWith("apx-") && t.kind !== "apx-prefetch" && activeTask(t),
   );
   const waiting = busy || running.length > 0;
+  const statusReady =
+    !q.isPending &&
+    !q.isFetching &&
+    !q.error &&
+    data?.platform === platform &&
+    !data.error;
+  const canModify =
+    !restricted && !waiting && statusReady && !data.directoryError;
+  const canInstall = canModify && !!data.remoteVersion?.trim();
+  const hasCache =
+    statusReady && data.cacheComplete === true && !!data.cacheVersion?.trim();
+  const actionName = confirm === "install" ? "安装" : "还原";
+
+  const checkUpdate = async () => {
+    setNotice("");
+    setChecking(true);
+    setCheckedVersion(undefined);
+    const version = await act(
+      async () => {
+        const result = await api.command<{
+          platform: string;
+          remoteVersion: string | null;
+          error: string | null;
+        }>(IPC.plugin_check_update, { platform });
+        // 检查失败也可能返回带 error 的旧状态，不能用随后读取的本地清单掩盖错误。
+        if (result.error) throw new Error(result.error);
+        if (result.platform !== platform || !result.remoteVersion?.trim())
+          throw new Error("未取得当前渠道的补丁版本，请重新检查更新。");
+        const refreshed = await q.refetch({ throwOnError: true });
+        if (
+          refreshed.data?.platform !== platform ||
+          refreshed.data.remoteVersion !== result.remoteVersion ||
+          refreshed.data.error
+        )
+          throw new Error("检查结果与本地清单不一致，请重新检查更新。");
+        return result.remoteVersion;
+      },
+      "已检查当前渠道的补丁版本",
+      { refresh: false },
+    );
+    setCheckedVersion(version);
+    setChecking(false);
+  };
   const openConfirmation = (action: NonNullable<typeof confirm>) => {
     setNotice("");
     setConfirm(action);
@@ -69,10 +121,15 @@ export function ApxPage() {
           });
           setConfirm(null);
         },
-        "任务已开始，完成前可在此查看进度",
+        "导出任务已提交，可在任务中心查看进度",
         { refresh: "tasks" },
       );
     }
+  };
+  const startExport = () => {
+    if (statusReady && canExportLatestDirectly(data, platform, checkedVersion))
+      return exportCache(false);
+    openConfirmation("export");
   };
   return (
     <div className="apx-page">
@@ -85,25 +142,20 @@ export function ApxPage() {
         <div>
           <div className="eyebrow">APX PLUGIN</div>
           <h1>APX 客户端补丁</h1>
-          <p>选择渠道，检查适配版本后安装。安装前自动备份。</p>
+          <p>核对渠道和适配版本。安装或还原前会备份将被覆盖的已有游戏文件。</p>
         </div>
         <div className="action-row">
           <button
             className="button"
             disabled={waiting || platform === "INT_STEAM"}
-            onClick={() =>
-              void act(async () => {
-                await api.command(IPC.plugin_check_update, { platform });
-                await q.refetch();
-              })
-            }
+            onClick={checkUpdate}
           >
             <RefreshCw size={16} />
-            检查更新
+            {checking ? "正在检查…" : "检查更新"}
           </button>
           <button
             className="button primary"
-            disabled={restricted || waiting || !data?.remoteVersion}
+            disabled={!canInstall}
             onClick={() => openConfirmation("install")}
           >
             <Download size={16} />
@@ -111,15 +163,15 @@ export function ApxPage() {
           </button>
           <button
             className="button"
-            disabled={restricted || waiting}
+            disabled={!canModify}
             onClick={() => openConfirmation("restore")}
           >
             还原补丁
           </button>
           <button
             className="button"
-            disabled={waiting || platform === "INT_STEAM"}
-            onClick={() => openConfirmation("export")}
+            disabled={waiting || q.isPending || platform === "INT_STEAM"}
+            onClick={startExport}
           >
             导出补丁
           </button>
@@ -134,25 +186,32 @@ export function ApxPage() {
           label,
         }))}
         onChange={(key) => {
+          setCheckedVersion(undefined);
           setPlatform(key);
           void act(() => api.settings({ pluginPlatform: key }), "渠道已切换");
         }}
       />
       <div className="apx-status" role="status">
-        {q.error
-          ? String(q.error)
-          : data?.error ||
-            data?.directoryError ||
-            data?.warning ||
-            (platform === "CN_ANDROID"
-              ? "Android 仅支持导出补丁，请在设备上安装。"
-              : platform === "INT_STEAM"
-                ? "国际服不支持 APX 补丁。"
-                : data?.versionMatch === false
-                  ? "本地游戏版本与补丁适配版本不一致，请核对后安装。"
-                  : q.isPending
-                    ? "正在检查本地文件…"
-                    : "补丁安装状态已按本地文件核对。")}
+        {checking
+          ? `正在检查${platformLabel} 的补丁版本…`
+          : q.error
+            ? String(q.error)
+            : data && data.platform !== platform
+              ? "补丁状态与所选渠道不匹配，请重新检查更新。"
+              : data?.error ||
+                data?.directoryError ||
+                data?.warning ||
+                (platform === "CN_ANDROID"
+                  ? "Android 仅支持导出补丁，请在设备上安装。"
+                  : platform === "INT_STEAM"
+                    ? "国际服不支持 APX 补丁。"
+                    : data?.versionMatch === false
+                      ? "本地游戏版本与补丁适配版本不一致，请核对后安装。"
+                      : q.isPending
+                        ? "正在检查本地文件…"
+                        : !data?.remoteVersion
+                          ? "请先检查更新，获取当前渠道的补丁版本。"
+                          : "补丁安装状态已按本地文件核对。")}
       </div>
       <div className="stats-grid apx-stats">
         {(
@@ -210,7 +269,7 @@ export function ApxPage() {
             <strong>{t.title}</strong>
             <button
               className="button"
-              disabled={!t.canCancel}
+              disabled={busy || !t.canCancel}
               onClick={() => void act(() => api.cancel(t.id), "正在取消任务")}
             >
               取消
@@ -230,9 +289,7 @@ export function ApxPage() {
       <ApxDirectories
         key={platform}
         platform={platform}
-        platformLabel={
-          channels.find(([key]) => key === platform)?.[1] || platform
-        }
+        platformLabel={platformLabel}
         data={data}
         defaultPolicy={workspace.data?.settings.pluginDirectoryDefaultPolicy}
         waiting={waiting}
@@ -268,7 +325,11 @@ export function ApxPage() {
       {confirm && (
         <Modal
           open
-          title={confirm === "export" ? "导出 APX 补丁" : "确认修改补丁"}
+          title={
+            confirm === "export"
+              ? "导出 APX 补丁"
+              : `确认${actionName} APX 补丁`
+          }
           closeDisabled={busy}
           onClose={() => setConfirm(null)}
         >
@@ -281,19 +342,22 @@ export function ApxPage() {
             {confirm === "export" ? (
               <>
                 <p>
-                  导出仅生成补丁包。可使用已校验的旧缓存，或下载最新版本后导出。
+                  {platformLabel} · 仅生成补丁包，不修改游戏文件。
+                  {hasCache
+                    ? "当前缓存可能不是最新版。"
+                    : "未确认有完整缓存，可联网检查最新版本后导出。"}
                 </p>
                 <button
                   className="button"
-                  disabled={!data?.cacheComplete || waiting}
-                  onClick={() => void exportCache(true)}
+                  disabled={!hasCache || waiting}
+                  onClick={() => exportCache(true)}
                 >
-                  导出当前缓存 {data?.cacheVersion}
+                  导出当前缓存 {hasCache && data.cacheVersion}
                 </button>
                 <button
                   className="button primary"
                   disabled={waiting}
-                  onClick={() => void exportCache(false)}
+                  onClick={() => exportCache(false)}
                 >
                   下载最新缓存后导出
                 </button>
@@ -301,33 +365,58 @@ export function ApxPage() {
             ) : (
               <>
                 <p>
+                  请确认游戏目录属于 {platformLabel}
+                  ，渠道不匹配可能导致游戏异常。
+                </p>
+                {data?.gameRootDir && <code>{data.gameRootDir}</code>}
+                <p>
                   本地游戏：{data?.localGameVersion || "未知"}；适配版本：
                   {data?.remoteGameVersion || "未知"}；补丁版本：
                   {data?.remoteVersion || "未知"}。
                 </p>
-                {data?.versionMatch === false && (
-                  <p className="danger">版本不匹配，补丁可能无法正常运行。</p>
+                {data?.versionMatch === false ? (
+                  <p className="danger" role="alert">
+                    版本不匹配，继续{actionName}可能导致游戏异常。
+                  </p>
+                ) : data?.versionMatch !== true ? (
+                  <p className="danger">
+                    无法确认游戏版本是否适配，请先核对版本。
+                  </p>
+                ) : null}
+                {(!checkedVersion ||
+                  checkedVersion !== data?.remoteVersion) && (
+                  <p>
+                    尚未核实最新清单，建议先检查更新。执行时将重新获取清单。
+                  </p>
                 )}
                 <p>
-                  将{confirm === "install" ? "安装" : "还原"}
-                  所选渠道的文件。落盘前备份，失败时恢复。
+                  {confirm === "install"
+                    ? "将安装该渠道的补丁文件。"
+                    : "将使用该渠道清单提供的原件还原，不读取历史备份。"}
+                  覆盖前会备份现有游戏文件，写入失败时尝试回滚。
                 </p>
                 <button
                   className="button primary"
-                  disabled={waiting}
+                  disabled={confirm === "install" ? !canInstall : !canModify}
                   onClick={() =>
-                    void act(async () => {
-                      setNotice("");
-                      await api.task(
-                        `apx-${confirm}`,
-                        `${confirm === "install" ? "安装" : "还原"} APX`,
-                        { platform, force: data?.versionMatch === false },
-                      );
-                      setConfirm(null);
-                    })
+                    act(
+                      async () => {
+                        setNotice("");
+                        await api.task(
+                          `apx-${confirm}`,
+                          `${actionName} APX`,
+                          confirm === "install"
+                            ? { platform, force: data?.versionMatch === false }
+                            : { platform },
+                        );
+                        setConfirm(null);
+                      },
+                      `${actionName}任务已提交，可在任务中心查看进度`,
+                      { refresh: "tasks" },
+                    )
                   }
                 >
-                  确认{confirm === "install" ? "安装" : "还原"}
+                  {busy ? "正在提交…" : `确认${actionName}`}
                 </button>
               </>
             )}

@@ -1,4 +1,4 @@
-/** 本轮发行副本的真实回收确认、共享引用、重占保护、只读存储与资料合并验收。 */
+/** 本轮发行副本的真实回收恢复、共享引用、重占保护、只读存储与资料合并验收。 */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -219,42 +219,57 @@ try {
   const panel = run.runtime.page.locator(
     'section[aria-labelledby="candidate-trash-title"]',
   );
-  const details = panel
-    .locator("details")
+  const row = panel
+    .getByRole("article")
     .filter({ hasText: record.originalPath });
-  await details.waitFor({ state: "visible" });
-  assert.equal(await details.count(), 1, "真实IPC路径必须唯一定位回收记录");
-  await details.locator("summary").waitFor({ state: "visible" });
-  await details.locator("summary").click();
-  await details
-    .getByRole("button", { name: "恢复 " + original.sourceName, exact: true })
-    .click();
-  const confirmation = run.runtime.page.getByRole("alertdialog", {
-    name: "确认恢复候选",
+  await row.waitFor({ state: "visible" });
+  assert.equal(await row.count(), 1, "真实 IPC 路径必须唯一定位回收记录");
+  const details = row.locator("details");
+  const summary = details.locator("summary");
+  const restore = row.getByRole("button", {
+    name: "恢复 " + original.sourceName,
     exact: true,
   });
-  const cancel = confirmation.getByRole("button", {
-    name: "取消",
-    exact: true,
-  });
-  await cancel.waitFor();
-  assert.ok(await cancel.evaluate((node) => node === document.activeElement));
-  const bounds = await confirmation.evaluate((node) => {
-    const rect = node.getBoundingClientRect();
-    return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
-  });
-  assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height);
-  const cancelledState = {
+  await summary.waitFor({ state: "visible" });
+  assert.equal(await details.getAttribute("open"), null);
+  await row.getByText(original.sourceName, { exact: true }).waitFor();
+  await row
+    .getByText("原槽位 " + record.slot.canonical, { exact: true })
+    .waitFor();
+  await row
+    .getByRole("status")
+    .filter({ hasText: /^可恢复$/ })
+    .waitFor();
+  assert.equal(await row.getByRole("button", { name: "重试收尾" }).count(), 0);
+  await restore.waitFor({ state: "visible" });
+  assert.ok(await restore.isEnabled());
+  await restore.focus();
+  assert.ok(await restore.evaluate((node) => node === document.activeElement));
+  await restore.press("Enter");
+  assert.equal(await run.runtime.page.getByRole("alertdialog").count(), 0);
+  await row
+    .getByRole("status")
+    .filter({ hasText: /^已恢复$/ })
+    .waitFor();
+  assert.equal(await details.getAttribute("open"), null);
+  assert.ok(await restore.isDisabled());
+  const result = (await call("candidate_trash_list")).find(
+    (item) => item.id === record.id,
+  );
+  assert.equal(result.status, "restored");
+  assert.equal(result.canRestore, false);
+  assert.deepEqual(tree(run.fixture.game), game);
+
+  const beforeDetails = {
     library: fileHash(run.libraryPath),
     vault: tree(vaultRoot),
     recycle: tree(path.join(run.data, "recycle-bin")),
     game: tree(run.fixture.game),
   };
-  await cancel.click();
-  await run.runtime.page.waitForFunction(
-    (label) => document.activeElement?.getAttribute("aria-label") === label,
-    "恢复 " + original.sourceName,
-  );
+  await summary.press("Space");
+  await details.getByText(record.originalPath, { exact: true }).waitFor();
+  await summary.press("Enter");
+  assert.equal(await details.getAttribute("open"), null);
   assert.deepEqual(
     {
       library: fileHash(run.libraryPath),
@@ -262,15 +277,8 @@ try {
       recycle: tree(path.join(run.data, "recycle-bin")),
       game: tree(run.fixture.game),
     },
-    cancelledState,
+    beforeDetails,
   );
-  await details
-    .getByRole("button", { name: "恢复 " + original.sourceName, exact: true })
-    .click();
-  await confirmation
-    .getByRole("button", { name: "确认恢复", exact: true })
-    .click();
-  await confirmation.waitFor({ state: "hidden" });
   const restored = resource(run.library()).files[127],
     expected = json(
       path.join(run.data, "recycle-bin", record.id, "intent.json"),
@@ -290,7 +298,7 @@ try {
   );
   assert.deepEqual(tree(run.fixture.game), game);
   run.checks.push(
-    "真实设置页恢复先取消无副作用，再确认恢复完整资料、原位置、映射与身份；重复恢复/收尾无重复候选",
+    "真实设置页折叠时按 Enter 直接恢复完整资料、原位置、映射与身份，查看详情无写入，重复恢复/收尾无重复候选",
   );
 
   const shared = resource(run.library(), "UT_HandCard_10008", "10008").files[0];

@@ -2,7 +2,7 @@
 import { ArrowRight, Blocks, Puzzle, Sparkles, Users } from "lucide-react";
 import { Badge } from "../shared/Ui";
 import { SocialMedia } from "./SocialMedia";
-import { OverviewVersions } from "./OverviewVersions";
+import { OverviewVersions, useOverviewApxStatus } from "./OverviewVersions";
 import type { WorkspaceSnapshot } from "../core/ipc/generated/WorkspaceSnapshot";
 import type { Route } from "../core/domain/resources";
 export function OverviewPage({
@@ -16,6 +16,57 @@ export function OverviewPage({
   native: boolean;
   navigate: (route: Route, settingsCategory?: string) => void;
 }) {
+  const platform = snapshot.settings.pluginPlatform || "CN_STEAM";
+  const { state: apxState, status: apxStatus } = useOverviewApxStatus(platform);
+  const [apxRoute, apxAction, apxDetail] =
+    apxState === "已安装"
+      ? ["heroes", "管理 Mod", "APX 已就绪，可直接管理 Mod。"]
+      : apxState === "未安装"
+        ? [
+            "apx",
+            "安装 APX 插件",
+            "Mod 需要 APX 支持。请选择游戏渠道，确认适配版本后安装。",
+          ]
+        : apxState === "待配置"
+          ? [
+              "apx",
+              "配置 APX 目录",
+              "请为当前渠道选择游戏目录，再检查安装状态。",
+            ]
+          : apxState === "待更新"
+            ? [
+                "apx",
+                "更新 APX 插件",
+                "当前渠道有更新；前往查看版本匹配后安装。",
+              ]
+            : apxState === "部分安装" || apxState === "校验失败"
+              ? [
+                  "apx",
+                  "修复 APX 插件",
+                  "检测到文件缺失或校验异常；前往查看诊断后修复。",
+                ]
+              : [
+                  "apx",
+                  "检查 APX 状态",
+                  "请先检查所选游戏渠道的补丁与目录状态。",
+                ];
+  const quickSteps = [
+    ...(apxState === "已安装"
+      ? []
+      : [["apx", "1. " + apxAction, apxDetail, Blocks]]),
+    [
+      "heroes",
+      (apxState === "已安装" ? "1" : "2") + ". 管理 Mod",
+      "浏览、导入并应用 Mod",
+      Users,
+    ],
+    [
+      "auxiliary",
+      (apxState === "已安装" ? "2" : "3") + ". 提取原图",
+      "按需安装资产工具，保留完整画质",
+      Puzzle,
+    ],
+  ];
   return (
     <>
       <div className="page-heading">
@@ -30,10 +81,22 @@ export function OverviewPage({
         <div className="overview-hero">
           <div>
             <span className="eyebrow">ASTRAL PARTY</span>
-            <h2>先安装 APX，再应用 Mod。</h2>
-            <p>Mod 需要 APX 支持。请选择游戏渠道，确认适配版本后安装。</p>
-            <button className="button primary" onClick={() => navigate("apx")}>
-              安装 APX 插件 <ArrowRight size={17} />
+            <h2>
+              {apxState === "已安装"
+                ? "APX 已就绪，开始管理 Mod。"
+                : "先准备 APX，再应用 Mod。"}
+            </h2>
+            <p>
+              {apxDetail}
+              {apxStatus?.platformLabel
+                ? " 当前渠道：" + apxStatus.platformLabel + "。"
+                : ""}
+            </p>
+            <button
+              className="button primary"
+              onClick={() => navigate(apxRoute as Route)}
+            >
+              {apxAction} <ArrowRight size={17} />
             </button>
           </div>
           <div className="hero-orbit">
@@ -45,7 +108,7 @@ export function OverviewPage({
         <div className="overview-side">
           <OverviewVersions
             version={snapshot.version}
-            platform={snapshot.settings.pluginPlatform || "CN_STEAM"}
+            platform={platform}
             navigate={navigate}
           />
           <SocialMedia />
@@ -69,19 +132,14 @@ export function OverviewPage({
       </div>
       <div className="section-heading">
         <h2>从这里开始</h2>
-        <span>先准备插件，再管理 Mod</span>
+        <span>
+          {apxState === "已安装"
+            ? "APX 已就绪，可管理 Mod 或提取原图"
+            : "先准备插件，再管理 Mod"}
+        </span>
       </div>
       <div className="quick-grid">
-        {[
-          ["apx", "1. 安装 APX", "Mod 所需的客户端补丁", Blocks],
-          ["heroes", "2. 管理 Mod", "浏览、导入并应用 Mod", Users],
-          [
-            "auxiliary",
-            "3. 提取原图",
-            "按需安装资产工具，保留完整画质",
-            Puzzle,
-          ],
-        ].map(([key, title, description, Icon]: any) => (
+        {quickSteps.map(([key, title, description, Icon]: any) => (
           <button
             className="quick-card"
             key={key}

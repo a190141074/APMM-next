@@ -1,4 +1,5 @@
 // 共享横向标签使用手动激活：方向键只移动焦点，Enter 或空格才切换内容。
+// Modified by OpenAI - 2026-12-15。支持标签内的短徽标。
 import { useId, useRef } from "react";
 
 export function SegmentedTabs({
@@ -14,7 +15,7 @@ export function SegmentedTabs({
 }: {
   label: string;
   value: string;
-  options: { value: string; label: string; detail?: string }[];
+  options: { value: string; label: string; detail?: string; badge?: string }[];
   disabled?: boolean;
   variant?: "underline" | "segmented";
   idPrefix?: string;
@@ -64,7 +65,12 @@ export function SegmentedTabs({
               }
             }}
           >
-            <span>{option.label}</span>
+            <span className="segmented-tab-label">
+              {option.label}
+              {option.badge && (
+                <span className="segmented-tab-badge">{option.badge}</span>
+              )}
+            </span>
             {option.detail && <small>{option.detail}</small>}
           </button>
         ))}

@@ -1,6 +1,7 @@
 // 验证安装所需载荷与后台完整缓存的边界，测试不访问网络或玩家目录。
 // 修改日期：2026-12-08。以无窗口 Tauri 宿主验证文件提交、缓存失败隔离与任务生命周期。
 // Modified by OpenAI - 2026-12-10。未安装渠道的缓存成功不得返回安装目录诊断。
+// 修改日期：2026-12-17。验证状态缓存只查文件元数据，安装后不自动预取其他渠道。
 use super::*;
 
 #[test]
@@ -113,6 +114,48 @@ fn entry(name: &str) -> PluginFileEntry {
 }
 
 #[test]
+fn cache_status_uses_metadata_while_complete_cache_validation_checks_hashes() {
+    let root = crate::staging::root().join(format!("apx-status-cache-{}", uuid::Uuid::new_v4()));
+    let previous = std::env::var_os("ASTRAL_DEV_DATA_DIR");
+    std::env::set_var("ASTRAL_DEV_DATA_DIR", root.join("data"));
+    struct RestoreEnv(Option<std::ffi::OsString>);
+    impl Drop for RestoreEnv {
+        fn drop(&mut self) {
+            match self.0.take() {
+                Some(value) => std::env::set_var("ASTRAL_DEV_DATA_DIR", value),
+                None => std::env::remove_var("ASTRAL_DEV_DATA_DIR"),
+            }
+        }
+    }
+    let _env = RestoreEnv(previous);
+    let mut patch = entry("patch.dll");
+    patch.sha256 = sha256_bytes(b"good");
+    let mut original = entry("original.bundle");
+    original.sha256 = sha256_bytes(b"good");
+    let manifest = PluginManifest {
+        platform: "CN_BILIBILI".into(),
+        version: "metadata-status-fixture".into(),
+        files: vec![patch.clone()],
+        restore_files: vec![original.clone()],
+        ..Default::default()
+    };
+    for (kind, item, bytes) in [
+        ("files", &patch, &b"nope"[..]),
+        ("restore", &original, &b"good"[..]),
+    ] {
+        let cached = apx_cache_file_path("CN_BILIBILI", &manifest.version, kind, item).unwrap();
+        fs::create_dir_all(cached.parent().unwrap()).unwrap();
+        fs::write(cached, bytes).unwrap();
+    }
+
+    assert_eq!(
+        cache_manifest_metadata_status("CN_BILIBILI", &manifest),
+        (true, 2, 8)
+    );
+    assert!(!cache_manifest_is_complete("CN_BILIBILI", &manifest).0);
+}
+
+#[test]
 fn install_downloads_no_restore_payload_or_optional_metadata() {
     let manifest = PluginManifest {
         files: vec![entry("patch.dll"), entry("runtime_dependencies.json")],
@@ -136,20 +179,7 @@ fn install_downloads_no_restore_payload_or_optional_metadata() {
 }
 
 #[test]
-fn background_cache_completes_selected_channel_first_and_never_duplicates_steam() {
-    let platforms = cache_jobs::background_platforms("CN_BILIBILI");
-    assert_eq!(platforms[0], "CN_BILIBILI");
-    assert_eq!(platforms.len(), 5);
-    assert!(!platforms.contains(&"INT_STEAM"));
-    let repositories: std::collections::BTreeSet<_> = platforms
-        .iter()
-        .map(|platform| plugin_repository_platform(platform))
-        .collect();
-    assert_eq!(repositories.len(), platforms.len());
-}
-
-#[test]
-fn selected_patch_commits_before_missing_restore_and_other_channel_caches() {
+fn selected_patch_commits_without_automatic_other_channel_prefetch() {
     use tauri::Manager;
     let root = crate::staging::root().join(format!("apx-cache-job-{}", uuid::Uuid::new_v4()));
     let game = root.join("game");
@@ -237,68 +267,14 @@ fn selected_patch_commits_before_missing_restore_and_other_channel_caches() {
     );
     assert!(!cache_manifest_is_complete("CN_STEAM", &prepared).0);
     assert!(!apx_cache_root().join("CN_TAPTAP").exists());
-    // 持有通道后排队真实后台任务，马上取消，证明它们不会反转已发布的安装终态。
-    cache_jobs::schedule(handle, "CN_STEAM");
-    cache_jobs::schedule(handle, "CN_STEAM");
-    let pending = crate::tasks::tasks_list(handle.state());
-    let backgrounds: Vec<_> = pending
-        .iter()
-        .filter(|task| task.kind == "apx-prefetch")
-        .map(|task| task.id.clone())
-        .collect();
-    assert_eq!(backgrounds.len(), 5);
-    crate::tasks::task_pause(backgrounds[0].clone(), handle.clone()).unwrap();
-    for background in backgrounds.iter().skip(1) {
-        crate::tasks::task_cancel(background.clone(), handle.clone()).unwrap();
-    }
     drop(permit);
-    for _ in 0..100 {
-        if crate::tasks::tasks_list(handle.state())
-            .iter()
-            .filter(|task| task.kind == "apx-prefetch")
-            .all(|task| matches!(task.status.as_str(), "cancelled" | "paused"))
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
     let finished = crate::tasks::tasks_list(handle.state());
     assert_eq!(
         finished.iter().find(|task| task.id == id).unwrap().status,
         "completed"
     );
-    assert_eq!(
-        finished
-            .iter()
-            .find(|task| task.id == backgrounds[0])
-            .unwrap()
-            .status,
-        "paused"
-    );
-    assert!(finished
-        .iter()
-        .filter(|task| task.kind == "apx-prefetch")
-        .all(|task| matches!(task.status.as_str(), "cancelled" | "paused")));
-    let permit = tauri::async_runtime::block_on(manager.lane.clone().acquire_owned()).unwrap();
-    let retry = crate::tasks::task_retry(backgrounds[0].clone(), handle.clone()).unwrap();
-    assert_ne!(retry, backgrounds[0]);
-    assert_eq!(
-        crate::tasks::tasks_list(handle.state())
-            .iter()
-            .find(|task| task.id == retry)
-            .unwrap()
-            .kind,
-        "apx-prefetch"
-    );
-    crate::tasks::task_cancel(retry, handle.clone()).unwrap();
-    drop(permit);
-    for _ in 0..100 {
-        if !manager.active() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert!(!manager.active());
+    assert!(!finished.iter().any(|task| task.kind == "apx-prefetch"));
+
     let permit = tauri::async_runtime::block_on(manager.lane.clone().acquire_owned()).unwrap();
     let (foreground, _, _) = manager.begin(
         "后续用户操作",
@@ -328,7 +304,7 @@ fn selected_patch_commits_before_missing_restore_and_other_channel_caches() {
         tauri::async_runtime::block_on(manager.lane.clone().acquire_owned()).unwrap();
     assert!(
         !loaded.load(Ordering::Acquire),
-        "已排队用户操作必须先于自动缓存访问网络"
+        "已排队用户操作必须先于后台缓存访问网络"
     );
     manager.start(handle, &foreground);
     manager.finish(handle, &foreground, Ok(serde_json::json!({})));

@@ -1,7 +1,8 @@
 //! 把现有命令放入统一任务中心；后台生命周期独立于页面。
-//! 修改日期：2026-12-08。安装先发布成功终态并释放通道，再安排独立的 APX 后台缓存。
+//! 修改日期：2026-12-08。APX 安装先发布成功终态并释放任务通道。
 //! Modified by OpenAI - 2026-12-09。只读查重独立排队，候选回收继续使用写入通道。
 //! Modified by OpenAI - 2026-12-10。任务固定公共资料修订，更新通过同一写入通道提交。
+//! Modified by OpenAI - 2026-12-17。安装完成后不再自动排入跨渠道缓存任务。
 use crate::*;
 use serde_json::{json, Value};
 use tauri::Manager;
@@ -314,21 +315,9 @@ pub fn task_execute(
         if kind == "aux-run" || kind == "migration" {
             crate::resource_rules::reload_catalog_names();
         }
-        let installed_platform = if kind == "apx-install" {
-            result
-                .as_ref()
-                .ok()
-                .and_then(|value| value["platform"].as_str())
-                .map(String::from)
-        } else {
-            None
-        };
         app.state::<crate::tasks::TaskManager>()
             .finish(&app, &id, result);
         drop(_permit);
-        if let Some(platform) = installed_platform {
-            crate::apx::cache_jobs::schedule(&app, &platform);
-        }
     }));
     Ok(returned)
 }

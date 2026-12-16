@@ -899,6 +899,14 @@ fn plugin_url_follows_the_repository_layout() {
         plugin_file_url("INT_STEAM", "dependence/x.dll"),
         plugin_file_url("CN_STEAM", "dependence/x.dll")
     );
+    assert_eq!(
+        plugin_manifest_url("CN_STEAM_TEST"),
+        "https://cnb.cool/erinilis/apx-plugin-releases/-/git/raw/main/CN_STEAM_TEST/manifest.json"
+    );
+    assert_eq!(
+        plugin_file_url("CN_STEAM_TEST", "dependence/x.dll"),
+        "https://cnb.cool/erinilis/apx-plugin-releases/-/git/raw/main/CN_STEAM_TEST/dependence/x.dll"
+    );
     // 路径分隔符与需要转义的字符都必须编码，斜杠保持不变。
     assert_eq!(encode_uri_path("a b/c\\d.dll"), "a%20b/c/d.dll");
     assert_eq!(encode_uri_path("中文/x.bin"), "%E4%B8%AD%E6%96%87/x.bin");
@@ -909,13 +917,17 @@ fn plugin_platforms_map_locallow_and_data_directory_names() {
     let steam = plugin_platform_info("CN_STEAM").unwrap();
     assert_eq!(steam.2, "AstralParty_CN");
     assert_eq!(steam.3, "AstralParty_CN_Data");
+    let steam_test = plugin_platform_info("CN_STEAM_TEST").unwrap();
+    assert_eq!(steam_test.2, steam.2);
+    assert_eq!(steam_test.3, steam.3);
+    assert!(plugin_is_cn_steam("CN_STEAM_TEST"));
     for key in ["CN_TAPTAP", "CN_BILIBILI", "CN_WEGAME"] {
         let info = plugin_platform_info(key).unwrap();
         assert_eq!(info.2, "吉星派对", "{} LocalLow 目录", key);
         assert_eq!(info.3, "吉星派对_Data", "{} Data 目录", key);
     }
     assert!(plugin_platform_info("CN_UNKNOWN").is_none());
-    assert_eq!(plugin_platform_options().len(), 6);
+    assert_eq!(plugin_platform_options().len(), 7);
 }
 
 #[test]
@@ -1059,10 +1071,14 @@ fn runtime_dependencies_json_rejects_wrong_platform_and_unsafe_paths() {
 }
 
 #[test]
-fn runtime_dependencies_json_allows_cn_steam_metadata_for_int_steam_only() {
+fn runtime_dependencies_json_allows_shared_steam_metadata_and_rejects_other_channels() {
     let json = br#"{"format_version":"1","main_assembly":"x.dll","platform":"CN_STEAM"}"#;
     assert!(validate_runtime_dependencies_json(json, "INT_STEAM").is_ok());
+    assert!(validate_runtime_dependencies_json(json, "CN_STEAM_TEST").is_ok());
     assert!(validate_runtime_dependencies_json(json, "CN_TAPTAP").is_err());
+    let test_metadata =
+        br#"{"format_version":"1","main_assembly":"x.dll","platform":"CN_STEAM_TEST"}"#;
+    assert!(validate_runtime_dependencies_json(test_metadata, "CN_STEAM_TEST").is_ok());
 }
 
 #[test]
@@ -1070,7 +1086,7 @@ fn plugin_status_reports_installed_and_pending_files() {
     let status = plugin_status_inner("CN_STEAM");
     assert_eq!(status.platform, "CN_STEAM");
     assert_eq!(status.platform_label, "Steam 国服");
-    assert_eq!(status.platforms.len(), 6);
+    assert_eq!(status.platforms.len(), 7);
     // 没有缓存清单时不应崩溃，也不应伪造远程版本
     assert_eq!(status.total_files, status.files.len());
     assert!(status.installed_files <= status.total_files);
@@ -1369,6 +1385,20 @@ fn plugin_status_uses_addressables_info_presence_and_recovers_installed_version(
         }),
     )
     .unwrap();
+    let regular_channel_status = plugin_status_inner("CN_STEAM");
+    let test_channel_status = plugin_status_inner("CN_STEAM_TEST");
+    assert_eq!(
+        test_channel_status.game_root_dir,
+        regular_channel_status.game_root_dir
+    );
+    assert_eq!(
+        test_channel_status.local_plugin_version.as_deref(),
+        Some("1.0.0")
+    );
+    assert_eq!(
+        test_channel_status.local_plugin_platform.as_deref(),
+        Some("CN_STEAM")
+    );
     let mut same_payload_remote = old_manifest.clone();
     same_payload_remote.version = "2.0.0".into();
     same_payload_remote.generated_at = "2026-11-21T22:00:00+08:00".into();
@@ -1407,6 +1437,18 @@ fn plugin_status_uses_addressables_info_presence_and_recovers_installed_version(
             .local_plugin_version
             .as_deref(),
         Some("2.0.0")
+    );
+    let mut test_line_manifest = same_payload_remote.clone();
+    test_line_manifest.platform = "CN_STEAM_TEST".into();
+    save_plugin_install_receipt("CN_STEAM_TEST", Some(&test_line_manifest)).unwrap();
+    let installed_test_line = plugin_status_inner("CN_STEAM");
+    assert_eq!(
+        installed_test_line.local_plugin_version.as_deref(),
+        Some("2.0.0")
+    );
+    assert_eq!(
+        installed_test_line.local_plugin_platform.as_deref(),
+        Some("CN_STEAM_TEST")
     );
 
     // 同内容的另一份游戏安装不能继承旧落点的收据版本。

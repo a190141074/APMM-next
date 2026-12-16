@@ -274,11 +274,13 @@ export function useNativeWindow() {
 export function useBackend<T = any>(
   name: string,
   args: Record<string, unknown> = {},
+  options: { staleTime?: number } = {},
 ) {
   return useQuery<T>({
     queryKey: [name, args],
     queryFn: () => appService.command(name, args),
     retry: false,
+    ...options,
   });
 }
 type PreviewCacheStatus = {

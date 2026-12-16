@@ -1,6 +1,8 @@
-//! APX 按操作准备必要载荷；安装成功后，其余完整缓存交给可取消的后台任务。
-//! 修改日期：2026-12-08。按文件边界归还全局通道，用户操作优先于自动预取。
+//! APX 缓存任务按请求准备必要载荷，操作状态查询不读取或校验载荷内容。
+//! 修改日期：2026-12-08。按文件边界归还全局通道，保证用户操作可及时获取。
 //! Modified by OpenAI - 2026-12-10。缓存回执只校验载荷，不探测游戏安装目录。
+//! Modified by OpenAI - 2026-12-15。普通渠道安装不自动请求尚未发布的测试版清单。
+//! Modified by OpenAI - 2026-12-17。安装完成后不再自动预取其他渠道缓存。
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -48,39 +50,6 @@ pub(super) fn entries(
                 .map(move |entry| (*kind, entry))
         })
         .collect()
-}
-
-/// 国际服复用国服仓库且不支持安装，不额外下载一份完全相同的预取载荷。
-pub(super) fn background_platforms(current: &str) -> Vec<&'static str> {
-    let mut platforms: Vec<_> = PLUGIN_PLATFORMS
-        .iter()
-        .map(|(platform, _, _, _)| *platform)
-        .filter(|platform| *platform != "INT_STEAM")
-        .collect();
-    platforms.sort_by_key(|platform| *platform != current);
-    platforms
-}
-
-/// 只在安装任务已发布成功终态后调用；缓存失败不会改变已完成的安装结果。
-pub(crate) fn schedule(app: &tauri::AppHandle, current: &str) {
-    for platform in background_platforms(current) {
-        let label = plugin_platform_info(platform)
-            .map(|info| info.1)
-            .unwrap_or(platform);
-        if let Err(error) = crate::task_dispatch::task_execute(
-            "apx-prefetch".into(),
-            format!("后台缓存 APX · {label}"),
-            serde_json::json!({"platform":platform}),
-            app.clone(),
-        ) {
-            write_log(
-                "warn",
-                "apx.cache",
-                &format!("{platform} 后台缓存未排队：{error}"),
-                None,
-            );
-        }
-    }
 }
 
 /// 每个文件完成后释放全局通道，新的用户操作无需等待其余渠道全部缓存。

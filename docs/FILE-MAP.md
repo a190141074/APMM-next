@@ -102,6 +102,8 @@ resource_index/ 维护公共目录快照、签名包校验、原子指针和只�
 
 APX 目录的物理身份、去重与 app.info 安全解析集中在 `src-tauri/src/apx_directories/matching.rs`；`apx_directories.rs` 保留渠道配置、候选与唯一修复编排。前端 `core/domain/apxDirectories.ts` 规划同一安装的 root/Data 联动，`modules/ApxDirectories.tsx` 提交确认结果。
 
+`modules/ApxPage.tsx` 超过 500 行，仍围绕同一 APX 页面编排渠道检查、安装、还原和导出；Steam 国服正式版与测试版的纯版本比较位于 `core/domain/apx.ts`，总览提醒位于 `modules/OverviewVersions.tsx`。页面继续复用现有任务与查询状态，不新增独立安装状态。
+
 `src-tauri/src/apx/cache_jobs.rs` 独立负责安装/还原/完整缓存载荷范围及后台让位流程。已有超过 500 行的 `apx.rs` 只接入范围和共享目录解析；`tasks.rs` 的新增代码仍围绕统一任务状态、去重及通道所有权，未在其中堆入 APX 下载业务。后台缓存以现有 TaskSnapshot 的 `apx-prefetch` kind 表达，前端任务展示和查询失效复用现有入口。
 
 手动相似查重位于 `src-tauri/src/candidate_similarity/`：`scan.rs` 串行读取并计算指纹，`fingerprint.rs` 保存差异哈希、颜色及透明度筛选，`store.rs` 管理有界派生缓存与最近扫描，`groups.rs` 提供阈值分组、分页与保护投影，`clean.rs` 在既有候选回收事务前重新核验引用和内容。`tasks.rs` 的独立只读扫描通道不成为资源写入上下文，清理继续使用原写入通道。

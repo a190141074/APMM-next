@@ -1,4 +1,5 @@
 /* 总览版本卡片复用主题语义色，保持窄窗口下的文字与点击区域。 */
+/* Modified by OpenAI - 2026-12-15：显示基于两份缓存清单的 Steam 更新提醒。 */
 .overview-side {
   display: flex;
   flex-direction: column;
@@ -48,6 +49,30 @@
   color: var(--muted);
   overflow-wrap: anywhere;
   margin-top: 3px;
+}
+.overview-steam-update {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--accent-light);
+  font-size: 12px;
+}
+.overview-steam-update.available {
+  border-color: var(--warning);
+}
+.overview-steam-update > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.overview-steam-update small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .overview-version-card > svg {
   color: var(--muted);

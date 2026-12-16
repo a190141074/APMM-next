@@ -1,6 +1,8 @@
 //! 从旧版迁入的领域实现；保留协议与行为，在明确边界内逐步替换。
-//! 修改日期：2026-12-08。安装与还原只准备当前操作所需载荷，安装成功后再交由后台缓存。
+//! 修改日期：2026-12-17。状态查询只读缓存元数据，载荷摘要在安装、还原和导出时核验。
 //! Modified by OpenAI - 2026-12-10。准备缓存仅返回缓存回执，安装与还原继续返回安装状态。
+//! Modified by OpenAI - 2026-12-15。新增 Steam 国服测试渠道并共享实际安装证明。
+//! Modified by OpenAI - 2026-12-17。状态查询使用缓存文件元数据，载荷摘要仍在使用时核验。
 use crate::*;
 pub(crate) mod cache_jobs;
 
@@ -20,11 +22,17 @@ pub(crate) const PLUGIN_DEFAULT_PLATFORM: &str = "CN_STEAM";
 
 /// (平台键, 显示名, LocalLow 数据目录名, Unity Data 目录名)
 /// LocalLow 基址固定为 %USERPROFILE%\AppData\LocalLow\feimo。
-/// 仅 Steam 客户端使用 AstralParty_CN 命名，其余渠道统一为「吉星派对」。
-pub(crate) const PLUGIN_PLATFORMS: [(&str, &str, &str, &str); 6] = [
+/// Steam 国服正式版与测试版共用 AstralParty_CN 命名；国际服和其他渠道名称独立。
+pub(crate) const PLUGIN_PLATFORMS: [(&str, &str, &str, &str); 7] = [
     (
         "CN_STEAM",
         "Steam 国服",
+        "AstralParty_CN",
+        "AstralParty_CN_Data",
+    ),
+    (
+        "CN_STEAM_TEST",
+        "Steam 国服测试版",
         "AstralParty_CN",
         "AstralParty_CN_Data",
     ),
@@ -42,6 +50,28 @@ pub(crate) const PLUGIN_PLATFORMS: [(&str, &str, &str, &str); 6] = [
 
 pub(crate) fn plugin_is_android(platform: &str) -> bool {
     platform.eq_ignore_ascii_case("CN_ANDROID")
+}
+
+pub(crate) fn plugin_is_cn_steam(platform: &str) -> bool {
+    platform.eq_ignore_ascii_case("CN_STEAM") || platform.eq_ignore_ascii_case("CN_STEAM_TEST")
+}
+
+/// 测试版使用独立清单目录，同时兼容清单文件内沿用国服标识的运行时元数据。
+fn plugin_manifest_platform_matches(platform: &str, declared: &str) -> bool {
+    declared.is_empty()
+        || declared.eq_ignore_ascii_case(platform)
+        || ((platform.eq_ignore_ascii_case("INT_STEAM")
+            || platform.eq_ignore_ascii_case("CN_STEAM_TEST"))
+            && declared.eq_ignore_ascii_case("CN_STEAM"))
+}
+
+fn plugin_install_receipt_path(platform: &str) -> PathBuf {
+    let owner = if plugin_is_cn_steam(platform) {
+        "CN_STEAM"
+    } else {
+        platform
+    };
+    plugin_cache_dir(owner).join("installed-receipt.json")
 }
 
 pub(crate) fn plugin_platform_info(
@@ -125,8 +155,18 @@ pub(crate) struct PluginManifest {
 /// 成功安装收据绑定当时的清单与实际游戏落点，不替代本地文件校验。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct PluginInstallReceipt {
+    #[serde(default)]
+    platform: String,
     manifest: PluginManifest,
     targets: Vec<PathBuf>,
+}
+
+/// 记录最近一次远端清单检查；检查失败时总览不会把旧缓存说成确定的最新版本。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct PluginManifestCheck {
+    completed: bool,
+    not_published: bool,
+    error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -154,6 +194,7 @@ pub(crate) struct PluginStatus {
     pub(crate) local_game_version: Option<String>,
     pub(crate) local_version_source: String,
     pub(crate) local_plugin_version: Option<String>,
+    pub(crate) local_plugin_platform: Option<String>,
     pub(crate) remote_version: Option<String>,
     pub(crate) remote_game_version: Option<String>,
     pub(crate) remote_generated_at: Option<String>,
@@ -162,6 +203,9 @@ pub(crate) struct PluginStatus {
     pub(crate) directory_error: Option<String>,
     pub(crate) directory_key: Option<String>,
     pub(crate) error: Option<String>,
+    pub(crate) update_check_completed: bool,
+    pub(crate) update_not_published: bool,
+    pub(crate) update_check_error: Option<String>,
     pub(crate) installed_files: usize,
     pub(crate) total_files: usize,
     pub(crate) total_bytes: u64,
@@ -207,6 +251,21 @@ pub(crate) fn apx_cache_file_path(
 
 pub(crate) fn plugin_manifest_cache_path(platform: &str) -> PathBuf {
     plugin_cache_dir(platform).join("manifest.json")
+}
+
+fn plugin_manifest_check_path(platform: &str) -> PathBuf {
+    plugin_cache_dir(platform).join("manifest-check.json")
+}
+
+fn read_plugin_manifest_check(platform: &str) -> PluginManifestCheck {
+    fs::read(plugin_manifest_check_path(platform))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+fn save_plugin_manifest_check(platform: &str, check: &PluginManifestCheck) -> Result<(), String> {
+    crate::portable_update::write_json(&plugin_manifest_check_path(platform), check)
 }
 
 pub(crate) fn plugin_staging_dir(platform: &str) -> PathBuf {
@@ -543,6 +602,24 @@ pub(crate) fn read_cached_plugin_manifest(platform: &str) -> Option<PluginManife
 }
 
 pub(crate) fn fetch_plugin_manifest(platform: &str) -> Result<PluginManifest, String> {
+    let result = fetch_plugin_manifest_inner(platform);
+    if plugin_is_cn_steam(platform) {
+        let not_published = result
+            .as_ref()
+            .err()
+            .is_some_and(|error| error.contains("HTTP 404"));
+        let check = PluginManifestCheck {
+            completed: true,
+            not_published,
+            error: result.as_ref().err().filter(|_| !not_published).cloned(),
+        };
+        save_plugin_manifest_check(platform, &check)
+            .map_err(|error| format!("更新检查结果未能保存：{}", error))?;
+    }
+    result
+}
+
+fn fetch_plugin_manifest_inner(platform: &str) -> Result<PluginManifest, String> {
     if plugin_platform_info(platform).is_none() {
         return Err(format!("不支持的客户端：{}", platform));
     }
@@ -573,10 +650,7 @@ pub(crate) fn fetch_plugin_manifest(platform: &str) -> Result<PluginManifest, St
     if manifest.format_version.is_empty() {
         return Err("插件清单缺少 format_version".into());
     }
-    let declared_platform_ok = manifest.platform.is_empty()
-        || manifest.platform.eq_ignore_ascii_case(platform)
-        || (platform.eq_ignore_ascii_case("INT_STEAM")
-            && manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
+    let declared_platform_ok = plugin_manifest_platform_matches(platform, &manifest.platform);
     if !declared_platform_ok {
         return Err(format!(
             "插件清单平台不匹配：期望 {}，实际 {}",
@@ -662,9 +736,7 @@ pub(crate) fn validate_runtime_dependencies_json(
         }
     }
     if let Some(file_platform) = object.get("platform").and_then(|v| v.as_str()) {
-        let platform_matches = file_platform.eq_ignore_ascii_case(platform)
-            || (platform.eq_ignore_ascii_case("INT_STEAM")
-                && file_platform.eq_ignore_ascii_case("CN_STEAM"));
+        let platform_matches = plugin_manifest_platform_matches(platform, file_platform);
         if !platform_matches {
             return Err(format!(
                 "runtime_dependencies.json 平台不匹配：期望 {}，实际 {}",
@@ -827,25 +899,35 @@ pub(crate) fn save_plugin_install_receipt(
             .collect::<Option<Vec<_>>>()
             .ok_or("无法解析安装收据的游戏落点")?;
         Some(PluginInstallReceipt {
+            platform: platform.to_string(),
             manifest: manifest.clone(),
             targets,
         })
     } else {
         None
     };
-    crate::portable_update::write_json(
-        &plugin_cache_dir(platform).join("installed-receipt.json"),
-        &receipt,
-    )
+    crate::portable_update::write_json(&plugin_install_receipt_path(platform), &receipt)
 }
 
-/// 优先核对成功安装收据；旧安装没有收据时按当前及历史完整缓存清单推断。
-fn installed_plugin_version(platform: &str, current: &PluginManifest) -> Option<String> {
-    let receipt = fs::read(plugin_cache_dir(platform).join("installed-receipt.json"))
+/// 优先核对共享安装收据；旧安装没有收据时按缓存清单推断，并校验实际安装文件。
+fn installed_plugin_info(
+    platform: &str,
+    current: Option<&PluginManifest>,
+) -> Option<(String, String)> {
+    let receipt = fs::read(plugin_install_receipt_path(platform))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Option<PluginInstallReceipt>>(&bytes).ok())
         .flatten();
     if let Some(receipt) = receipt {
+        let source_platform = if receipt.platform.is_empty() {
+            if receipt.manifest.platform.is_empty() {
+                platform.to_string()
+            } else {
+                receipt.manifest.platform.clone()
+            }
+        } else {
+            receipt.platform.clone()
+        };
         let targets = receipt
             .manifest
             .files
@@ -853,20 +935,31 @@ fn installed_plugin_version(platform: &str, current: &PluginManifest) -> Option<
             .filter(|entry| !is_optional_plugin_metadata(entry))
             .map(|entry| plugin_target(platform, entry).map(|(path, _, _)| path))
             .collect::<Option<Vec<_>>>();
-        let platform_matches = receipt.manifest.platform.is_empty()
-            || receipt.manifest.platform.eq_ignore_ascii_case(platform)
-            || (platform.eq_ignore_ascii_case("INT_STEAM")
-                && receipt.manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
-        if platform_matches
+        let manifest_platform_matches =
+            plugin_manifest_platform_matches(&source_platform, &receipt.manifest.platform);
+        if plugin_install_channels_compatible(platform, &source_platform)
+            && manifest_platform_matches
             && targets.as_ref() == Some(&receipt.targets)
             && installed_plugin_matches_manifest(platform, &receipt.manifest)
         {
-            return Some(receipt.manifest.version);
+            return Some((receipt.manifest.version, source_platform));
         }
     }
-    let mut manifests = vec![current.clone()];
-    let root = apx_cache_root().join(platform);
-    if let Ok(directories) = fs::read_dir(root) {
+
+    let cache_platforms: Vec<&str> = if plugin_is_cn_steam(platform) {
+        vec!["CN_STEAM", "CN_STEAM_TEST"]
+    } else {
+        vec![platform]
+    };
+    let mut manifests = Vec::<(String, PluginManifest)>::new();
+    if let Some(current) = current {
+        manifests.push((platform.to_string(), current.clone()));
+    }
+    for source_platform in cache_platforms {
+        let root = apx_cache_root().join(source_platform);
+        let Ok(directories) = fs::read_dir(root) else {
+            continue;
+        };
         for directory in directories.flatten() {
             if !directory
                 .file_type()
@@ -882,24 +975,24 @@ fn installed_plugin_version(platform: &str, current: &PluginManifest) -> Option<
                 Some(manifest) => manifest,
                 None => continue,
             };
-            let declared_platform_ok = manifest.platform.is_empty()
-                || manifest.platform.eq_ignore_ascii_case(platform)
-                || (platform.eq_ignore_ascii_case("INT_STEAM")
-                    && manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
-            if declared_platform_ok
-                && manifest.version != current.version
-                && cache_manifest_is_complete(platform, &manifest).0
-            {
-                manifests.push(manifest);
+            let declared_platform_ok =
+                plugin_manifest_platform_matches(source_platform, &manifest.platform);
+            if declared_platform_ok {
+                manifests.push((source_platform.to_string(), manifest));
             }
         }
     }
-    manifests.sort_by(|a, b| crate::update_channel::version_cmp(&a.version, &b.version));
-    manifests
-        .into_iter()
-        .rev()
-        .find(|manifest| installed_plugin_matches_manifest(platform, manifest))
-        .map(|manifest| manifest.version)
+    manifests.sort_by(|a, b| crate::update_channel::version_cmp(&a.1.version, &b.1.version));
+    manifests.into_iter().rev().find_map(|(source, manifest)| {
+        installed_plugin_matches_manifest(platform, &manifest).then_some((manifest.version, source))
+    })
+}
+
+fn plugin_install_channels_compatible(requested: &str, installed: &str) -> bool {
+    requested.eq_ignore_ascii_case(installed)
+        || (plugin_is_cn_steam(requested) && plugin_is_cn_steam(installed))
+        || (requested.eq_ignore_ascii_case("INT_STEAM")
+            && installed.eq_ignore_ascii_case("CN_STEAM"))
 }
 
 pub(crate) fn cache_plugin_entry(
@@ -1037,6 +1130,39 @@ pub(crate) fn cache_manifest_is_complete(
     (true, files, bytes)
 }
 
+/// 快速展示缓存可用性；实际安装、还原和导出仍会逐文件验证 SHA-256。
+pub(crate) fn cache_manifest_metadata_status(
+    platform: &str,
+    manifest: &PluginManifest,
+) -> (bool, usize, u64) {
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    for (kind, entries) in [
+        ("files", &manifest.files),
+        ("restore", &manifest.restore_files),
+    ] {
+        for entry in entries
+            .iter()
+            .filter(|entry| !is_optional_plugin_metadata(entry))
+        {
+            let path = match apx_cache_file_path(platform, &manifest.version, kind, entry) {
+                Ok(path) => path,
+                Err(_) => return (false, files, bytes),
+            };
+            let metadata = match fs::metadata(path) {
+                Ok(metadata) => metadata,
+                Err(_) => return (false, files, bytes),
+            };
+            if !metadata.is_file() || metadata.len() != entry.size || entry.sha256.is_empty() {
+                return (false, files, bytes);
+            }
+            files += 1;
+            bytes = bytes.saturating_add(metadata.len());
+        }
+    }
+    (files > 0, files, bytes)
+}
+
 pub(crate) fn latest_complete_cached_manifest(
     platform: &str,
 ) -> Option<(PluginManifest, usize, u64)> {
@@ -1054,10 +1180,7 @@ pub(crate) fn latest_complete_cached_manifest(
             Some(manifest) => manifest,
             None => continue,
         };
-        let declared_platform_ok = manifest.platform.is_empty()
-            || manifest.platform.eq_ignore_ascii_case(platform)
-            || (platform.eq_ignore_ascii_case("INT_STEAM")
-                && manifest.platform.eq_ignore_ascii_case("CN_STEAM"));
+        let declared_platform_ok = plugin_manifest_platform_matches(platform, &manifest.platform);
         if !declared_platform_ok {
             continue;
         }
@@ -1070,6 +1193,32 @@ pub(crate) fn latest_complete_cached_manifest(
     candidates.pop()
 }
 
+fn latest_cached_manifest_status(platform: &str) -> Option<(PluginManifest, usize, u64)> {
+    let root = apx_cache_root().join(platform);
+    let mut candidates = Vec::new();
+    for entry in fs::read_dir(root).ok()?.flatten() {
+        if !entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false) {
+            continue;
+        }
+        let manifest: PluginManifest = match fs::read(entry.path().join("manifest.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        {
+            Some(manifest) => manifest,
+            None => continue,
+        };
+        if plugin_manifest_platform_matches(platform, &manifest.platform) {
+            candidates.push(manifest);
+        }
+    }
+    candidates
+        .sort_by(|left, right| crate::update_channel::version_cmp(&left.version, &right.version));
+    candidates.into_iter().rev().find_map(|manifest| {
+        let (complete, files, bytes) = cache_manifest_metadata_status(platform, &manifest);
+        complete.then_some((manifest, files, bytes))
+    })
+}
+
 pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
     let info = plugin_platform_info(platform).unwrap_or(PLUGIN_PLATFORMS[0]);
     let directory_issue = plugin_directory_issue(info.0);
@@ -1079,8 +1228,18 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
         local_game_version_for(info.0)
     };
     let manifest = read_cached_plugin_manifest(info.0);
+    let manifest_check = read_plugin_manifest_check(info.0);
+    let installed_plugin = installed_plugin_info(info.0, manifest.as_ref());
+    let installed_from_other_steam_channel =
+        installed_plugin
+            .as_ref()
+            .is_some_and(|(_, installed_platform)| {
+                plugin_is_cn_steam(info.0)
+                    && plugin_is_cn_steam(installed_platform)
+                    && !info.0.eq_ignore_ascii_case(installed_platform)
+            });
     let (cache_version, cache_complete, cache_files, cache_bytes) =
-        latest_complete_cached_manifest(info.0)
+        latest_cached_manifest_status(info.0)
             .map(|(manifest, files, bytes)| (Some(manifest.version), true, files, bytes))
             .unwrap_or((None, false, 0, 0));
 
@@ -1130,7 +1289,7 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
                 expected_size: entry.size,
                 actual_size,
                 sha256: entry.sha256.clone(),
-                validation_error: if present && !matches {
+                validation_error: if present && !matches && !installed_from_other_steam_channel {
                     Some("本地文件校验不一致".to_string())
                 } else {
                     None
@@ -1158,16 +1317,16 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
         None
     };
 
-    let local_plugin_version = manifest
-        .as_ref()
-        .and_then(|current| installed_plugin_version(info.0, current));
     PluginStatus {
         platform: info.0.to_string(),
         platform_label: info.1.to_string(),
         platforms: plugin_platform_options(),
         local_game_version,
         local_version_source,
-        local_plugin_version,
+        local_plugin_version: installed_plugin
+            .as_ref()
+            .map(|(version, _)| version.clone()),
+        local_plugin_platform: installed_plugin.map(|(_, platform)| platform),
         remote_version: remote_version.clone(),
         remote_game_version,
         remote_generated_at,
@@ -1176,6 +1335,9 @@ pub(crate) fn plugin_status_inner(platform: &str) -> PluginStatus {
         directory_error: directory_issue.as_ref().map(|(_, message)| message.clone()),
         directory_key: directory_issue.map(|(key, _)| key),
         error: None,
+        update_check_completed: manifest_check.completed,
+        update_not_published: manifest_check.not_published,
+        update_check_error: manifest_check.error,
         installed_files,
         total_files: files.len(),
         total_bytes,
@@ -1555,7 +1717,7 @@ pub(crate) fn resolve_plugin_platform(requested: Option<&str>) -> String {
 
 #[tauri::command(rename_all = "camelCase")]
 pub(crate) async fn plugin_status(platform: Option<String>) -> Result<PluginStatus, String> {
-    // 总览也会读取此状态；目录探测和文件摘要校验必须留在阻塞工作线程。
+    // 总览也会读取此状态；目录探测和已安装文件摘要校验留在阻塞工作线程，缓存提示只读元数据。
     tauri::async_runtime::spawn_blocking(move || {
         plugin_status_inner(&resolve_plugin_platform(platform.as_deref()))
     })
@@ -1566,10 +1728,11 @@ pub(crate) async fn plugin_status(platform: Option<String>) -> Result<PluginStat
 #[tauri::command(rename_all = "camelCase")]
 pub(crate) fn plugin_check_update_blocking(platform: String) -> Result<PluginStatus, String> {
     let key = resolve_plugin_platform(Some(&platform));
-    let mut status = plugin_status_inner(&key);
+    let mut status;
     match fetch_plugin_manifest(&key) {
         Ok(_) => Ok(plugin_status_inner(&key)),
         Err(error) => {
+            status = plugin_status_inner(&key);
             let friendly = if error.contains("HTTP 404") {
                 format!(
                     "服务器上还没有 {} 的插件清单，可能尚未发布。",

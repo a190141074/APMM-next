@@ -63,6 +63,40 @@ fn apx_directories_changes_preserve_other_fields_and_platforms() {
 }
 
 #[test]
+fn steam_test_channel_shares_regular_directory_and_policy_configuration() {
+    let mut settings = Settings::default();
+    set_directory_with_policy(
+        &mut settings,
+        "CN_STEAM_TEST",
+        "root",
+        "B:/steam-cn".into(),
+        Some(DIRECTORY_POLICY_KEEP),
+    )
+    .unwrap();
+
+    assert_eq!(settings.plugin_directories.len(), 1);
+    assert_eq!(
+        configured_directory(&settings, "CN_STEAM", "root"),
+        configured_directory(&settings, "CN_STEAM_TEST", "root")
+    );
+    assert_eq!(
+        directory_policy(&settings, "CN_STEAM", "root"),
+        Some(DIRECTORY_POLICY_KEEP)
+    );
+    set_directory(
+        &mut settings,
+        "CN_STEAM",
+        "data",
+        "B:/steam-cn/AstralParty_CN_Data".into(),
+    )
+    .unwrap();
+    assert_eq!(
+        configured_directory(&settings, "CN_STEAM_TEST", "data"),
+        Some(PathBuf::from("B:/steam-cn/AstralParty_CN_Data"))
+    );
+}
+
+#[test]
 fn apx_directory_policy_controls_version_repair() {
     assert!(should_auto_repair(None));
     assert!(should_auto_repair(Some(DIRECTORY_POLICY_ONCE)));
@@ -347,4 +381,26 @@ fn apx_directories_detection_keeps_channels_separate_and_does_not_write() {
         .is_empty());
     assert_eq!(before, serde_json::to_string(&settings).unwrap());
     assert_eq!(platform_game_root(&settings, "CN_BILIBILI"), Some(bili));
+}
+
+#[test]
+fn steam_test_directory_detection_resolves_the_same_install_root() {
+    let root =
+        crate::staging::work_root().join(format!("apx-steam-test-path-{}", uuid::Uuid::new_v4()));
+    let game = root.join("steam-cn");
+    std::fs::create_dir_all(game.join("AstralParty_CN_Data")).unwrap();
+    let mut settings = Settings::default();
+    set_directory(
+        &mut settings,
+        "CN_STEAM_TEST",
+        "root",
+        game.to_string_lossy().into(),
+    )
+    .unwrap();
+
+    assert_eq!(
+        platform_game_root(&settings, "CN_STEAM"),
+        Some(game.clone())
+    );
+    assert_eq!(platform_game_root(&settings, "CN_STEAM_TEST"), Some(game));
 }

@@ -1,8 +1,10 @@
 // 修改日期：2026-12-08。验证后台缓存不禁用安装按钮，前台安装仍保持互斥。
 // Modified by OpenAI - 2026-12-13。验证导出分流、检查失败与安装和还原的提交边界。
+// 修改日期：2026-12-17。验证渠道状态查询与设置保存不会触发多余刷新。
 import { Children, isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { IPC } from "../../../src-ui/core/ipc/commands";
 
 const fixture = vi.hoisted(() => ({
   status: {} as Record<string, unknown>,
@@ -13,9 +15,19 @@ const fixture = vi.hoisted(() => ({
   state: [] as unknown[],
   cursor: -1,
   command: vi.fn(),
+  settings: vi.fn(),
   task: vi.fn(),
   saveFile: vi.fn(),
   refetch: vi.fn(),
+  backendQueries: [] as Array<{
+    name: string;
+    args: Record<string, unknown>;
+    options: Record<string, unknown>;
+  }>,
+  setQueryData: vi.fn(),
+  invalidateQueries: vi.fn(),
+  workspaceSnapshot: null as Record<string, unknown> | null,
+  actionOptions: [] as unknown[],
   tasks: [] as { id?: string; kind: string; status: string }[],
 }));
 // 只在直接调用页面时保留各次点击的状态，子组件的静态渲染仍使用 React 原有的 Hook。
@@ -37,12 +49,19 @@ vi.mock("react", async (original) => {
   };
 });
 vi.mock("../../../src-ui/hooks/useApp", () => ({
-  useBackend: () => ({
-    data: fixture.status,
-    isPending: false,
-    refetch: fixture.refetch,
-    isFetching: fixture.fetching,
-  }),
+  useBackend: (
+    name: string,
+    args: Record<string, unknown>,
+    options: Record<string, unknown>,
+  ) => {
+    fixture.backendQueries.push({ name, args, options });
+    return {
+      data: fixture.status,
+      isPending: false,
+      refetch: fixture.refetch,
+      isFetching: fixture.fetching,
+    };
+  },
   useTasks: () => ({ data: fixture.tasks }),
   useWorkspace: () => ({
     data: { settings: { pluginPlatform: fixture.platform } },
@@ -50,6 +69,7 @@ vi.mock("../../../src-ui/hooks/useApp", () => ({
   useActions: () => ({
     api: {
       command: fixture.command,
+      settings: fixture.settings,
       task: fixture.task,
       saveFile: fixture.saveFile,
     },
@@ -58,7 +78,12 @@ vi.mock("../../../src-ui/hooks/useApp", () => ({
     setNotice: (notice: string) => {
       fixture.notice = notice;
     },
-    act: async (action: () => Promise<unknown>, message: string) => {
+    act: async (
+      action: () => Promise<unknown>,
+      message: string,
+      options?: { refresh?: boolean | "tasks" },
+    ) => {
+      fixture.actionOptions.push(options);
       fixture.busy = true;
       try {
         const result = await action();
@@ -70,6 +95,13 @@ vi.mock("../../../src-ui/hooks/useApp", () => ({
         fixture.busy = false;
       }
     },
+  }),
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({
+    getQueryData: () => fixture.workspaceSnapshot,
+    setQueryData: fixture.setQueryData,
+    invalidateQueries: fixture.invalidateQueries,
   }),
 }));
 import { ApxPage } from "../../../src-ui/modules/ApxPage";
@@ -114,10 +146,30 @@ function click(name: string) {
   return control.onClick();
 }
 
-function confirmation() {
-  const modal = Children.toArray(page().props.children).find(
-    (node) => isValidElement<{ open?: boolean }>(node) && node.props.open,
+function selectPlatform(platform: string) {
+  const tabs = Children.toArray(page().props.children).find(
+    (node) =>
+      isValidElement<{
+        label?: string;
+        onChange?: (value: string) => void;
+      }>(node) && node.props.label === "选择客户端",
   );
+  if (!isValidElement<{ onChange?: (value: string) => void }>(tabs))
+    throw new Error("未找到客户端选择栏");
+  tabs.props.onChange?.(platform);
+}
+
+function confirmation() {
+  let modal: ReactNode;
+  function visit(node: ReactNode) {
+    if (!isValidElement<{ open?: boolean; children?: ReactNode }>(node)) return;
+    if (node.props.open) {
+      modal = node;
+      return;
+    }
+    Children.toArray(node.props.children).forEach(visit);
+  }
+  visit(page());
   return isValidElement<{ children: ReactNode }>(modal)
     ? renderToStaticMarkup(<>{modal.props.children}</>)
     : "";
@@ -130,6 +182,12 @@ describe("APX 渠道页版本与操作", () => {
     fixture.platform = "CN_STEAM";
     fixture.busy = fixture.fetching = false;
     fixture.notice = "";
+    fixture.backendQueries = [];
+    fixture.workspaceSnapshot = {
+      settings: { pluginPlatform: "CN_STEAM" },
+    };
+    fixture.actionOptions = [];
+    fixture.settings.mockResolvedValue({});
     fixture.command.mockImplementation(async () => fixture.status);
     fixture.refetch.mockImplementation(async () => ({ data: fixture.status }));
     fixture.saveFile.mockResolvedValue("preview://exports/APX.zip");
@@ -162,6 +220,92 @@ describe("APX 渠道页版本与操作", () => {
       "适配游戏 3.3.0 · 清单生成 2026-11-18T16:40:20+08:00",
     );
     expect(html).toContain("待更新");
+  });
+
+  it("只订阅所选渠道，并短期复用渠道状态", () => {
+    fixture.state = ["CN_TAPTAP"];
+    page();
+    expect(fixture.backendQueries).toEqual([
+      {
+        name: IPC.plugin_status,
+        args: { platform: "CN_TAPTAP" },
+        options: { staleTime: 60_000 },
+      },
+    ]);
+  });
+
+  it("切换渠道只保存设置并更新工作区缓存", async () => {
+    selectPlatform("CN_TAPTAP");
+    await Promise.resolve();
+
+    expect(fixture.actionOptions.at(-1)).toEqual({ refresh: false });
+    expect(fixture.invalidateQueries).not.toHaveBeenCalled();
+    expect(fixture.setQueryData).toHaveBeenCalledWith(
+      ["workspace"],
+      expect.objectContaining({
+        settings: expect.objectContaining({ pluginPlatform: "CN_TAPTAP" }),
+      }),
+    );
+    page();
+    expect(fixture.backendQueries.at(-1)).toMatchObject({
+      name: IPC.plugin_status,
+      args: { platform: "CN_TAPTAP" },
+    });
+  });
+
+  it("任一 Steam 渠道检查时刷新两份清单并提示最新渠道，保留当前选择", async () => {
+    fixture.command.mockImplementation(async (_command, args) => {
+      const platform = String(args.platform);
+      return {
+        platform,
+        platformLabel:
+          platform === "CN_STEAM_TEST" ? "Steam 国服测试版" : "Steam 国服",
+        remoteVersion: platform === "CN_STEAM_TEST" ? "2.1.0" : "2.0.0",
+        updateCheckCompleted: true,
+        updateNotPublished: false,
+        updateCheckError: null,
+        error: null,
+      };
+    });
+
+    await click("检查更新");
+
+    expect(fixture.command).toHaveBeenCalledWith(IPC.plugin_check_update, {
+      platform: "CN_STEAM",
+    });
+    expect(fixture.command).toHaveBeenCalledWith(IPC.plugin_check_update, {
+      platform: "CN_STEAM_TEST",
+    });
+    expect(fixture.refetch).not.toHaveBeenCalled();
+    expect(fixture.setQueryData).toHaveBeenCalledTimes(2);
+    expect(fixture.setQueryData).toHaveBeenCalledWith(
+      [IPC.plugin_status, { platform: "CN_STEAM" }],
+      expect.objectContaining({ platform: "CN_STEAM", remoteVersion: "2.0.0" }),
+    );
+    expect(fixture.notice).toContain("Steam 国服测试版 v2.1.0");
+    expect(fixture.notice).toContain("当前仍选择Steam 国服");
+    expect(renderToStaticMarkup(<ApxPage />)).toContain("测试版");
+  });
+
+  it("两条 Steam 渠道版本相同时保留当前渠道，不提示无效切换", async () => {
+    fixture.command.mockImplementation(async (_command, args) => {
+      const platform = String(args.platform);
+      return {
+        platform,
+        platformLabel:
+          platform === "CN_STEAM_TEST" ? "Steam 国服测试版" : "Steam 国服",
+        remoteVersion: "2.1.0",
+        updateCheckCompleted: true,
+        updateNotPublished: false,
+        updateCheckError: null,
+        error: null,
+      };
+    });
+
+    await click("检查更新");
+
+    expect(fixture.notice).toContain("Steam 国服 v2.1.0 是当前最新已发布版本");
+    expect(fixture.notice).not.toContain("切换渠道后安装");
   });
 
   it("远端没有更高版本时不提示更新", () => {
@@ -211,7 +355,7 @@ describe("APX 渠道页版本与操作", () => {
       cacheUpToDate: true,
     });
     await click("导出补丁");
-    expect(confirmation()).toContain("当前缓存可能不是最新版");
+    expect(confirmation()).toContain("当前缓存文件存在且大小匹配");
     expect(fixture.saveFile).not.toHaveBeenCalled();
     click("取消");
     await click("检查更新");
@@ -265,7 +409,7 @@ describe("APX 渠道页版本与操作", () => {
     });
     await click("检查更新");
     expect(fixture.notice).toContain("清单获取失败");
-    expect(fixture.refetch).toHaveBeenCalledTimes(1);
+    expect(fixture.refetch).not.toHaveBeenCalled();
     await click("导出补丁");
     expect(fixture.saveFile).not.toHaveBeenCalled();
     expect(button("导出当前缓存 2.0.0").disabled).toBe(false);

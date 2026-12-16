@@ -1,6 +1,7 @@
 // APX 模拟验证渠道隔离、版本与缓存递进，不读写游戏和真实下载目录。
 // 修改日期：2026-12-08。新版本安装成功后，完整缓存等待独立后台任务完成。
 // Modified by OpenAI - 2026-12-10。缓存回执与原生缓存任务保持相同边界。
+// Modified by OpenAI - 2026-12-15。预览版模拟保持 Steam 两条渠道的目录和安装状态共享。
 import { describe, expect, it } from "vitest";
 import { IPC } from "../../../../src-ui/core/ipc/commands";
 import {
@@ -16,14 +17,27 @@ const workspace = () =>
   }) as unknown as WorkspaceSnapshot;
 
 describe("APX浏览器模拟", () => {
-  it.each(["apx-cache", "apx-prefetch"])("%s 返回缓存回执，不携带安装诊断", (kind) => {
-    const state = workspace();
-    const result = commitMockApxTask(kind, { platform: "CN_BILIBILI" }, state);
-    expect(result).toMatchObject({ platform: "CN_BILIBILI", cacheComplete: true, cacheFiles: 3 });
-    expect(result).not.toHaveProperty("installedFiles");
-    expect(result).not.toHaveProperty("warning");
-    expect(mockApx(IPC.plugin_status, { platform: "CN_BILIBILI" }, state).value).toMatchObject({ installedFiles: 0 });
-  });
+  it.each(["apx-cache", "apx-prefetch"])(
+    "%s 返回缓存回执，不携带安装诊断",
+    (kind) => {
+      const state = workspace();
+      const result = commitMockApxTask(
+        kind,
+        { platform: "CN_BILIBILI" },
+        state,
+      );
+      expect(result).toMatchObject({
+        platform: "CN_BILIBILI",
+        cacheComplete: true,
+        cacheFiles: 3,
+      });
+      expect(result).not.toHaveProperty("installedFiles");
+      expect(result).not.toHaveProperty("warning");
+      expect(
+        mockApx(IPC.plugin_status, { platform: "CN_BILIBILI" }, state).value,
+      ).toMatchObject({ installedFiles: 0 });
+    },
+  );
   it("检查、缓存、安装、远端新版、更新与还原保留各自状态", () => {
     const state = workspace();
     const status = () => mockApx(IPC.plugin_status, {}, state).value as any;
@@ -116,6 +130,41 @@ describe("APX浏览器模拟", () => {
       mockApx(IPC.plugin_status, { platform: "forged" }, state),
     ).toThrow("未知");
     expect(mockApx("unknown", {}, state).handled).toBe(false);
+  });
+  it("Steam 测试版共用安装状态和目录，但保留独立缓存", () => {
+    const state = workspace();
+    commitMockApxTask("apx-install", { platform: "CN_STEAM_TEST" }, state);
+    expect(
+      mockApx(IPC.plugin_status, { platform: "CN_STEAM" }, state).value,
+    ).toMatchObject({
+      localPluginVersion: "1.0.0",
+      localPluginPlatform: "CN_STEAM_TEST",
+      gameRootDir: "preview://apx/CN_STEAM/game",
+    });
+    expect(
+      mockApx(IPC.plugin_status, { platform: "CN_STEAM_TEST" }, state).value,
+    ).toMatchObject({
+      localPluginVersion: "1.0.0",
+      localPluginPlatform: "CN_STEAM_TEST",
+      gameRootDir: "preview://apx/CN_STEAM/game",
+    });
+
+    commitMockApxTask("apx-cache", { platform: "CN_STEAM_TEST" }, state);
+    expect(
+      mockApx(IPC.plugin_status, { platform: "CN_STEAM_TEST" }, state).value,
+    ).toMatchObject({ cacheVersion: "1.0.0", cacheComplete: true });
+    expect(
+      mockApx(IPC.plugin_status, { platform: "CN_STEAM" }, state).value,
+    ).toMatchObject({ cacheVersion: null, cacheComplete: false });
+
+    mockApx(
+      IPC.plugin_set_directory,
+      { platform: "CN_STEAM", which: "root", path: "preview://shared/game" },
+      state,
+    );
+    expect(
+      mockApx(IPC.plugin_status, { platform: "CN_STEAM_TEST" }, state).value,
+    ).toMatchObject({ gameRootDir: "preview://shared/game" });
   });
   it("模拟目录匹配和修改只接受预览路径，状态返回值不可反写", () => {
     const state = workspace();

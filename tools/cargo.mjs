@@ -65,7 +65,6 @@ const env = {
   APMM_WORK_DIR: work,
   TEMP: temp,
   TMP: temp,
-  PATH: rust ? `${rust}${path.delimiter}${process.env.PATH}` : process.env.PATH,
   CARGO_TARGET_DIR:
     process.env.CARGO_TARGET_DIR ||
     path.join(root, "src-tauri", windows ? "target-msvc" : "target"),
@@ -83,6 +82,10 @@ const commandArgs =
         "--no-default-features",
       ]
     : args;
+// Modified by OpenAI - 2026-12-16。Visual Studio 初始化可能重置 PATH，因此在其后恢复 Rust 工具链目录。
+const restoreRustPath = rust
+  ? `set "PATH=${rust}${path.delimiter}%PATH%" && `
+  : "";
 if (windows && !existsSync(vs))
   throw Error("请通过 APMM_VSDEV 指定 Visual Studio 的 VsDevCmd.bat。");
 const result = windows
@@ -92,7 +95,7 @@ const result = windows
         "/d",
         "/s",
         "/c",
-        `call "${vs}" -arch=x64 -host_arch=x64 >nul && "${command}" ${commandArgs.map((x) => `"${x}"`).join(" ")}`,
+        `call "${vs}" -arch=x64 -host_arch=x64 >nul && ${restoreRustPath}"${command}" ${commandArgs.map((x) => `"${x}"`).join(" ")}`,
       ],
       { cwd: root, env, stdio: "inherit", windowsVerbatimArguments: true },
     )

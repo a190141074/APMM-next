@@ -1,5 +1,6 @@
 //! APX 按平台保存目录；探测只返回候选，确认后仅修改所选平台的单个路径。
 //! 修改日期：2026-12-08。核验渠道身份、合并目录别名并统一 LocalLow 默认落点。
+//! Modified by OpenAI - 2026-12-15。Steam 国服测试版与正式版共用游戏目录配置。
 use crate::{
     configured_plugin_dir, load_library, normalize_windows_path, plugin_platform_info,
     save_library, AppState, Settings,
@@ -13,7 +14,15 @@ pub(crate) const DIRECTORY_POLICY_KEEP: &str = "keep";
 pub(crate) const DIRECTORY_POLICY_ONCE: &str = "once";
 
 fn directory_policy_key(platform: &str, which: &str) -> String {
-    format!("{platform}:{which}")
+    format!("{}:{which}", directory_platform_key(platform))
+}
+
+fn directory_platform_key(platform: &str) -> &str {
+    if platform.eq_ignore_ascii_case("CN_STEAM_TEST") {
+        "CN_STEAM"
+    } else {
+        platform
+    }
 }
 
 pub(crate) fn directory_policy<'a>(
@@ -57,8 +66,8 @@ pub(crate) fn migrate_plugin_directories(settings: &mut Settings) {
         .plugin_platform
         .as_deref()
         .filter(|key| plugin_platform_info(key).is_some())
-        .unwrap_or(crate::PLUGIN_DEFAULT_PLATFORM)
-        .to_string();
+        .unwrap_or(crate::PLUGIN_DEFAULT_PLATFORM);
+    let platform = directory_platform_key(platform).to_string();
     let legacy = PluginDirectories {
         locallow: settings.plugin_locallow_dir.take(),
         data: settings.plugin_data_dir.take(),
@@ -103,7 +112,7 @@ pub(crate) fn set_directory_with_policy(
     let value = Some(normalize_windows_path(&path).to_string_lossy().into_owned());
     let paths = settings
         .plugin_directories
-        .entry(platform.into())
+        .entry(directory_platform_key(platform).into())
         .or_default();
     match which {
         "locallow" => paths.locallow = value,
@@ -142,7 +151,11 @@ pub(crate) fn configured_directory(
     platform: &str,
     which: &str,
 ) -> Option<PathBuf> {
-    let paths = settings.plugin_directories.get(platform)?;
+    let key = directory_platform_key(platform);
+    let paths = settings
+        .plugin_directories
+        .get(key)
+        .or_else(|| settings.plugin_directories.get(platform))?;
     configured_plugin_dir(match which {
         "locallow" => paths.locallow.clone(),
         "data" => paths.data.clone(),
@@ -212,7 +225,7 @@ fn detected_game_roots(settings: &Settings, platform: &str) -> Vec<PathBuf> {
             add(root.into());
         }
     }
-    if matches!(platform, "CN_STEAM" | "INT_STEAM") {
+    if matches!(platform, "CN_STEAM" | "CN_STEAM_TEST" | "INT_STEAM") {
         if let Some(root) = Path::new(&settings.modimg_path).parent() {
             add(root.into());
         }
@@ -439,7 +452,7 @@ pub(crate) fn plugin_set_directory(
     Ok(lib
         .settings
         .plugin_directories
-        .get(&platform)
+        .get(directory_platform_key(&platform))
         .cloned()
         .unwrap_or_default())
 }

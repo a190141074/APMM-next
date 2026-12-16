@@ -1,4 +1,5 @@
 /* 统一语义颜色与克制动效。调色工具的固定颜色仅用于可读控制与色域展示。 */
+/* Modified by OpenAI - 2026-12-15：共享渠道标签增加蓝底方框版本徽标。 */
 :root {
   --accent-light: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --accent-hover: color-mix(in srgb, var(--accent) 86%, var(--text));
@@ -70,7 +71,11 @@ textarea,
 .segmented-scroll {
   --tab-background: var(--surface-alt);
   --tab-selected-background: var(--accent-light);
-  --tab-hover-background: color-mix(in srgb, var(--accent) 6%, var(--surface-alt));
+  --tab-hover-background: color-mix(
+    in srgb,
+    var(--accent) 6%,
+    var(--surface-alt)
+  );
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 3px 0 7px;
@@ -104,6 +109,24 @@ textarea,
 .segmented-tabs button small {
   font-size: 9px;
   letter-spacing: 0.07em;
+}
+.segmented-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.segmented-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid #c9e0fb;
+  border-radius: 4px;
+  background: #2867a8;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 .segmented-tabs button:hover:not(:disabled) {
   background: var(--tab-hover-background);

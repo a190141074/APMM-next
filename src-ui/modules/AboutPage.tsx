@@ -218,7 +218,7 @@ export default function AboutPage({
           <div className="credit-row">
             <div>
               <strong>APX</strong>
-              <small>客户端补丁</small>
+              <small>客户端补丁 · 原作者：Erinilis · 分支开发者：APMM</small>
             </div>
             {link("发布页", "https://cnb.cool/erinilis/apx-plugin-releases")}
           </div>

@@ -1,4 +1,5 @@
 /* 详情、搜索和 APX 工作区布局；沿用主题变量，窄窗口在部位内部横向浏览候选。 */
+/* Modified by OpenAI - 2026-12-15：为 Steam 双渠道更新提示增加状态容器。 */
 .search-container {
   position: relative;
   min-width: 180px;
@@ -407,6 +408,93 @@
 .apx-page .segmented-tabs button {
   padding: 6px 12px;
 }
+.apx-content {
+  font-size: 15px;
+}
+.apx-content .button {
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.apx-beta-note {
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent-light);
+  color: color-mix(in srgb, var(--text) 52%, var(--muted));
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.apx-content small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.apx-content .apx-status {
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.apx-content .apx-steam-update {
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.apx-content .apx-steam-update small {
+  font-size: 14px;
+}
+.apx-content .apx-stat-body {
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+}
+.apx-content .apx-stat-icon {
+  height: 36px;
+}
+.apx-content .apx-stat-body h2 {
+  font-size: 14px;
+}
+.apx-content .apx-stats .stat strong {
+  font-size: 19px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.apx-content .apx-stats .stat > small {
+  min-height: 3em;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.apx-content .apx-directory-summary {
+  font-size: 16px;
+}
+.apx-content .apx-directory-summary > button {
+  font-size: 14px;
+}
+.apx-content .apx-directories > .muted {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.apx-content .apx-directories .directory-row strong,
+.apx-content .apx-file > div > strong {
+  font-size: 15px;
+}
+.apx-content .directory-row code,
+.apx-content .apx-file code,
+.apx-content .wizard-body code {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.apx-content .apx-file small {
+  font-size: 13px;
+}
+.apx-content details.settings-card > summary {
+  font-size: 16px;
+}
 .channel-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -420,6 +508,30 @@
   background: var(--accent-light);
   font-size: 12px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.apx-steam-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--accent-light);
+  font-size: 12px;
+}
+.apx-steam-update.available {
+  border-color: var(--warning);
+}
+.apx-steam-update > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.apx-steam-update small {
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .apx-stats {
